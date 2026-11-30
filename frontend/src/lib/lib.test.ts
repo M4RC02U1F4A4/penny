@@ -67,7 +67,7 @@ describe('csv', () => {
   })
 })
 
-import { describeSchedule } from './schedule'
+import { describeSchedule, scheduleDay } from './schedule'
 
 describe('schedules', () => {
   it('reads like the drawing', () => {
@@ -75,5 +75,10 @@ describe('schedules', () => {
     expect(describeSchedule({ every_n: 2, unit: 'month', anchor_date: '2026-01-28' })).toBe('ogni 2 mesi, il giorno 28')
     expect(describeSchedule({ every_n: 1, unit: 'year', anchor_date: '2026-03-12' })).toBe('ogni anno, il 12 marzo')
     expect(describeSchedule({ every_n: 2, unit: 'week', anchor_date: '2026-11-30' })).toBe('ogni 2 settimane, di lunedì')
+    expect(describeSchedule({ every_n: 3, unit: 'day', anchor_date: '2026-11-30' })).toBe('ogni 3 giorni')
+  })
+  it('gives a daily series no day of the period', () => {
+    expect(scheduleDay({ unit: 'day', anchor_date: '2026-11-30' })).toBeNull()
+    expect(scheduleDay({ unit: 'month', anchor_date: '2026-11-30' })).toBe('il giorno 30')
   })
 })

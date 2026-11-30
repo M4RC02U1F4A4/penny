@@ -9,7 +9,7 @@ import { Panel } from '../components/Shell'
 import { errorText, fieldText, it } from '../i18n/it'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
-import { describeSchedule } from '../lib/schedule'
+import { describeSchedule, scheduleDay } from '../lib/schedule'
 import { AccountSelect, CategorySelect } from './TransactionPanel'
 import { Page, useCustomPanel } from './panels'
 import '../styles/recurring.css'
@@ -168,7 +168,6 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
     save.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) })
   }
   const err = (f: string) => local[f] ?? (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
-  const anchorDay = Number(start.slice(8, 10))
   const n = Number(everyN) || 1
   const units = it.recurring.units
 
@@ -278,7 +277,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
                 </option>
               ))}
             </select>
-            <span className="input rc-day">{describeSchedule({ every_n: n, unit, anchor_date: start }).split(', ')[1] ?? `il giorno ${anchorDay}`}</span>
+            <span className="input rc-day">{scheduleDay({ unit, anchor_date: start }) ?? '—'}</span>
           </div>
           {err('every_n') && <span className="field-error">{err('every_n')}</span>}
         </div>
