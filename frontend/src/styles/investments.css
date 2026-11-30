@@ -4,6 +4,7 @@
 .card.fees { background: var(--amber-bg); box-shadow: 0 0 0 1px var(--amber-line); }
 .card.fees .big { color: var(--amber); }
 .card.fees .small { color: var(--s); }
+.fees-ink { color: var(--amber); }
 .inv-grid { display: grid; grid-template-columns: 1fr 1.7fr; gap: 16px; align-items: start; }
 .barchart .axis { font-size: 11px; fill: var(--t); }
 .barchart .bar-value { font-size: 12px; font-weight: 600; fill: var(--p); }

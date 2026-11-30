@@ -89,9 +89,9 @@ export function InvestmentsPage() {
                 </div>
                 <div className="card fees">
                   <div className="lbl">{it.investments.fees}</div>
-                  <div className="big num">{formatCents(thisYear?.fees ?? 0, { currency: true })}</div>
+                  <div className="big num">{formatCents(r.total.fees, { currency: true })}</div>
                   <div className="small">
-                    {it.investments.feesDetail(year, formatCents(r.total.fees), Number(first?.from.slice(0, 4) ?? year))}
+                    {it.investments.feesSince(Number(first?.from.slice(0, 4) ?? year))}
                     <br />
                     {it.investments.feesNote}
                   </div>
@@ -101,6 +101,9 @@ export function InvestmentsPage() {
                   <div className={`big num ${(thisYear?.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatCents(thisYear?.gain ?? 0, { sign: true, currency: true })}</div>
                   <div className="small muted">
                     <span className={(thisYear?.gain ?? 0) >= 0 ? 'up' : 'down'}>{formatBP(thisYear?.return_bp, { sign: true })}</span> {it.investments.onAverage(year)}
+                  </div>
+                  <div className="small muted">
+                    {it.investments.fees}: <span className="num fees-ink">{formatCents(thisYear?.fees ?? 0, { currency: true })}</span>
                   </div>
                 </div>
               </div>

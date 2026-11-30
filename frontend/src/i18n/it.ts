@@ -159,7 +159,7 @@ export const it = {
     totalGain: 'Guadagno totale',
     onPaidIn: 'sul capitale versato',
     fees: 'Spese di gestione',
-    feesDetail: (year: number, total: string, since: number) => `nel ${year} · ${total} € dal ${since}`,
+    feesSince: (since: number) => `in totale, dal ${since}`,
     feesNote: 'commissioni dei versamenti e spese addebitate sui conti, fuori dal rendimento',
     thisYear: "Quest'anno, a oggi",
     onAverage: (year: number) => `sul capitale medio del ${year}`,
