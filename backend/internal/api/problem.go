@@ -14,6 +14,7 @@ import (
 const (
 	codeInvalidRequest   = "invalid_request"
 	codeValidationFailed = "validation_failed"
+	codeInvalid          = "invalid"
 	codeUnauthorized     = "unauthorized"
 	codeForbidden        = "forbidden"
 	codeSessionRequired  = "session_required"

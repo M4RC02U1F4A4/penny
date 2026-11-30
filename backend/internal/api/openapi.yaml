@@ -23,6 +23,8 @@ tags:
   - name: tokens
   - name: users
   - name: accounts
+  - name: categories
+  - name: merchants
 paths:
   /auth/config:
     get:
@@ -397,6 +399,129 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/Problem" }
+  /categories:
+    get:
+      tags: [categories]
+      summary: The caller's categories, each parent followed by its subcategories
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Category" } }
+    post:
+      tags: [categories]
+      summary: Create a category, at most two levels deep
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryInput" }
+            example: { name: Ristoranti, color: "#4ade80", icon: utensils, parent_id: 0193a8e2-7c00-7000-8000-000000000010 }
+      responses:
+        "201": { $ref: "#/components/responses/Category" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /categories/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      tags: [categories]
+      summary: Change a category; a system category keeps its name and stays at the top
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryInput" }
+            example: { color: "#16a34a" }
+      responses:
+        "200": { $ref: "#/components/responses/Category" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /categories/{id}/delete:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [categories]
+      summary: Delete a category and its subcategories, moving what used them to move_to (or to none)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [move_to]
+              properties:
+                move_to: { type: [string, "null"] }
+            example: { move_to: null }
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /merchants:
+    get:
+      tags: [merchants]
+      summary: The caller's merchants by name
+      responses:
+        "200":
+          description: Merchants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Merchant" } }
+    post:
+      tags: [merchants]
+      summary: Create a merchant (transactions can also create them by name)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantInput" }
+            example: { name: Supermercato }
+      responses:
+        "201": { $ref: "#/components/responses/Merchant" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /merchants/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      tags: [merchants]
+      summary: Rename a merchant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantInput" }
+            example: { name: Pizzeria Il Forno }
+      responses:
+        "200": { $ref: "#/components/responses/Merchant" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /merchants/{id}/merge:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [merchants]
+      summary: Move every transaction and series of this merchant to another one, and delete this one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [into]
+              properties:
+                into: { type: string }
+            example: { into: 0193a8e2-7c00-7000-8000-000000000020 }
+      responses:
+        "200": { $ref: "#/components/responses/Merchant" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
@@ -432,6 +557,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Valuation" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000003, account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", value: 2345000 }
+    Category:
+      description: A category
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Category" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000011, name: Ristoranti, color: "#4ade80", icon: utensils, parent_id: 0193a8e2-7c00-7000-8000-000000000010, system_key: null, sort_order: 0, transaction_count: 12, last_used: "2026-11-30" }
+    Merchant:
+      description: A merchant
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Merchant" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000020, name: Supermercato, transaction_count: 13, last_used: "2026-11-29" }
   schemas:
     Problem:
       type: object
@@ -445,6 +582,7 @@ components:
           enum:
             - invalid_request
             - validation_failed
+            - invalid
             - unauthorized
             - forbidden
             - session_required
@@ -465,6 +603,9 @@ components:
             - account_kind_locked
             - valuation_on_cash_account
             - valuation_date_taken
+            - category_depth_exceeded
+            - system_category_locked
+            - category_not_assignable
         detail: { type: string }
         errors:
           type: array
@@ -549,6 +690,41 @@ components:
         account_id: { type: string }
         date: { type: string, format: date }
         value: { type: integer }
+    Category:
+      type: object
+      required: [id, name, color, icon, parent_id, system_key, sort_order, transaction_count, last_used]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { type: string }
+        icon: { type: string }
+        parent_id: { type: [string, "null"] }
+        system_key: { type: [string, "null"], enum: [investment_fees, fees, null], description: "investment_fees is assigned by the server only" }
+        sort_order: { type: integer }
+        transaction_count: { type: integer }
+        last_used: { type: [string, "null"], format: date }
+    CategoryInput:
+      type: object
+      description: "On create, name is required; on PATCH, absent fields keep their value and parent_id null moves a subcategory to the top"
+      properties:
+        name: { type: string, maxLength: 60 }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        icon: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        parent_id: { type: [string, "null"] }
+        sort_order: { type: integer }
+    Merchant:
+      type: object
+      required: [id, name, transaction_count, last_used]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        transaction_count: { type: integer }
+        last_used: { type: [string, "null"], format: date }
+    MerchantInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 60 }
 security:
   - session: []
   - token: []

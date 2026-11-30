@@ -1,0 +1,202 @@
+package api
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func (c *client) category(name, parent string) store.Category {
+	c.ts.t.Helper()
+	body := map[string]any{"name": name}
+	if parent != "" {
+		body["parent_id"] = parent
+	}
+	var cat store.Category
+	c.must(http.MethodPost, "/categories", body, http.StatusCreated, &cat)
+	return cat
+}
+
+func (c *client) merchant(name string) store.Merchant {
+	c.ts.t.Helper()
+	var m store.Merchant
+	c.must(http.MethodPost, "/merchants", map[string]any{"name": name}, http.StatusCreated, &m)
+	return m
+}
+
+func (c *client) systemCategory(key string) store.Category {
+	c.ts.t.Helper()
+	var list struct{ Items []store.Category }
+	c.must(http.MethodGet, "/categories", nil, http.StatusOK, &list)
+	for _, cat := range list.Items {
+		if cat.SystemKey != nil && *cat.SystemKey == key {
+			return cat
+		}
+	}
+	c.ts.t.Fatalf("no system category %s", key)
+	return store.Category{}
+}
+
+// rawCategorised inserts a categorised transaction behind the API's back.
+func (ts *testServer) rawCategorised(userID, accountID, categoryID, merchantID string, amount int64) {
+	ts.t.Helper()
+	var merchant any
+	if merchantID != "" {
+		merchant = merchantID
+	}
+	if _, err := ts.store.DB().Exec(`INSERT INTO transactions (id, user_id, account_id, date, amount, category_id, merchant_id, created_at, updated_at)
+		VALUES ($1, $2, $3, '2026-11-20', $4, $5, $6, 'x', 'x')`, store.NewID(), userID, accountID, amount, categoryID, merchant); err != nil {
+		ts.t.Fatal(err)
+	}
+}
+
+func (ts *testServer) count(query string, args ...any) int {
+	ts.t.Helper()
+	var n int
+	if err := ts.store.DB().QueryRow(query, args...).Scan(&n); err != nil {
+		ts.t.Fatal(err)
+	}
+	return n
+}
+
+func TestCategoryDepthExceeded(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "Frutta", "parent_id": spesa.ID}, http.StatusUnprocessableEntity, "category_depth_exceeded")
+	svago := alice.category("Svago", "")
+	alice.wantProblem(http.MethodPatch, "/categories/"+cibo.ID, map[string]any{"parent_id": svago.ID}, http.StatusUnprocessableEntity, "category_depth_exceeded")
+	alice.wantProblem(http.MethodPatch, "/categories/"+svago.ID, map[string]any{"parent_id": svago.ID}, http.StatusUnprocessableEntity, "category_depth_exceeded")
+	var moved store.Category
+	alice.must(http.MethodPatch, "/categories/"+spesa.ID, map[string]any{"parent_id": nil}, http.StatusOK, &moved)
+	if moved.ParentID != nil {
+		t.Fatal("still a subcategory")
+	}
+}
+
+func TestSystemCategoryLocked(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	fees := alice.systemCategory("investment_fees")
+	cibo := alice.category("Cibo", "")
+	path := "/categories/" + fees.ID
+	alice.wantProblem(http.MethodPatch, path, map[string]any{"name": "Altro"}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPatch, path, map[string]any{"parent_id": cibo.ID}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPost, path+"/delete", map[string]any{"move_to": nil}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "Sotto", "parent_id": fees.ID}, http.StatusConflict, "system_category_locked")
+	var got store.Category
+	alice.must(http.MethodPatch, path, map[string]any{"color": "#123456", "icon": "coins", "sort_order": 3}, http.StatusOK, &got)
+	if got.Color != "#123456" || got.Name != "Spese di gestione" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestDeleteCategoryMovesTransactions(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	ristoranti := alice.category("Ristoranti", cibo.ID)
+	altro := alice.category("Altro", "")
+	ts.rawCategorised(alice.user.ID, acc.ID, cibo.ID, "", -1000)
+	ts.rawCategorised(alice.user.ID, acc.ID, spesa.ID, "", -6412)
+	ts.rawCategorised(alice.user.ID, acc.ID, ristoranti.ID, "", -3850)
+	alice.wantProblem(http.MethodPost, "/categories/"+cibo.ID+"/delete", map[string]any{"move_to": spesa.ID}, http.StatusUnprocessableEntity, codeInvalid)
+	alice.wantProblem(http.MethodPost, "/categories/"+cibo.ID+"/delete", map[string]any{}, http.StatusUnprocessableEntity, codeValidationFailed)
+	alice.must(http.MethodPost, "/categories/"+cibo.ID+"/delete", map[string]any{"move_to": altro.ID}, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE category_id = $1`, altro.ID); n != 3 {
+		t.Fatalf("moved %d", n)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 3 {
+		t.Fatalf("categories left %d (2 system + Altro)", n)
+	}
+}
+
+func TestDeleteCategoryToNone(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	svago := alice.category("Svago", "")
+	ts.rawCategorised(alice.user.ID, acc.ID, svago.ID, "", -2240)
+	alice.wantProblem(http.MethodPost, "/categories/"+svago.ID+"/delete",
+		map[string]any{"move_to": alice.systemCategory("investment_fees").ID}, http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.must(http.MethodPost, "/categories/"+svago.ID+"/delete", map[string]any{"move_to": nil}, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE category_id IS NULL AND needs_review = 0`); n != 1 {
+		t.Fatalf("uncategorised %d", n)
+	}
+}
+
+func TestDeleteCategoryMovesSeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	abbonamenti := alice.category("Abbonamenti", "")
+	tech := alice.category("Tech", "")
+	if _, err := ts.store.DB().Exec(`INSERT INTO series (id, user_id, kind, account_id, amount, category_id, every_n, unit, anchor_date, start_date, created_on, created_at, updated_at)
+		VALUES ('s1', $1, 'transaction', $2, -1199, $3, 1, 'month', '2026-01-05', '2026-01-05', '2026-01-01', 'x', 'x')`, alice.user.ID, acc.ID, abbonamenti.ID); err != nil {
+		t.Fatal(err)
+	}
+	alice.must(http.MethodPost, "/categories/"+abbonamenti.ID+"/delete", map[string]any{"move_to": tech.ID}, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM series WHERE category_id = $1`, tech.ID); n != 1 {
+		t.Fatal("series not moved")
+	}
+}
+
+func TestCategoryNameTaken(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.category("Spesa", "")
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "spesa"}, http.StatusConflict, "name_taken")
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "commissioni"}, http.StatusConflict, "name_taken")
+}
+
+func TestCategoryCounts(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	spesa := alice.category("Spesa", "")
+	ts.rawCategorised(alice.user.ID, acc.ID, spesa.ID, "", -6412)
+	var list struct{ Items []store.Category }
+	alice.must(http.MethodGet, "/categories", nil, http.StatusOK, &list)
+	for _, c := range list.Items {
+		if c.ID == spesa.ID && (c.TransactionCount != 1 || c.LastUsed == nil || c.LastUsed.String() != "2026-11-20") {
+			t.Fatalf("%+v", c)
+		}
+	}
+}
+
+func TestMergeMerchants(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	from := alice.merchant("Pizzeria Il Forno")
+	into := alice.merchant("Il Forno")
+	ts.rawCategorised(alice.user.ID, acc.ID, alice.category("Ristoranti", "").ID, from.ID, -3850)
+	alice.wantProblem(http.MethodPost, "/merchants/"+from.ID+"/merge", map[string]any{"into": from.ID}, http.StatusUnprocessableEntity, codeInvalid)
+	var got store.Merchant
+	alice.must(http.MethodPost, "/merchants/"+from.ID+"/merge", map[string]any{"into": into.ID}, http.StatusOK, &got)
+	if got.TransactionCount != 1 {
+		t.Fatalf("%+v", got)
+	}
+	alice.wantProblem(http.MethodPatch, "/merchants/"+from.ID, map[string]any{"name": "x"}, http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/merchants", map[string]any{"name": "il forno"}, http.StatusConflict, "name_taken")
+}
+
+func TestMergeMerchantMovesSeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	from := alice.merchant("Palestra Centro")
+	into := alice.merchant("Palestra")
+	if _, err := ts.store.DB().Exec(`INSERT INTO series (id, user_id, kind, account_id, amount, merchant_id, every_n, unit, anchor_date, start_date, created_on, created_at, updated_at)
+		VALUES ('s1', $1, 'transaction', $2, -4000, $3, 1, 'month', '2026-01-05', '2026-01-05', '2026-01-01', 'x', 'x')`, alice.user.ID, acc.ID, from.ID); err != nil {
+		t.Fatal(err)
+	}
+	alice.must(http.MethodPost, "/merchants/"+from.ID+"/merge", map[string]any{"into": into.ID}, http.StatusOK, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM series WHERE merchant_id = $1`, into.ID); n != 1 {
+		t.Fatal("series not moved")
+	}
+}

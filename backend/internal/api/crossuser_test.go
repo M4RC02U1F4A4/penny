@@ -27,6 +27,8 @@ func seedWorld(c *client) world {
 	var tok struct{ ID string }
 	c.must(http.MethodPost, "/tokens", map[string]any{"name": "script", "scope": "read"}, http.StatusCreated, &tok)
 	w.ids["token"] = tok.ID
+	w.ids["category"] = c.category("Cibo", "").ID
+	w.ids["merchant"] = c.merchant("Supermercato").ID
 	return w
 }
 
@@ -45,6 +47,10 @@ var crossUserCases = map[string]struct {
 	"PATCH /valuations/{id}":         {"valuation", map[string]any{"value": 1}},
 	"DELETE /valuations/{id}":        {"valuation", nil},
 	"DELETE /tokens/{id}":            {"token", nil},
+	"PATCH /categories/{id}":         {"category", map[string]any{"name": "Preso"}},
+	"POST /categories/{id}/delete":   {"category", map[string]any{"move_to": nil}},
+	"PATCH /merchants/{id}":          {"merchant", map[string]any{"name": "Preso"}},
+	"POST /merchants/{id}/merge":     {"merchant", map[string]any{"into": "self"}},
 }
 
 var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}

@@ -3,6 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 )
 
 // System category keys: the server finds these categories by key, never by
@@ -29,4 +32,259 @@ func insertSystemCategories(ctx context.Context, tx *sql.Tx, userID string) erro
 		}
 	}
 	return nil
+}
+
+// Category is a category with its use.
+type Category struct {
+	ID               string      `json:"id"`
+	Name             string      `json:"name"`
+	Color            string      `json:"color"`
+	Icon             string      `json:"icon"`
+	ParentID         *string     `json:"parent_id"`
+	SystemKey        *string     `json:"system_key"`
+	SortOrder        int         `json:"sort_order"`
+	TransactionCount int         `json:"transaction_count"`
+	LastUsed         *civil.Date `json:"last_used"`
+}
+
+// CategoryInput is a new category, or the whole of an edited one.
+type CategoryInput struct {
+	Name      string
+	Color     string
+	Icon      string
+	ParentID  *string
+	SortOrder int
+}
+
+const categorySelect = `SELECT c.id, c.name, c.color, c.icon, c.parent_id, c.system_key, c.sort_order,
+	COALESCE(u.n, 0), u.last
+	FROM categories c
+	LEFT JOIN (SELECT category_id, COUNT(*) AS n, MAX(date) AS last FROM transactions WHERE user_id = $1 GROUP BY category_id) u
+		ON u.category_id = c.id
+	WHERE c.user_id = $1`
+
+func scanCategory(row interface{ Scan(...any) error }) (Category, error) {
+	var c Category
+	var parent, system sql.NullString
+	var last sql.NullString
+	err := row.Scan(&c.ID, &c.Name, &c.Color, &c.Icon, &parent, &system, &c.SortOrder, &c.TransactionCount, &last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Category{}, ErrNotFound
+	}
+	if err != nil {
+		return Category{}, err
+	}
+	if parent.Valid {
+		c.ParentID = &parent.String
+	}
+	if system.Valid {
+		c.SystemKey = &system.String
+	}
+	if last.Valid {
+		d, err := civil.Parse(last.String)
+		if err != nil {
+			return Category{}, err
+		}
+		c.LastUsed = &d
+	}
+	return c, nil
+}
+
+// ListCategories returns the user's categories: parents in their order, each
+// followed by its children in theirs.
+func (s *Store) ListCategories(ctx context.Context, userID string) ([]Category, error) {
+	rows, err := s.db.QueryContext(ctx, categorySelect+` ORDER BY c.sort_order, c.name, c.id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Category
+	for rows.Next() {
+		c, err := scanCategory(rows)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]Category, 0, len(all))
+	for _, p := range all {
+		if p.ParentID != nil {
+			continue
+		}
+		out = append(out, p)
+		for _, c := range all {
+			if c.ParentID != nil && *c.ParentID == p.ID {
+				out = append(out, c)
+			}
+		}
+	}
+	return out, nil
+}
+
+func getCategory(ctx context.Context, q querier, userID, id string) (Category, error) {
+	return scanCategory(q.QueryRowContext(ctx, categorySelect+` AND c.id = $2`, userID, id))
+}
+
+// GetCategory returns one category.
+func (s *Store) GetCategory(ctx context.Context, userID, id string) (Category, error) {
+	return getCategory(ctx, s.db, userID, id)
+}
+
+// CategoryBySystemKey returns a system category.
+func categoryBySystemKey(ctx context.Context, q querier, userID, key string) (string, error) {
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT id FROM categories WHERE user_id = $1 AND system_key = $2`, userID, key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+func errSystemLocked() error {
+	return conflict("system_category_locked", "the name and place of a system category are fixed")
+}
+
+func errDepth() error {
+	return invalid("parent_id", "category_depth_exceeded", "categories have at most two levels")
+}
+
+// checkParent enforces two levels: the parent is a top category, not a
+// system one, and not the category itself; a category with children cannot
+// get a parent.
+func checkParent(ctx context.Context, q querier, userID, id string, parentID *string) error {
+	if parentID == nil {
+		return nil
+	}
+	if *parentID == id {
+		return errDepth()
+	}
+	p, err := getCategory(ctx, q, userID, *parentID)
+	if err != nil {
+		return err
+	}
+	if p.SystemKey != nil {
+		return errSystemLocked()
+	}
+	if p.ParentID != nil {
+		return errDepth()
+	}
+	if id != "" {
+		var n int
+		if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories WHERE user_id = $1 AND parent_id = $2`, userID, id).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return errDepth()
+		}
+	}
+	return nil
+}
+
+func categoryNameConflict(err error) error {
+	if isUnique(err, "categories.name_key") {
+		return conflict("name_taken", "a category with this name exists")
+	}
+	return err
+}
+
+// CreateCategory adds a category.
+func (s *Store) CreateCategory(ctx context.Context, userID string, in CategoryInput) (Category, error) {
+	id := NewID()
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkParent(ctx, tx, userID, "", in.ParentID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO categories (id, user_id, name, name_key, color, icon, parent_id, sort_order)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, id, userID, in.Name, key(in.Name), in.Color, in.Icon, in.ParentID, in.SortOrder)
+		return categoryNameConflict(err)
+	})
+	if err != nil {
+		return Category{}, err
+	}
+	return s.GetCategory(ctx, userID, id)
+}
+
+// UpdateCategory replaces the editable fields of a category. A system
+// category keeps its name and stays at the top.
+func (s *Store) UpdateCategory(ctx context.Context, userID, id string, in CategoryInput) (Category, error) {
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		cur, err := getCategory(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		if cur.SystemKey != nil && (in.Name != cur.Name || in.ParentID != nil) {
+			return errSystemLocked()
+		}
+		if err := checkParent(ctx, tx, userID, id, in.ParentID); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE categories SET name = $1, name_key = $2, color = $3, icon = $4, parent_id = $5, sort_order = $6
+			WHERE id = $7 AND user_id = $8`, in.Name, key(in.Name), in.Color, in.Icon, in.ParentID, in.SortOrder, id, userID)
+		return categoryNameConflict(err)
+	})
+	if err != nil {
+		return Category{}, err
+	}
+	return s.GetCategory(ctx, userID, id)
+}
+
+// DeleteCategory deletes a category and its subcategories, moving what used
+// them (transactions, transfer fees, recurring series) to moveTo, or to no
+// category when moveTo is nil.
+func (s *Store) DeleteCategory(ctx context.Context, userID, id string, moveTo *string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		cur, err := getCategory(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		if cur.SystemKey != nil {
+			return errSystemLocked()
+		}
+		if moveTo != nil {
+			target, err := getCategory(ctx, tx, userID, *moveTo)
+			if err != nil {
+				return err
+			}
+			if target.ID == id || (target.ParentID != nil && *target.ParentID == id) {
+				return invalid("move_to", "invalid", "the target is deleted with the category")
+			}
+			if target.SystemKey != nil && *target.SystemKey == SystemInvestmentFees {
+				return invalid("move_to", "category_not_assignable", "this category is assigned by the server only")
+			}
+		}
+		ids := []any{userID, id}
+		rows, err := tx.QueryContext(ctx, `SELECT id FROM categories WHERE user_id = $1 AND parent_id = $2`, userID, id)
+		if err != nil {
+			return err
+		}
+		var children []string
+		for rows.Next() {
+			var c string
+			if err := rows.Scan(&c); err != nil {
+				rows.Close()
+				return err
+			}
+			children = append(children, c)
+		}
+		rows.Close()
+		for _, c := range append(children, id) {
+			for _, q := range []string{
+				`UPDATE transactions SET category_id = $1 WHERE user_id = $2 AND category_id = $3`,
+				`UPDATE transfers SET fee_category_id = $1 WHERE user_id = $2 AND fee_category_id = $3`,
+				`UPDATE series SET category_id = $1 WHERE user_id = $2 AND category_id = $3`,
+			} {
+				if _, err := tx.ExecContext(ctx, q, moveTo, userID, c); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM categories WHERE user_id = $1 AND parent_id = $2`, ids...); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM categories WHERE user_id = $1 AND id = $2`, ids...)
+		return err
+	})
 }
