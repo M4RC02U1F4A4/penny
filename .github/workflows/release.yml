@@ -78,12 +78,19 @@ jobs:
           # workflow (the token may not touch workflow files). So skip.
           git fetch -q origin main
           head=$(git rev-parse FETCH_HEAD)
-          if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
-            echo "HEAD is already tagged ${version}: nothing to release."
+          tagged=$(git rev-parse -q --verify "refs/tags/${version}^{commit}" || true)
+          if [ "$tagged" = "$GITHUB_SHA" ]; then
+            echo "This commit is already tagged ${version}: nothing to release."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           elif [ "$head" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then
             echo "main has moved on to ${head}: its release covers this commit." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$tagged" ]; then
+            # The tag names another commit: releasing would publish a second
+            # image under a version that already means something else, and
+            # skipping would end green with nothing released.
+            echo "::error::version ${version} is already the tag of ${tagged}, not of ${GITHUB_SHA}: move or delete that tag by hand, or fix the history, then re-run"
+            exit 1
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
