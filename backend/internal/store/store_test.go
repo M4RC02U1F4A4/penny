@@ -147,6 +147,16 @@ func TestCopyBeforeMigrating(t *testing.T) {
 	}
 }
 
+// Issue #86: a failing read of the setting is an error, not "closed".
+func TestRegistrationReadError(t *testing.T) {
+	s := openTest(t)
+	rawUser(t, s, "alice")
+	mustExec(t, s, `DROP TABLE settings`)
+	if r, err := s.Registration(context.Background()); err == nil {
+		t.Fatalf("no error, registration %q", r)
+	}
+}
+
 func TestMigrateTwice(t *testing.T) {
 	s := openTest(t)
 	n, err := migrate(context.Background(), s.db)

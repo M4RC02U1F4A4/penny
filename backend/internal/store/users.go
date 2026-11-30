@@ -88,11 +88,11 @@ func registration(ctx context.Context, q querier) (Registration, error) {
 	}
 	var v string
 	err := q.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = $1`, settingRegistration).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) || v != "true" {
-		return RegistrationClosed, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
+	}
+	if v != "true" {
+		return RegistrationClosed, nil
 	}
 	return RegistrationOpen, nil
 }
