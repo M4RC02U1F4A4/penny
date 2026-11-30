@@ -1,9 +1,9 @@
 import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, Upload, User as UserIcon, Users } from 'lucide-react'
 import { ApiError, api, get, patch, post } from '../api/client'
-import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSeries, useTokens, useUsers, useWrite, writes } from '../api/queries'
+import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
@@ -447,23 +447,17 @@ function ApiCard() {
 
 /* Importa ed esporta (frame 12) */
 
-interface ExportDoc {
-  accounts: unknown[]
-  transactions: unknown[]
-  transfers: unknown[]
-  categories: unknown[]
-  merchants: unknown[]
-  series: unknown[]
-  valuations: unknown[]
-}
-
 function DataSection() {
   const qc = useQueryClient()
-  const doc = useQuery({ queryKey: ['export'], queryFn: () => get<ExportDoc>('/export') }).data
-  const accounts = useAccounts(true).data ?? []
-  const merchants = useMerchants().data ?? []
-  const series = useSeries().data ?? []
-  const own = (useCategories().data ?? []).filter((c) => !c.system_key)
+  const accountList = useAccounts(true).data
+  const merchantList = useMerchants().data
+  const seriesList = useSeries().data
+  const categoryList = useCategories().data
+  const movements = useTransactions({}, 1).data?.pages[0]?.totals.count
+  const accounts = accountList ?? []
+  const merchants = merchantList ?? []
+  const series = seriesList ?? []
+  const own = (categoryList ?? []).filter((c) => !c.system_key)
   const empty = accounts.length === 0 && merchants.length === 0 && series.length === 0 && own.length === 0
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -472,7 +466,7 @@ function DataSection() {
 
   const downloadExport = async () => {
     try {
-      const fresh = await get<ExportDoc>('/export')
+      const fresh = await get<unknown>('/export')
       downloadFile(fileName, new Blob([JSON.stringify(fresh)], { type: 'application/json' }))
     } catch (x) {
       showError(x)
@@ -501,9 +495,17 @@ function DataSection() {
     const f = e.dataTransfer.files[0]
     if (f && empty) void importFile(f)
   }
-  const counts = doc
-    ? (['accounts', 'transactions', 'transfers', 'categories', 'merchants', 'series', 'valuations'] as const).map((k) => [k, doc[k].length] as const)
-    : []
+  // What the export holds, from the lists already here and the movements'
+  // count; the export itself is fetched only to download it.
+  const counts = (
+    [
+      ['accounts', accountList?.length],
+      ['transactions', movements],
+      ['categories', categoryList?.length],
+      ['merchants', merchantList?.length],
+      ['series', seriesList?.length],
+    ] as const
+  ).filter((c): c is readonly [typeof c[0], number] => c[1] !== undefined)
 
   return (
     <>

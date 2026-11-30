@@ -288,7 +288,7 @@ export const it = {
     exportHelp: "Un unico file JSON con tutto quello che è tuo. È il tuo backup, e il modo per spostarti su un'altra installazione di Penny.",
     exportButton: 'Scarica esportazione',
     exportNote: 'I token di accesso e la password non sono nel file.',
-    counts: { accounts: 'conti', transactions: 'movimenti', transfers: 'trasferimenti', categories: 'categorie', merchants: 'esercenti', series: 'ricorrenze', valuations: 'valutazioni' } as Record<string, string>,
+    counts: { accounts: 'conti', transactions: 'movimenti', categories: 'categorie', merchants: 'esercenti', series: 'ricorrenze' } as Record<string, string>,
     importTitle: 'Importa',
     importHelp: 'Carica un file esportato da Penny. Si importa solo in un utente vuoto: senza conti, movimenti, esercenti o ricorrenze (le due categorie automatiche non contano).',
     importClosed: "Questo utente ha già dei dati, quindi l'importazione è chiusa. Per spostare dati da un'altra installazione, accedi con un utente nuovo e importa lì.",
