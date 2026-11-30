@@ -110,11 +110,14 @@ type Bucket struct {
 // included for a parent; Own is without them. CategoryID nil is the
 // uncategorised.
 type CategoryRow struct {
-	CategoryID *string  `json:"category_id"`
-	ParentID   *string  `json:"parent_id"`
-	Net        int64    `json:"net"`
-	Own        int64    `json:"own"`
-	Buckets    []Bucket `json:"buckets"`
+	CategoryID *string `json:"category_id"`
+	ParentID   *string `json:"parent_id"`
+	Net        int64   `json:"net"`
+	Own        int64   `json:"own"`
+	// Out and In split Net: what left (negative) and what came back.
+	Out     int64    `json:"out"`
+	In      int64    `json:"in"`
+	Buckets []Bucket `json:"buckets"`
 }
 
 func bucketStart(d civil.Date, by string) civil.Date {
@@ -172,6 +175,11 @@ func Categories(d Data, p Period, by string) []CategoryRow {
 	}
 	add := func(r *CategoryRow, d civil.Date, amount int64) {
 		r.Net += amount
+		if amount < 0 {
+			r.Out += amount
+		} else {
+			r.In += amount
+		}
 		if i, ok := index[bucketStart(d, by)]; ok {
 			r.Buckets[i].Net += amount
 		}

@@ -80,8 +80,8 @@ func TestRefundNetsExpense(t *testing.T) {
 	b.tx("carta", "2026-11-05", -2399, "abbonamenti")
 	b.tx("corrente", "2026-11-27", 1199, "abbonamenti")
 	b.tx("corrente", "2026-11-27", 286000, "stipendio")
-	if r := rowOf(Categories(b.Data, november, ""), "abbonamenti"); r.Net != -1200 {
-		t.Fatalf("net %d", r.Net)
+	if r := rowOf(Categories(b.Data, november, ""), "abbonamenti"); r.Net != -1200 || r.Out != -2399 || r.In != 1199 {
+		t.Fatalf("%+v", r)
 	}
 	sum := Summarise(b.Data, november)
 	if sum.Income != 286000 || sum.Expenses != 1200 {

@@ -873,6 +873,8 @@ paths:
                         parent_id: { type: [string, "null"] }
                         net: { type: integer }
                         own: { type: integer, description: without subcategories }
+                        out: { type: integer, description: "what left, negative" }
+                        in: { type: integer, description: what came back }
                         buckets:
                           type: array
                           items:
