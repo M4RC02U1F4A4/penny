@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
@@ -43,6 +43,32 @@ function AccountItem({ a, onGo, bp }: { a: Account; onGo: (to: string) => void; 
   )
 }
 
+/** How far a sheet must be dragged down to close (issue #132). */
+const SWIPE_CLOSE_PX = 80
+
+/** Drag a sheet down to close it, as its handle promises: from anywhere on
+ * it while it is scrolled to the top, so a drag inside a long list scrolls
+ * the list first. Let go short of the threshold and it springs back. */
+export function useSwipeDown(onClose: () => void) {
+  const start = useRef<number | null>(null)
+  const [dy, setDy] = useState(0)
+  return {
+    style: dy > 0 ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined,
+    onTouchStart(e: TouchEvent<HTMLElement>) {
+      start.current = e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null
+    },
+    onTouchMove(e: TouchEvent<HTMLElement>) {
+      if (start.current === null) return
+      setDy(Math.max(0, e.touches[0]!.clientY - start.current))
+    },
+    onTouchEnd() {
+      if (start.current !== null && dy > SWIPE_CLOSE_PX) onClose()
+      start.current = null
+      setDy(0)
+    },
+  }
+}
+
 /** "Altro" (frame 18b): what the bottom bar has no room for. */
 function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccount: () => void }) {
   const navigate = useNavigate()
@@ -53,6 +79,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const me = useMe().data
   const logout = useLogout()
   const changes = useLast30Days()
+  const swipe = useSwipeDown(onClose)
   const go = (to: string) => {
     navigate(to)
     onClose()
@@ -80,7 +107,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const name = me?.display_name || me?.username || ''
   return (
     <div className="scrim sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={it.phone.more}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={it.phone.more} {...swipe} onTouchCancel={swipe.onTouchEnd}>
         <div className="sheet-handle" />
         <div className="sheet-hd">
           <h2>{it.phone.more}</h2>

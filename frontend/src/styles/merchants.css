@@ -1,7 +1,7 @@
 .mer-hd { display: flex; justify-content: space-between; font-size: 12px; }
 .mer-card { padding: 0; overflow: hidden; }
 .mer-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.mer-table th { text-align: left; font-weight: 500; color: var(--s); padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.mer-table th { text-align: left; font-weight: 500; color: var(--s); padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .mer-table td { padding: 10px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .mer-table td:first-child { width: 48px; padding-right: 0; }
 .mer-table tr:last-child td { border-bottom: 0; }

@@ -146,9 +146,10 @@ export function InvestmentsPage() {
                             {y.year === year && y.last_valuation && <small>{it.investments.upTo(formatDayMonth(y.last_valuation))}</small>}
                             {y.year !== year && y.from.slice(5) !== '01-01' && <small>{it.investments.since(formatDayMonth(y.from))}</small>}
                           </td>
-                          <td className="num">{formatCents(y.start_value)}</td>
-                          <td className="num">{formatCents(y.net_paid_in, { sign: true })}</td>
-                          <td className="num">{formatCents(y.end_value)}</td>
+                          {/* data-label: the column's name, shown above the value on a phone. */}
+                          <td data-label={it.investments.cols.start}><span className="num">{formatCents(y.start_value)}</span></td>
+                          <td data-label={it.investments.cols.paid}><span className="num">{formatCents(y.net_paid_in, { sign: true })}</span></td>
+                          <td data-label={it.investments.cols.end}><span className="num">{formatCents(y.end_value)}</span></td>
                           <td className={`num strong ${y.gain >= 0 ? 'up' : 'down'}`}>{formatCents(y.gain, { sign: true })}</td>
                           <td>
                             <span className={`ret ${y.gain < 0 ? 'neg' : ''}`}>{formatBP(y.return_bp, { sign: true })}</span>
@@ -158,8 +159,8 @@ export function InvestmentsPage() {
                       <tr className="total">
                         <td>{it.investments.total}</td>
                         <td />
-                        <td className="num">{formatCents(r.total.net_paid_in, { sign: true })}</td>
-                        <td className="num">{formatCents(r.total.value)}</td>
+                        <td data-label={it.investments.cols.paid}><span className="num">{formatCents(r.total.net_paid_in, { sign: true })}</span></td>
+                        <td data-label={it.investments.cols.end}><span className="num">{formatCents(r.total.value)}</span></td>
                         <td className={`num ${r.total.gain >= 0 ? 'up' : 'down'}`}>{formatCents(r.total.gain, { sign: true })}</td>
                         <td>
                           <span className="ret">{formatBP(r.total.return_bp, { sign: true })}</span>

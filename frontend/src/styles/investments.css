@@ -13,6 +13,7 @@
 .inv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .inv-table th { font-weight: 500; color: var(--s); text-align: right; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
 .inv-table th:first-child, .inv-table td:first-child { text-align: left; }
+.inv-table th + th, .inv-table td + td { padding-left: 12px; }
 .inv-table td { text-align: right; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .inv-table td small { display: block; color: var(--t); font-size: 11px; }
 .inv-table tr.total td { font-weight: 600; border-bottom: 0; }
