@@ -1,6 +1,8 @@
 package report
 
 import (
+	"math/big"
+
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
@@ -102,22 +104,64 @@ func NetWorth(d Data, p Period) []Point {
 	return out
 }
 
-// AccountValue is an account's value before a period and at its end.
+// AccountValue is an account's value before a period and at its end, and
+// how it changed in between (issue #17). ChangeBP is, for a cash account,
+// the change over the absolute starting balance (so a credit card whose
+// debt grew goes down); for an investment account, its return over the
+// period with the Modified Dietz method, so money paid in is not growth.
+// It is nil when there is nothing to compare with.
 type AccountValue struct {
 	AccountID string `json:"account_id"`
 	Start     int64  `json:"start"`
 	End       int64  `json:"end"`
+	ChangeBP  *int   `json:"change_bp"`
 }
 
 // AccountValues returns, for every account, its value at the end of the day
-// before the period and at the end of the period.
+// before the period and at the end of the period, and its change.
 func AccountValues(d Data, p Period) []AccountValue {
 	hs := histories(d)
 	out := make([]AccountValue, len(hs))
 	for i, h := range hs {
 		start, _ := h.value(p.From.AddDays(-1))
 		end, _ := h.value(p.To)
-		out[i] = AccountValue{AccountID: h.acc.ID, Start: start, End: end}
+		v := AccountValue{AccountID: h.acc.ID, Start: start, End: end}
+		if h.acc.Kind == ledger.Investment {
+			v.ChangeBP = periodReturnBP(d, h, p, start, end)
+		} else if start != 0 {
+			v.ChangeBP = ratioBP(end-start, abs(start))
+		}
+		out[i] = v
 	}
 	return out
+}
+
+// periodReturnBP is the Modified Dietz return of an investment account over
+// p (see Returns): the money that crossed its border through transfers is
+// paid in, weighted by the days it stayed; an opening balance inside the
+// period is paid in at its start.
+func periodReturnBP(d Data, h accountHistory, p Period, v0, end int64) *int {
+	CD := int64(civil.DaysBetween(p.From, p.To) + 1)
+	weighted := big.NewInt(v0 * CD)
+	var paid int64
+	if h.acc.OpeningDate >= p.From && h.acc.OpeningDate <= p.To {
+		paid += h.acc.OpeningBalance
+		weighted.Add(weighted, big.NewInt(h.acc.OpeningBalance*CD))
+	}
+	for _, t := range d.Transactions {
+		if t.AccountID != h.acc.ID || !paidIn(t) || !p.has(t.Date) {
+			continue
+		}
+		paid += t.Amount
+		weighted.Add(weighted, big.NewInt(t.Amount*int64(civil.DaysBetween(t.Date, p.To))))
+	}
+	gain := end - v0 - paid
+	return ratioBPBig(new(big.Int).Mul(big.NewInt(gain), big.NewInt(CD)), weighted)
+}
+
+func abs(v int64) int64 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

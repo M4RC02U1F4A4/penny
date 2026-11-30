@@ -7,6 +7,7 @@ import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
 import { loadPrivate, savePrivate } from '../lib/privacy'
+import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 
 const AVATAR_COLORS = ['#1570ef', '#db2777', '#059669', '#7c3aed', '#d97706', '#0d9488']
@@ -17,19 +18,20 @@ export function avatarColor(name: string): string {
   return AVATAR_COLORS[h % AVATAR_COLORS.length]!
 }
 
-function AccountRow({ a }: { a: Account }) {
+function AccountRow({ a, bp }: { a: Account; bp: number | null | undefined }) {
   return (
     <NavLink to={`/conti/${a.id}`} className="acc">
       <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
         <Icon name={a.icon} />
       </span>
       <span className="acc-name">{a.name}</span>
-      <b className={`num ${a.balance < 0 ? 'down' : ''}`}>{formatCents(a.balance)}</b>
+      <BalanceWithChange a={a} bp={bp} />
     </NavLink>
   )
 }
 
 function Group({ label, accounts }: { label: string; accounts: Account[] }) {
+  const changes = useLast30Days()
   if (accounts.length === 0) return null
   const total = accounts.reduce((s, a) => s + a.balance, 0)
   return (
@@ -39,7 +41,7 @@ function Group({ label, accounts }: { label: string; accounts: Account[] }) {
         <span className="num">{formatCents(total)}</span>
       </div>
       {accounts.map((a) => (
-        <AccountRow key={a.id} a={a} />
+        <AccountRow key={a.id} a={a} bp={changes?.get(a.id)} />
       ))}
     </>
   )

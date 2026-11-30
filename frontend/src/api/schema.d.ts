@@ -2194,11 +2194,19 @@ export interface paths {
                                 cash: number;
                                 investment: number;
                             }[];
-                            /** @description each account's value at the end of the day before from, and at to */
+                            /** @description each account's value at the end of the day before from, and at to, and how it changed */
                             accounts?: {
                                 account_id: string;
                                 start: number;
                                 end: number;
+                                /**
+                                 * @description Basis points. A cash account: (end − start) / |start|, so a
+                                 *     credit card whose debt grew goes down; null when start is 0.
+                                 *     An investment account: its Modified Dietz return over the
+                                 *     period, so money paid in is not growth; null when there is no
+                                 *     capital to compare with.
+                                 */
+                                change_bp: number | null;
                             }[];
                         };
                     };

@@ -151,6 +151,16 @@ export const useSummaryMonths = (p: Period) =>
     queryFn: () => get<{ summary: Summary; months: MonthSummary[] }>('/reports/summary' + qs({ ...p, by: 'month' })),
   })
 
+/** Each account's change over the last 30 days (issue #17), by account id. */
+export const useAccountChanges = (today: string, from: string) =>
+  useQuery({
+    queryKey: ['reports', 'account-changes', from, today],
+    queryFn: () =>
+      get<{ accounts: AccountValue[] }>('/reports/net-worth' + qs({ from, to: today })).then(
+        (r) => new Map(r.accounts.map((a) => [a.account_id, a.change_bp])),
+      ),
+  })
+
 export const useNetWorthFull = (p: Period) =>
   useQuery({
     queryKey: ['reports', 'net-worth-full', p],

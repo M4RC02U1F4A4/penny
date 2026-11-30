@@ -75,6 +75,8 @@ export interface AccountValue {
   account_id: string
   start: number
   end: number
+  /** Cash: change over |start|; investment: return of the period. */
+  change_bp: number | null
 }
 
 export interface MonthSummary {

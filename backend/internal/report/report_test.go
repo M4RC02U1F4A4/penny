@@ -573,3 +573,43 @@ func TestSummariseMonths(t *testing.T) {
 		t.Fatalf("%+v", ms)
 	}
 }
+
+// Issue #17: each account's change over a period.
+func TestAccountChange(t *testing.T) {
+	b := newBook()
+	b.Accounts[0].OpeningBalance = 1000000 // corrente
+	b.tx("corrente", "2026-11-10", 3200, "stipendio")
+	b.tx("carta", "2026-10-05", -27800, "spesa")
+	b.tx("carta", "2026-11-12", -3418, "spesa")
+	// titoli: worth 10.000 before the period, 5.000 paid in on its last
+	// day: only the 180 on top is growth.
+	b.Valuations = append(b.Valuations, Valuation{AccountID: "titoli", Date: d("2026-10-31"), Value: 1000000},
+		Valuation{AccountID: "titoli", Date: d("2026-11-20"), Value: 1018000})
+	b.transfer("corrente", "titoli", "2026-11-30", 500000, 0, "", "", "")
+	got := map[string]AccountValue{}
+	for _, v := range AccountValues(b.Data, november) {
+		got[v.AccountID] = v
+	}
+	bp := func(id string) any {
+		if got[id].ChangeBP == nil {
+			return nil
+		}
+		return *got[id].ChangeBP
+	}
+	// corrente: 10.000 + 32 − 5.000 (the transfer is money that left the
+	// account): down 49,68%
+	if v := got["corrente"]; v.Start != 1000000 || v.End != 503200 || bp("corrente") != -4968 {
+		t.Errorf("corrente %+v %v", v, bp("corrente"))
+	}
+	// carta: the debt grew from 278 to 312,18: down 12,3%
+	if bp("carta") != -1229 {
+		t.Errorf("carta %v", bp("carta"))
+	}
+	if v := got["titoli"]; v.End != 1518000 || bp("titoli") != 180 {
+		t.Errorf("titoli %+v %v", v, bp("titoli"))
+	}
+	// pensione: nothing to compare with
+	if bp("pensione") != nil {
+		t.Errorf("pensione %v", bp("pensione"))
+	}
+}

@@ -7,6 +7,7 @@ import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from 
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
+import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { avatarColor } from './Shell'
 
@@ -20,14 +21,14 @@ export function useLogout() {
   }
 }
 
-function AccountItem({ a, onGo }: { a: Account; onGo: (to: string) => void }) {
+function AccountItem({ a, onGo, bp }: { a: Account; onGo: (to: string) => void; bp: number | null | undefined }) {
   return (
     <button type="button" className="sheet-row" onClick={() => onGo(`/conti/${a.id}`)}>
       <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
         <Icon name={a.icon} />
       </span>
       <span className="sheet-label">{a.name}</span>
-      <b className={`num ${a.balance < 0 ? 'down' : ''}`}>{formatCents(a.balance)}</b>
+      <BalanceWithChange a={a} bp={bp} />
     </button>
   )
 }
@@ -40,6 +41,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const merchants = useMerchants().data?.length
   const me = useMe().data
   const logout = useLogout()
+  const changes = useLast30Days()
   const go = (to: string) => {
     navigate(to)
     onClose()
@@ -60,7 +62,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
           <span className="num">{formatCents(list.reduce((s, a) => s + a.balance, 0))}</span>
         </div>
         {list.map((a) => (
-          <AccountItem key={a.id} a={a} onGo={go} />
+          <AccountItem key={a.id} a={a} onGo={go} bp={changes?.get(a.id)} />
         ))}
       </>
     )
