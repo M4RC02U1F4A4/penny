@@ -4,9 +4,24 @@ import type { Point } from '../../api/types'
 import { daysBetween } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
+import { niceStep } from './BarChart'
 
-/** The net worth line of frame 1: a green line over a soft area, three
- * guide lines, the last point marked. Labels are the caller's. */
+/** The values the guide lines and the y axis sit on: round steps covering
+ * lo–hi, at least three of them (issue #123). */
+export function yTicks(lo: number, hi: number): number[] {
+  const within = (step: number) => {
+    const out: number[] = []
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v + 0)
+    return out
+  }
+  const step = niceStep((hi - lo) / 3 || 1)
+  const ticks = within(step)
+  return ticks.length >= 3 ? ticks : within(step / 2)
+}
+
+/** The net worth line of frame 1: a green line over a soft area, guide
+ * lines on round values labelled on the left, the last point marked. The
+ * x labels are the caller's. */
 export function LineChart({ points, height = 150, labels, color = 'var(--green)', fill = true, marks, axis }: {
   points: Point[]
   height?: number
@@ -40,33 +55,46 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   const path = line<Point>().x((_, i) => x(i)).y((p) => y(p.value)).curve(curveLinear)(points) ?? ''
   const area_ = area<Point>().x((_, i) => x(i)).y0(height).y1((p) => y(p.value)).curve(curveLinear)(points) ?? ''
   const last = points[points.length - 1]!
+  const ticks = yTicks(lo, hi).map((t) => ({ t, label: formatCents(t).replace(/,\d\d$/, '') }))
+  // The labels are placed absolutely: the gutter takes the width of the
+  // longest (mono figures, about 6.5px each).
+  const gutter = Math.max(28, ...ticks.map((k) => k.label.length * 6.5))
   return (
     <figure className="linechart">
-      <svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img"
-        aria-label={hidden ? undefined : `${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
-        <defs>
-          <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity=".18" />
-            <stop offset="1" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <g stroke="var(--inset)">
-          {[0.2, 0.5, 0.8].map((f) => (
-            <path key={f} d={`M0 ${height * f}H${W}`} vectorEffect="non-scaling-stroke" />
-          ))}
-        </g>
-        {fill && <path d={area_} fill={`url(#${id})`} />}
-        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {marks && (
-        <div className="linechart-marks" aria-hidden>
-          {points.map((p, i) =>
-            marks.includes(p.date) || (i % Math.max(1, Math.round(points.length / 8)) === 0 && marks.length > 0) ? (
-              <i key={p.date} style={{ left: `${(x(i) / W) * 100}%`, top: y(p.value), background: color }} />
-            ) : null,
-          )}
-        </div>
-      )}
+      <div className="linechart-y" style={{ height, width: gutter }} aria-hidden>
+        {ticks.map(({ t, label }) => (
+          <span key={t} className="axis" style={{ top: y(t) }}>
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className="linechart-plot">
+        <svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img"
+          aria-label={hidden ? undefined : `${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
+          <defs>
+            <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor={color} stopOpacity=".18" />
+              <stop offset="1" stopColor={color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <g stroke="var(--inset)">
+            {ticks.map(({ t }) => (
+              <path key={t} d={`M0 ${y(t)}H${W}`} vectorEffect="non-scaling-stroke" />
+            ))}
+          </g>
+          {fill && <path d={area_} fill={`url(#${id})`} />}
+          <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {marks && (
+          <div className="linechart-marks" aria-hidden>
+            {points.map((p, i) =>
+              marks.includes(p.date) || (i % Math.max(1, Math.round(points.length / 8)) === 0 && marks.length > 0) ? (
+                <i key={p.date} style={{ left: `${(x(i) / W) * 100}%`, top: y(p.value), background: color }} />
+              ) : null,
+            )}
+          </div>
+        )}
+      </div>
       <div className="linechart-x">
         {labels.map((l, i) => (
           <span key={i}>{l}</span>

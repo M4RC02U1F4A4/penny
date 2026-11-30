@@ -3,9 +3,13 @@
 .nw { padding-bottom: 12px; }
 .nw-hd { display: flex; justify-content: space-between; align-items: flex-start; }
 .nw-delta { font-size: 13px; margin-top: 4px; }
-.linechart { margin-top: 12px; }
+/* Issue #123: the y axis in a gutter of its own, so the line keeps its
+   width and the labels are not stretched with it. */
+.linechart { margin-top: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
 .linechart svg { display: block; }
-.linechart-x { display: flex; justify-content: space-between; color: var(--t); font-size: 11px; margin-top: 4px; }
+.linechart-y { position: relative; }
+.linechart-y span { position: absolute; right: 0; transform: translateY(-50%); font-family: var(--font-mono); font-size: 10.5px; color: var(--t); white-space: nowrap; }
+.linechart-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--t); font-size: 11px; margin-top: 4px; }
 .month { display: flex; flex-direction: column; gap: 14px; }
 .bar-hd { display: flex; justify-content: space-between; font-size: 13px; color: var(--s); }
 .strong { font-weight: 500; }
