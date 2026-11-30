@@ -13,11 +13,14 @@ import { InvestmentsPage } from './pages/InvestmentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MerchantsPage } from './pages/MerchantsPage'
 import { OverviewPage } from './pages/OverviewPage'
-import { Page, PanelProvider } from './pages/panels'
+import { Page, PanelProvider, useTransactionPanel } from './pages/panels'
+import { PhoneNav } from './components/PhoneNav'
 import { RecurringPage } from './pages/RecurringPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TransactionsPage } from './pages/TransactionsPage'
+// Last: the phone layout overrides the pages' own rules.
+import './styles/phone.css'
 
 /** A page whose drawing is still waiting for approval. */
 function NotDrawn({ title }: { title: string }) {
@@ -30,9 +33,11 @@ function NotDrawn({ title }: { title: string }) {
 
 function Shell() {
   const [newAccount, setNewAccount] = useState(false)
+  const openTx = useTransactionPanel()
   return (
     <div className="app">
       <Sidebar onNewAccount={() => setNewAccount(true)} />
+      <PhoneNav onNew={() => openTx(null)} onNewAccount={() => setNewAccount(true)} />
       {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
       <main className="main">
         <Routes>

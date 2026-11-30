@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useWrite, writes } from '../api/queries'
@@ -108,6 +108,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
   const [error, setError] = useState<ApiError | null>(null)
   const [local, setLocal] = useState<Record<string, string>>({})
+  // A new movement starts on the first account once the list arrives.
+  useEffect(() => {
+    if (!account && accounts[0]) setAccount(accounts[0].id)
+  }, [account, accounts])
 
   const save = useWrite(async () => {
     const cents = parseEuro(amount)

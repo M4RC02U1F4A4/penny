@@ -1,0 +1,148 @@
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { NavLink, useNavigate } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { post } from '../api/client'
+import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
+import type { Account } from '../api/types'
+import { it } from '../i18n/it'
+import { formatCents } from '../lib/money'
+import { Icon } from './Icon'
+import { avatarColor } from './Shell'
+
+export function useLogout() {
+  const qc = useQueryClient()
+  return async () => {
+    await post('/auth/logout').catch(() => undefined)
+    qc.clear()
+    await qc.invalidateQueries()
+    window.location.assign('/')
+  }
+}
+
+function AccountItem({ a, onGo }: { a: Account; onGo: (to: string) => void }) {
+  return (
+    <button type="button" className="sheet-row" onClick={() => onGo(`/conti/${a.id}`)}>
+      <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
+        <Icon name={a.icon} />
+      </span>
+      <span className="sheet-label">{a.name}</span>
+      <b className={`num ${a.balance < 0 ? 'down' : ''}`}>{formatCents(a.balance)}</b>
+    </button>
+  )
+}
+
+/** "Altro" (frame 18b): what the bottom bar has no room for. */
+function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccount: () => void }) {
+  const navigate = useNavigate()
+  const accounts = useAccounts().data ?? []
+  const categories = useCategories().data?.length
+  const merchants = useMerchants().data?.length
+  const me = useMe().data
+  const logout = useLogout()
+  const go = (to: string) => {
+    navigate(to)
+    onClose()
+  }
+  const row = (to: string, icon: ReactNode, label: string, extra?: ReactNode) => (
+    <button type="button" className="sheet-row" onClick={() => go(to)}>
+      {icon}
+      <span className="sheet-label">{label}</span>
+      {extra !== undefined && <span className="faint">{extra}</span>}
+      <ChevronRight className="faint" />
+    </button>
+  )
+  const group = (label: string, list: Account[]) =>
+    list.length > 0 && (
+      <>
+        <div className="sheet-grp">
+          <span>{label}</span>
+          <span className="num">{formatCents(list.reduce((s, a) => s + a.balance, 0))}</span>
+        </div>
+        {list.map((a) => (
+          <AccountItem key={a.id} a={a} onGo={go} />
+        ))}
+      </>
+    )
+  const name = me?.display_name || me?.username || ''
+  return (
+    <div className="scrim sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={it.phone.more}>
+        <div className="sheet-handle" />
+        <div className="sheet-hd">
+          <h2>{it.phone.more}</h2>
+          <button type="button" className="icon-btn round" aria-label={it.actions.close} onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        <div className="sheet-card">
+          {row('/ricorrenze', <Repeat />, it.nav.recurring)}
+          {row('/investimenti', <TrendingUp />, it.nav.investments)}
+          {row('/categorie', <Tag />, it.nav.categories, categories)}
+          {row('/esercenti', <Store />, it.nav.merchants, merchants)}
+        </div>
+        <div className="sheet-sec">
+          {it.nav.accounts}
+          <button type="button" className="icon-btn" aria-label={it.nav.newAccount} onClick={() => { onClose(); onNewAccount() }}>
+            <Plus />
+          </button>
+        </div>
+        <div className="sheet-card">
+          {group(it.nav.cash, accounts.filter((a) => a.kind === 'cash'))}
+          {group(it.nav.investmentsGroup, accounts.filter((a) => a.kind === 'investment'))}
+        </div>
+        <div className="sheet-card">
+          {row('/impostazioni', <SlidersHorizontal />, it.nav.settings)}
+          {me && (
+            <div className="sheet-row">
+              <div className="av" style={{ background: avatarColor(me.username) }}>
+                {name.charAt(0).toUpperCase()}
+              </div>
+              <span className="sheet-label">
+                <b>{name}</b>
+                <small className="muted">{me.email || me.username}</small>
+              </span>
+              <button type="button" className="link-btn danger-text" onClick={() => void logout()}>
+                {it.login.logout}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The bottom bar of the phone layout (frames 18–21). */
+export function PhoneNav({ onNew, onNewAccount }: { onNew: () => void; onNewAccount: () => void }) {
+  const [more, setMore] = useState(false)
+  const review = useReviewCount().data ?? 0
+  const tab = (to: string, icon: ReactNode, label: string, badge?: number) => (
+    <NavLink to={to} end={to === '/'} className="pn-tab">
+      <span className="pn-icon">
+        {icon}
+        {!!badge && <i className="pn-badge">{badge}</i>}
+      </span>
+      {label}
+    </NavLink>
+  )
+  return (
+    <>
+      <nav className="phone-nav" aria-label={it.phone.nav}>
+        {tab('/', <LayoutDashboard />, it.nav.overview)}
+        {tab('/movimenti', <ArrowLeftRight />, it.nav.transactions, review)}
+        <button type="button" className="pn-plus" aria-label={it.actions.newTransaction} onClick={onNew}>
+          <Plus />
+        </button>
+        {tab('/resoconti', <ChartPie />, it.nav.reports)}
+        <button type="button" className="pn-tab" onClick={() => setMore(true)}>
+          <span className="pn-icon">
+            <Menu />
+          </span>
+          {it.phone.more}
+        </button>
+      </nav>
+      {more && <MoreSheet onClose={() => setMore(false)} onNewAccount={onNewAccount} />}
+    </>
+  )
+}

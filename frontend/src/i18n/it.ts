@@ -444,6 +444,11 @@ export const it = {
     base: (url: string) => `Indirizzo di base: ${url} — ogni operazione qui sotto è relativa a quello.`,
     example: 'Esempio di richiesta',
   },
+  phone: {
+    more: 'Altro',
+    nav: 'Navigazione',
+    sankeyHint: 'tocca per i dettagli',
+  },
   time: {
     today: 'oggi',
     yesterday: 'ieri',

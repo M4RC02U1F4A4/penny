@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, LayoutDashboard, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { useLogout } from './PhoneNav'
 import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
@@ -45,6 +46,7 @@ function Group({ label, accounts }: { label: string; accounts: Account[] }) {
 
 export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const me = useMe().data
+  const logout = useLogout()
   const accounts = useAccounts().data ?? []
   const review = useReviewCount().data ?? 0
   const categories = useCategories().data?.length
@@ -96,6 +98,9 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
               <b>{name}</b>
               <small>{me.email || me.username}</small>
             </div>
+            <button type="button" className="icon-btn me-out" aria-label={it.login.logout} title={it.login.logout} onClick={() => void logout()}>
+              <LogOut />
+            </button>
           </div>
         )}
       </div>
@@ -116,7 +121,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
 export function SearchBox({ placeholder = it.actions.search, value, onChange }: { placeholder?: string; value?: string; onChange?: (v: string) => void }) {
   const navigate = useNavigate()
   return (
-    <label className="btn search">
+    <label className={`btn search ${onChange ? "" : "global"}`}>
       <Search />
       <input
         className="search-input"

@@ -12,7 +12,7 @@ type L = { source: string | N; target: string | N; value: number; width?: number
 
 /** Lays out the API's nodes and links with d3-sankey and draws them: the
  * server decided every value, this only places them. */
-export function Sankey({ nodes, links, width = 1060, height = 560 }: { nodes: DrawnNode[]; links: SankeyLink[]; width?: number; height?: number }) {
+export function Sankey({ nodes, links, width = 1060, height = 560, compact = false }: { nodes: DrawnNode[]; links: SankeyLink[]; width?: number; height?: number; compact?: boolean }) {
   if (nodes.length === 0) return null
   const layout = sankey<N, L>()
     .nodeId((n) => n.id)
@@ -21,8 +21,8 @@ export function Sankey({ nodes, links, width = 1060, height = 560 }: { nodes: Dr
     .nodeAlign((n) => (n as N).column - 1)
     .nodeSort(null)
     .extent([
-      [150, 10],
-      [width - 130, height - 10],
+      [compact ? 40 : 150, 10],
+      [width - (compact ? 190 : 130), height - 10],
     ])
   const graph: SankeyGraph<N, L> = layout({ nodes: nodes.map((n) => ({ ...n })), links: links.map((l) => ({ ...l })) })
   return (
@@ -45,8 +45,8 @@ export function Sankey({ nodes, links, width = 1060, height = 560 }: { nodes: Dr
         const y0 = n.y0 ?? 0
         const y1 = n.y1 ?? 0
         const mid = (y0 + y1) / 2
-        const right = n.column === 4
-        const top = n.column === 2
+        const right = compact ? n.column === 2 : n.column === 4
+        const top = compact ? n.column === 1 : n.column === 2
         return (
           <g key={n.id}>
             <rect x={x0} y={y0} width={x1 - x0} height={Math.max(1, y1 - y0)} rx={2} fill={n.color} />

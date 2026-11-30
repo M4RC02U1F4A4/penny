@@ -10,6 +10,7 @@ import { csvAmount, download, toCSV } from '../lib/csv'
 import { today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { Page } from './panels'
+import { usePhone } from '../lib/usePhone'
 import { CategoryTab } from './reports/CategoryTab'
 import { MonthlyTab } from './reports/MonthlyTab'
 import { NetWorthTab } from './reports/NetWorthTab'
@@ -60,11 +61,23 @@ export function foldSmallGroups(nodes: DrawnNode[], links: SankeyLink[], share =
   return { nodes: kept, links: keptLinks }
 }
 
+/** The phone's two columns (frame 21): income total to its destinations;
+ * the sources become chips above the diagram. */
+export function phoneSankey(nodes: DrawnNode[], links: SankeyLink[]) {
+  const sources = nodes.filter((n) => n.column === 1)
+  const kept = nodes.filter((n) => n.column === 2 || n.column === 3).map((n) => ({ ...n, column: n.column - 1 }))
+  const ids = new Set(kept.map((n) => n.id))
+  return { sources, nodes: kept, links: links.filter((l) => ids.has(l.source) && ids.has(l.target)) }
+}
+
 function CashflowView({ data, categories, label }: { data: Cashflow; categories: Category[]; label: string }) {
-  const folded = foldSmallGroups(
+  const phone = usePhone()
+  const all = foldSmallGroups(
     data.nodes.map((n) => ({ ...n, ...describeNode(n, categories) })),
     data.links,
   )
+  const small = phone ? phoneSankey(all.nodes, all.links) : null
+  const folded = small ?? all
   const nodes = folded.nodes
   const s = data.summary
   return (
@@ -92,9 +105,22 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
       <div className="card">
         <div className="card-hd">
           <h2>{it.reports.cashflowOf(label)}</h2>
-          <span className="link">{it.reports.hover}</span>
+          <span className="link">{phone ? it.phone.sankeyHint : it.reports.hover}</span>
         </div>
-        {nodes.length === 0 ? <div className="empty">{it.overview.nothingYet}</div> : <Sankey nodes={nodes} links={folded.links} />}
+        {small && (
+          <div className="phone-chips">
+            {small.sources.map((n) => (
+              <span key={n.id} className="tag auto">
+                {n.label} {formatCents(n.value)}
+              </span>
+            ))}
+          </div>
+        )}
+        {nodes.length === 0 ? (
+          <div className="empty">{it.overview.nothingYet}</div>
+        ) : (
+          <Sankey nodes={nodes} links={folded.links} width={phone ? 420 : 1060} height={phone ? 520 : 560} compact={phone} />
+        )}
       </div>
     </>
   )

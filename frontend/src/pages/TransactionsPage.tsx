@@ -82,7 +82,8 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
           <span className="tx-title">{title}</span>
           {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
         </b>
-        {subtitle && <small>{subtitle}</small>}
+        {subtitle && <small className="d-only">{subtitle}</small>}
+        <small className="m-only">{tr ? subtitle : [cat?.name ?? it.tx.uncategorised, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{pill}</span>
       <span className="tx-acc muted">{where}</span>
