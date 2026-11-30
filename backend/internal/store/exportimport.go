@@ -1,0 +1,314 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"sort"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
+)
+
+// keyer hands out the keys of one section: "account-1", "account-2", …
+type keyer struct {
+	prefix string
+	ids    map[string]string
+}
+
+func newKeyer(prefix string) *keyer { return &keyer{prefix: prefix, ids: map[string]string{}} }
+
+func (k *keyer) add(id string) string {
+	key := fmt.Sprintf("%s-%d", k.prefix, len(k.ids)+1)
+	k.ids[id] = key
+	return key
+}
+
+func (k *keyer) of(id *string) *string {
+	if id == nil {
+		return nil
+	}
+	key, ok := k.ids[*id]
+	if !ok {
+		return nil
+	}
+	return &key
+}
+
+func (k *keyer) must(id string) string { return *k.of(&id) }
+
+// Export writes everything the user owns as an export document.
+func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, error) {
+	doc := exportdoc.Document{Format: exportdoc.Format, Version: exportdoc.Version, ExportedAt: s.stamp(),
+		Accounts: []exportdoc.Account{}, Categories: []exportdoc.Category{}, Merchants: []exportdoc.Merchant{},
+		Valuations: []exportdoc.Valuation{}, Transactions: []exportdoc.Transaction{}, Transfers: []exportdoc.Transfer{},
+		Series: []exportdoc.Series{}, Occurrences: []exportdoc.Occurrence{}}
+	accounts, categories, merchants := newKeyer("account"), newKeyer("category"), newKeyer("merchant")
+	transactions, transfers, series := newKeyer("transaction"), newKeyer("transfer"), newKeyer("series")
+
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE user_id = $1 ORDER BY sort_order, name, id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			a, err := scanAccount(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			doc.Accounts = append(doc.Accounts, exportdoc.Account{Key: accounts.add(a.ID), Name: a.Name, Kind: a.Kind, Subtype: a.Subtype,
+				Color: a.Color, Icon: a.Icon, OpeningDate: a.OpeningDate, OpeningBalance: a.OpeningBalance, Archived: a.Archived, SortOrder: a.SortOrder})
+		}
+		rows.Close()
+
+		cats, err := s.ListCategories(ctx, userID) // parents before their children
+		if err != nil {
+			return err
+		}
+		for _, c := range cats {
+			doc.Categories = append(doc.Categories, exportdoc.Category{Key: categories.add(c.ID), Name: c.Name, Color: c.Color, Icon: c.Icon,
+				ParentKey: categories.of(c.ParentID), SystemKey: c.SystemKey, SortOrder: c.SortOrder})
+		}
+
+		rows, err = tx.QueryContext(ctx, `SELECT id, name FROM merchants WHERE user_id = $1 ORDER BY name_key, id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id, name string
+			if err := rows.Scan(&id, &name); err != nil {
+				rows.Close()
+				return err
+			}
+			doc.Merchants = append(doc.Merchants, exportdoc.Merchant{Key: merchants.add(id), Name: name})
+		}
+		rows.Close()
+
+		rows, err = tx.QueryContext(ctx, `SELECT account_id, date, value FROM valuations WHERE user_id = $1 ORDER BY date, id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var v exportdoc.Valuation
+			var acc string
+			if err := rows.Scan(&acc, &v.Date, &v.Value); err != nil {
+				rows.Close()
+				return err
+			}
+			v.AccountKey = accounts.must(acc)
+			doc.Valuations = append(doc.Valuations, v)
+		}
+		rows.Close()
+		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
+
+		rows, err = tx.QueryContext(ctx, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL ORDER BY t.date, t.id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			t, err := scanTransaction(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			doc.Transactions = append(doc.Transactions, exportdoc.Transaction{Key: transactions.add(t.ID), AccountKey: accounts.must(t.AccountID),
+				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
+				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID})
+		}
+		rows.Close()
+
+		rows, err = tx.QueryContext(ctx, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			t, err := scanTransfer(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			doc.Transfers = append(doc.Transfers, exportdoc.Transfer{Key: transfers.add(t.ID), FromAccountKey: accounts.must(t.FromAccountID),
+				ToAccountKey: accounts.must(t.ToAccountID), Date: t.Date, Amount: t.Amount, Fee: t.Fee, FeeAccountKey: accounts.of(t.FeeAccountID),
+				FeeCostAccountKey: accounts.of(t.FeeCostAccountID), FeeCategoryKey: categories.of(t.FeeCategoryID), Note: t.Note, ExternalID: t.ExternalID})
+		}
+		rows.Close()
+
+		rows, err = tx.QueryContext(ctx, `SELECT `+seriesColumns+` FROM series WHERE user_id = $1 ORDER BY created_at, id`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			sr, err := scanSeries(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			doc.Series = append(doc.Series, exportdoc.Series{Key: series.add(sr.ID), Kind: sr.Kind, AccountKey: accounts.must(sr.AccountID),
+				ToAccountKey: accounts.of(sr.ToAccountID), Amount: sr.Amount, Fee: sr.Fee, FeeAccountKey: accounts.of(sr.FeeAccountID),
+				FeeCostAccountKey: accounts.of(sr.FeeCostAccountID), Description: sr.Description, CategoryKey: categories.of(sr.CategoryID),
+				MerchantKey: merchants.of(sr.MerchantID), Note: sr.Note, EveryN: sr.EveryN, Unit: sr.Unit, AnchorDate: sr.AnchorDate,
+				StartDate: sr.StartDate, EndDate: sr.EndDate, Active: sr.Active, AutoPost: sr.AutoPost, CreatedOn: sr.CreatedOn})
+		}
+		rows.Close()
+
+		rows, err = tx.QueryContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			o, err := scanOccurrence(rows)
+			if err != nil {
+				return err
+			}
+			doc.Occurrences = append(doc.Occurrences, exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
+				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)})
+		}
+		return rows.Err()
+	})
+	sort.SliceStable(doc.Occurrences, func(i, j int) bool { return doc.Occurrences[i].SeriesKey < doc.Occurrences[j].SeriesKey })
+	return doc, err
+}
+
+// userIsEmpty reports whether the user owns nothing but the system
+// categories.
+func userIsEmpty(ctx context.Context, q querier, userID string) (bool, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM accounts WHERE user_id = $1) +
+		(SELECT COUNT(*) FROM merchants WHERE user_id = $1) +
+		(SELECT COUNT(*) FROM series WHERE user_id = $1) +
+		(SELECT COUNT(*) FROM categories WHERE user_id = $1 AND system_key IS NULL)`, userID).Scan(&n)
+	return n == 0, err
+}
+
+// ImportError is a document the import refused, at a path of it.
+type ImportError struct {
+	Path string
+	Err  error
+}
+
+func (e *ImportError) Error() string { return e.Path + ": " + e.Err.Error() }
+func (e *ImportError) Unwrap() error { return e.Err }
+
+// Import loads a validated document into an empty user, all or nothing.
+func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Document) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		empty, err := userIsEmpty(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if !empty {
+			return conflict("user_not_empty", "import only into a user with no data")
+		}
+		now := s.stamp()
+		// key → new id, per section: a document may use the same key in two
+		// sections.
+		ids := map[string]string{}
+		set := func(section, key, newID string) { ids[section+"\x00"+key] = newID }
+		get := func(section, key string) string { return ids[section+"\x00"+key] }
+		opt := func(section string, key *string) *string {
+			if key == nil {
+				return nil
+			}
+			v := get(section, *key)
+			return &v
+		}
+		wrap := func(path string, i int, err error) error {
+			if err == nil {
+				return nil
+			}
+			return &ImportError{Path: fmt.Sprintf("%s[%d]", path, i), Err: err}
+		}
+
+		for i, a := range doc.Accounts {
+			set("a", a.Key, NewID())
+			_, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, opening_balance, archived, sort_order, created_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, get("a", a.Key), userID, a.Name, a.Kind, a.Subtype, a.Color, a.Icon,
+				a.OpeningDate, a.OpeningBalance, b2i(a.Archived), a.SortOrder, now)
+			if isUnique(err, "accounts.name") {
+				err = conflict("name_taken", "two accounts with the same name")
+			}
+			if err := wrap("accounts", i, err); err != nil {
+				return err
+			}
+		}
+		// Parents first: a child may come before its parent in the list.
+		cats := append([]exportdoc.Category(nil), doc.Categories...)
+		sort.SliceStable(cats, func(i, j int) bool { return cats[i].ParentKey == nil && cats[j].ParentKey != nil })
+		for i, c := range cats {
+			if c.SystemKey != nil {
+				sysID, err := categoryBySystemKey(ctx, tx, userID, *c.SystemKey)
+				if err != nil {
+					return wrap("categories", i, err)
+				}
+				set("c", c.Key, sysID)
+				_, err = tx.ExecContext(ctx, `UPDATE categories SET color = $1, icon = $2, sort_order = $3 WHERE id = $4`, c.Color, c.Icon, c.SortOrder, sysID)
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			set("c", c.Key, NewID())
+			_, err := tx.ExecContext(ctx, `INSERT INTO categories (id, user_id, name, name_key, color, icon, parent_id, sort_order)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, get("c", c.Key), userID, c.Name, key(c.Name), c.Color, c.Icon, opt("c", c.ParentKey), c.SortOrder)
+			if err := wrap("categories", i, categoryNameConflict(err)); err != nil {
+				return err
+			}
+		}
+		for i, m := range doc.Merchants {
+			set("m", m.Key, NewID())
+			_, err := tx.ExecContext(ctx, `INSERT INTO merchants (id, user_id, name, name_key, created_at) VALUES ($1, $2, $3, $4, $5)`,
+				get("m", m.Key), userID, m.Name, key(m.Name), now)
+			if err := wrap("merchants", i, merchantNameConflict(err)); err != nil {
+				return err
+			}
+		}
+		for i, v := range doc.Valuations {
+			_, err := tx.ExecContext(ctx, `INSERT INTO valuations (id, user_id, account_id, date, value) VALUES ($1, $2, $3, $4, $5)`,
+				NewID(), userID, get("a", v.AccountKey), v.Date, v.Value)
+			if err := wrap("valuations", i, valuationConflict(err)); err != nil {
+				return err
+			}
+		}
+		for i, t := range doc.Transactions {
+			review := t.NeedsReview
+			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: get("a", t.AccountKey), Date: t.Date, Amount: t.Amount,
+				Description: t.Description, CategoryID: opt("c", t.CategoryKey), MerchantID: opt("m", t.MerchantKey), Note: t.Note,
+				NeedsReview: &review, ExternalID: t.ExternalID})
+			if err := wrap("transactions", i, err); err != nil {
+				return err
+			}
+			set("t", t.Key, newID)
+		}
+		for i, t := range doc.Transfers {
+			set("x", t.Key, NewID())
+			err := s.writeTransfer(ctx, tx, userID, get("x", t.Key), TransferInput{FromAccountID: get("a", t.FromAccountKey), ToAccountID: get("a", t.ToAccountKey),
+				Date: t.Date, Amount: t.Amount, Fee: t.Fee, FeeAccountID: opt("a", t.FeeAccountKey), FeeCostAccountID: opt("a", t.FeeCostAccountKey),
+				FeeCategoryID: opt("c", t.FeeCategoryKey), FeeCategoryCarried: true, Note: t.Note, ExternalID: t.ExternalID}, true)
+			if err := wrap("transfers", i, err); err != nil {
+				return err
+			}
+		}
+		for i, sr := range doc.Series {
+			set("s", sr.Key, NewID())
+			_, err := tx.ExecContext(ctx, `INSERT INTO series (id, user_id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id,
+				description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22)`,
+				get("s", sr.Key), userID, sr.Kind, get("a", sr.AccountKey), opt("a", sr.ToAccountKey), sr.Amount, sr.Fee, opt("a", sr.FeeAccountKey), opt("a", sr.FeeCostAccountKey),
+				sr.Description, opt("c", sr.CategoryKey), opt("m", sr.MerchantKey), sr.Note, sr.EveryN, sr.Unit, sr.AnchorDate, sr.StartDate, sr.EndDate,
+				b2i(sr.Active), b2i(sr.AutoPost), sr.CreatedOn, now)
+			if err := wrap("series", i, err); err != nil {
+				return err
+			}
+		}
+		for i, o := range doc.Occurrences {
+			_, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state, transaction_id, transfer_id)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)`, NewID(), userID, get("s", o.SeriesKey), o.DueDate, o.State, opt("t", o.TransactionKey), opt("x", o.TransferKey))
+			if err := wrap("occurrences", i, err); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

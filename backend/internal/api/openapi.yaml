@@ -29,6 +29,7 @@ tags:
   - name: transfers
   - name: recurring
   - name: reports
+  - name: data
 paths:
   /auth/config:
     get:
@@ -992,6 +993,37 @@ paths:
                             return_bp: { type: [integer, "null"] }
                             fees: { type: integer }
         "404": { $ref: "#/components/responses/Problem" }
+  /export:
+    get:
+      tags: [data]
+      summary: Everything the caller owns as one export document (the backup format)
+      responses:
+        "200":
+          description: The document, as an attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportDocument" }
+  /import:
+    post:
+      tags: [data]
+      summary: Load an export document into a user with no data, all or nothing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportDocument" }
+      responses:
+        "200":
+          description: How many rows of each kind were loaded
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { type: integer }
+              example: { accounts: 6, categories: 18, merchants: 11, valuations: 19, transactions: 214, transfers: 55, series: 5, occurrences: 70 }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
@@ -1125,6 +1157,8 @@ components:
             - fee_cost_not_changeable
             - occurrence_already_handled
             - not_a_due_date
+            - user_not_empty
+            - export_version_unsupported
         detail: { type: string }
         errors:
           type: array
@@ -1388,6 +1422,134 @@ components:
         left_over: { type: integer }
         put_aside_bp: { type: [integer, "null"] }
         left_over_bp: { type: [integer, "null"] }
+    ExportDocument:
+      type: object
+      description: |
+        Version 1. Rows refer to each other by key (unique within a section),
+        never by internal id. Transfer legs travel as their transfer; system
+        categories carry system_key and are matched, not created. Money in
+        cents, dates YYYY-MM-DD.
+      required: [format, version, accounts, categories, merchants, valuations, transactions, transfers, series, occurrences]
+      properties:
+        format: { type: string, const: penny }
+        version: { type: integer, const: 1 }
+        exported_at: { type: string, format: date-time }
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [key, name, kind, subtype, opening_date]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              kind: { type: string, enum: [cash, investment] }
+              subtype: { type: string }
+              color: { type: string }
+              icon: { type: string }
+              opening_date: { type: string, format: date }
+              opening_balance: { type: integer }
+              archived: { type: boolean }
+              sort_order: { type: integer }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [key, name]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              color: { type: string }
+              icon: { type: string }
+              parent_key: { type: [string, "null"] }
+              system_key: { type: [string, "null"], enum: [fees, investment_fees, null] }
+              sort_order: { type: integer }
+        merchants:
+          type: array
+          items:
+            type: object
+            required: [key, name]
+            properties:
+              key: { type: string }
+              name: { type: string }
+        valuations:
+          type: array
+          items:
+            type: object
+            required: [account_key, date, value]
+            properties:
+              account_key: { type: string }
+              date: { type: string, format: date }
+              value: { type: integer }
+        transactions:
+          type: array
+          items:
+            type: object
+            required: [key, account_key, date, amount]
+            properties:
+              key: { type: string }
+              account_key: { type: string }
+              date: { type: string, format: date }
+              amount: { type: integer }
+              description: { type: string }
+              category_key: { type: [string, "null"] }
+              merchant_key: { type: [string, "null"] }
+              note: { type: string }
+              needs_review: { type: boolean }
+              external_id: { type: [string, "null"] }
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [key, from_account_key, to_account_key, date, amount]
+            properties:
+              key: { type: string }
+              from_account_key: { type: string }
+              to_account_key: { type: string }
+              date: { type: string, format: date }
+              amount: { type: integer }
+              fee: { type: integer }
+              fee_account_key: { type: [string, "null"] }
+              fee_cost_account_key: { type: [string, "null"] }
+              fee_category_key: { type: [string, "null"] }
+              note: { type: string }
+              external_id: { type: [string, "null"] }
+        series:
+          type: array
+          items:
+            type: object
+            required: [key, kind, account_key, amount, every_n, unit, anchor_date, start_date, created_on]
+            properties:
+              key: { type: string }
+              kind: { type: string, enum: [transaction, transfer] }
+              account_key: { type: string }
+              to_account_key: { type: [string, "null"] }
+              amount: { type: integer }
+              fee: { type: integer }
+              fee_account_key: { type: [string, "null"] }
+              fee_cost_account_key: { type: [string, "null"] }
+              description: { type: string }
+              category_key: { type: [string, "null"] }
+              merchant_key: { type: [string, "null"] }
+              note: { type: string }
+              every_n: { type: integer }
+              unit: { type: string, enum: [day, week, month, year] }
+              anchor_date: { type: string, format: date }
+              start_date: { type: string, format: date }
+              end_date: { type: [string, "null"], format: date }
+              active: { type: boolean }
+              auto_post: { type: boolean }
+              created_on: { type: string, format: date }
+        occurrences:
+          type: array
+          items:
+            type: object
+            required: [series_key, due_date, state]
+            properties:
+              series_key: { type: string }
+              due_date: { type: string, format: date }
+              state: { type: string, enum: [pending, posted, skipped] }
+              transaction_key: { type: [string, "null"] }
+              transfer_key: { type: [string, "null"] }
 security:
   - session: []
   - token: []

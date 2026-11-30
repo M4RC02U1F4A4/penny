@@ -1,0 +1,277 @@
+// Package exportdoc is the export document of Penny: everything one user
+// owns, in one JSON document, with references by key instead of internal
+// ids. GET /export writes it, POST /import reads it into an empty user, and
+// the Sure converter writes it too.
+package exportdoc
+
+import (
+	"fmt"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
+)
+
+// Format and Version identify the document.
+const (
+	Format  = "penny"
+	Version = 1
+)
+
+// Document is version 1 of the export.
+type Document struct {
+	Format       string        `json:"format"`
+	Version      int           `json:"version"`
+	ExportedAt   string        `json:"exported_at"`
+	Accounts     []Account     `json:"accounts"`
+	Categories   []Category    `json:"categories"`
+	Merchants    []Merchant    `json:"merchants"`
+	Valuations   []Valuation   `json:"valuations"`
+	Transactions []Transaction `json:"transactions"`
+	Transfers    []Transfer    `json:"transfers"`
+	Series       []Series      `json:"series"`
+	Occurrences  []Occurrence  `json:"occurrences"`
+}
+
+// Header is read first, to refuse an unknown version before the rest.
+type Header struct {
+	Format  string `json:"format"`
+	Version int    `json:"version"`
+}
+
+type Account struct {
+	Key            string      `json:"key"`
+	Name           string      `json:"name"`
+	Kind           ledger.Kind `json:"kind"`
+	Subtype        string      `json:"subtype"`
+	Color          string      `json:"color"`
+	Icon           string      `json:"icon"`
+	OpeningDate    civil.Date  `json:"opening_date"`
+	OpeningBalance int64       `json:"opening_balance"`
+	Archived       bool        `json:"archived"`
+	SortOrder      int         `json:"sort_order"`
+}
+
+type Category struct {
+	Key       string  `json:"key"`
+	Name      string  `json:"name"`
+	Color     string  `json:"color"`
+	Icon      string  `json:"icon"`
+	ParentKey *string `json:"parent_key"`
+	SystemKey *string `json:"system_key"`
+	SortOrder int     `json:"sort_order"`
+}
+
+type Merchant struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+type Valuation struct {
+	AccountKey string     `json:"account_key"`
+	Date       civil.Date `json:"date"`
+	Value      int64      `json:"value"`
+}
+
+// Transaction is a transaction that is not a transfer leg: legs travel as
+// their transfer.
+type Transaction struct {
+	Key         string     `json:"key"`
+	AccountKey  string     `json:"account_key"`
+	Date        civil.Date `json:"date"`
+	Amount      int64      `json:"amount"`
+	Description string     `json:"description"`
+	CategoryKey *string    `json:"category_key"`
+	MerchantKey *string    `json:"merchant_key"`
+	Note        string     `json:"note"`
+	NeedsReview bool       `json:"needs_review"`
+	ExternalID  *string    `json:"external_id"`
+}
+
+type Transfer struct {
+	Key               string     `json:"key"`
+	FromAccountKey    string     `json:"from_account_key"`
+	ToAccountKey      string     `json:"to_account_key"`
+	Date              civil.Date `json:"date"`
+	Amount            int64      `json:"amount"`
+	Fee               int64      `json:"fee"`
+	FeeAccountKey     *string    `json:"fee_account_key"`
+	FeeCostAccountKey *string    `json:"fee_cost_account_key"`
+	FeeCategoryKey    *string    `json:"fee_category_key"`
+	Note              string     `json:"note"`
+	ExternalID        *string    `json:"external_id"`
+}
+
+type Series struct {
+	Key               string      `json:"key"`
+	Kind              string      `json:"kind"`
+	AccountKey        string      `json:"account_key"`
+	ToAccountKey      *string     `json:"to_account_key"`
+	Amount            int64       `json:"amount"`
+	Fee               int64       `json:"fee"`
+	FeeAccountKey     *string     `json:"fee_account_key"`
+	FeeCostAccountKey *string     `json:"fee_cost_account_key"`
+	Description       string      `json:"description"`
+	CategoryKey       *string     `json:"category_key"`
+	MerchantKey       *string     `json:"merchant_key"`
+	Note              string      `json:"note"`
+	EveryN            int         `json:"every_n"`
+	Unit              string      `json:"unit"`
+	AnchorDate        civil.Date  `json:"anchor_date"`
+	StartDate         civil.Date  `json:"start_date"`
+	EndDate           *civil.Date `json:"end_date"`
+	Active            bool        `json:"active"`
+	AutoPost          bool        `json:"auto_post"`
+	CreatedOn         civil.Date  `json:"created_on"`
+}
+
+type Occurrence struct {
+	SeriesKey      string     `json:"series_key"`
+	DueDate        civil.Date `json:"due_date"`
+	State          string     `json:"state"`
+	TransactionKey *string    `json:"transaction_key"`
+	TransferKey    *string    `json:"transfer_key"`
+}
+
+// Problem is one thing wrong with a document, at a path like
+// "transactions[3].account_key".
+type Problem struct {
+	Path string `json:"field"`
+	Code string `json:"code"`
+}
+
+// Validate checks a document's internal consistency: unique keys,
+// references that exist, kinds, depth of categories, amounts. It does not
+// check names against a user: the import does.
+func Validate(d Document) []Problem {
+	var ps []Problem
+	bad := func(path, code string, args ...any) { ps = append(ps, Problem{fmt.Sprintf(path, args...), code}) }
+
+	if d.Format != Format {
+		bad("format", "invalid")
+	}
+	if d.Version != Version {
+		bad("version", "export_version_unsupported")
+	}
+	keys := func(section string, n int, key func(int) string) map[string]bool {
+		seen := map[string]bool{}
+		for i := range n {
+			k := key(i)
+			if k == "" || seen[k] {
+				bad("%s[%d].key", "invalid", section, i)
+			}
+			seen[k] = true
+		}
+		return seen
+	}
+	accounts := keys("accounts", len(d.Accounts), func(i int) string { return d.Accounts[i].Key })
+	categories := keys("categories", len(d.Categories), func(i int) string { return d.Categories[i].Key })
+	merchants := keys("merchants", len(d.Merchants), func(i int) string { return d.Merchants[i].Key })
+	transactions := keys("transactions", len(d.Transactions), func(i int) string { return d.Transactions[i].Key })
+	transfers := keys("transfers", len(d.Transfers), func(i int) string { return d.Transfers[i].Key })
+	series := keys("series", len(d.Series), func(i int) string { return d.Series[i].Key })
+
+	ref := func(set map[string]bool, k *string, path string, args ...any) {
+		if k != nil && !set[*k] {
+			bad(path, "unknown_key", args...)
+		}
+	}
+	kind := map[string]ledger.Kind{}
+	for i, a := range d.Accounts {
+		kind[a.Key] = a.Kind
+		if !ledger.ValidSubtype(a.Kind, a.Subtype) {
+			bad("accounts[%d].subtype", "invalid", i)
+		}
+		if a.Name == "" {
+			bad("accounts[%d].name", "invalid", i)
+		}
+		if !ledger.ValidAmount(a.OpeningBalance) {
+			bad("accounts[%d].opening_balance", "out_of_range", i)
+		}
+	}
+	parent := map[string]*string{}
+	for _, c := range d.Categories {
+		parent[c.Key] = c.ParentKey
+	}
+	for i, c := range d.Categories {
+		ref(categories, c.ParentKey, "categories[%d].parent_key", i)
+		if c.ParentKey != nil && parent[*c.ParentKey] != nil {
+			bad("categories[%d].parent_key", "category_depth_exceeded", i)
+		}
+		if c.SystemKey != nil && (*c.SystemKey != ledger.KeyFees && *c.SystemKey != ledger.KeyInvestmentFees || c.ParentKey != nil) {
+			bad("categories[%d].system_key", "invalid", i)
+		}
+		if c.Name == "" {
+			bad("categories[%d].name", "invalid", i)
+		}
+	}
+	for i, m := range d.Merchants {
+		if m.Name == "" {
+			bad("merchants[%d].name", "invalid", i)
+		}
+	}
+	for i, v := range d.Valuations {
+		k := v.AccountKey
+		ref(accounts, &k, "valuations[%d].account_key", i)
+		if kind[k] == ledger.Cash {
+			bad("valuations[%d].account_key", "valuation_on_cash_account", i)
+		}
+	}
+	for i, t := range d.Transactions {
+		k := t.AccountKey
+		ref(accounts, &k, "transactions[%d].account_key", i)
+		ref(categories, t.CategoryKey, "transactions[%d].category_key", i)
+		ref(merchants, t.MerchantKey, "transactions[%d].merchant_key", i)
+		if t.Amount == 0 || !ledger.ValidAmount(t.Amount) {
+			bad("transactions[%d].amount", "invalid", i)
+		}
+	}
+	for i, t := range d.Transfers {
+		from, to := t.FromAccountKey, t.ToAccountKey
+		ref(accounts, &from, "transfers[%d].from_account_key", i)
+		ref(accounts, &to, "transfers[%d].to_account_key", i)
+		ref(accounts, t.FeeAccountKey, "transfers[%d].fee_account_key", i)
+		ref(accounts, t.FeeCostAccountKey, "transfers[%d].fee_cost_account_key", i)
+		ref(categories, t.FeeCategoryKey, "transfers[%d].fee_category_key", i)
+		if from == to {
+			bad("transfers[%d].to_account_key", "transfer_same_account", i)
+		}
+		if t.Amount <= 0 || t.Fee < 0 || !ledger.ValidAmount(t.Amount) || !ledger.ValidAmount(t.Fee) {
+			bad("transfers[%d].amount", "invalid", i)
+		}
+	}
+	for i, s := range d.Series {
+		k := s.AccountKey
+		ref(accounts, &k, "series[%d].account_key", i)
+		ref(accounts, s.ToAccountKey, "series[%d].to_account_key", i)
+		ref(accounts, s.FeeAccountKey, "series[%d].fee_account_key", i)
+		ref(accounts, s.FeeCostAccountKey, "series[%d].fee_cost_account_key", i)
+		ref(categories, s.CategoryKey, "series[%d].category_key", i)
+		ref(merchants, s.MerchantKey, "series[%d].merchant_key", i)
+		if s.Kind != "transaction" && s.Kind != "transfer" {
+			bad("series[%d].kind", "invalid", i)
+		}
+		if s.Kind == "transfer" && s.ToAccountKey == nil {
+			bad("series[%d].to_account_key", "required", i)
+		}
+		if s.EveryN < 1 || !schedule.ValidUnit(s.Unit) {
+			bad("series[%d].unit", "invalid", i)
+		}
+	}
+	seenDue := map[string]bool{}
+	for i, o := range d.Occurrences {
+		k := o.SeriesKey
+		ref(series, &k, "occurrences[%d].series_key", i)
+		ref(transactions, o.TransactionKey, "occurrences[%d].transaction_key", i)
+		ref(transfers, o.TransferKey, "occurrences[%d].transfer_key", i)
+		if o.State != "pending" && o.State != "posted" && o.State != "skipped" {
+			bad("occurrences[%d].state", "invalid", i)
+		}
+		due := k + "|" + o.DueDate.String()
+		if seenDue[due] {
+			bad("occurrences[%d].due_date", "duplicate", i)
+		}
+		seenDue[due] = true
+	}
+	return ps
+}
