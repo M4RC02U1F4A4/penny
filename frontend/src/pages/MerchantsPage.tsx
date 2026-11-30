@@ -11,7 +11,10 @@ import { formatDayMonth, relativeDay, today } from '../lib/dates'
 import { Page, useCustomPanel } from './panels'
 import '../styles/merchants.css'
 
-function MerchantPanel({ m, all, onClose }: { m: Merchant | null; all: Merchant[]; onClose: () => void }) {
+/** The panel of a merchant (id) or of a new one (null), on the live list. */
+function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const all = useMerchants().data ?? []
+  const m = (id && all.find((x) => x.id === id)) || null
   const [name, setName] = useState(m?.name ?? '')
   const [into, setInto] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -28,6 +31,8 @@ function MerchantPanel({ m, all, onClose }: { m: Merchant | null; all: Merchant[
     setError(null)
     save.mutate(undefined, { onSuccess: onClose, onError: fail })
   }
+  // Merged or deleted meanwhile: the panel is about to close.
+  if (id && !m) return null
   return (
     <form className="panel-form" onSubmit={submit}>
       <Panel
@@ -113,7 +118,7 @@ export function MerchantsPage() {
   const now = today()
   const open = (m: Merchant | null) => {
     setOpenId(m?.id ?? null)
-    panel.open(<MerchantPanel key={m?.id ?? 'new'} m={m} all={merchants} onClose={() => { setOpenId(null); panel.close() }} />)
+    panel.open(<MerchantPanel key={m?.id ?? 'new'} id={m?.id ?? null} onClose={() => { setOpenId(null); panel.close() }} />)
   }
   const shown = merchants.filter((m) => m.name.toLowerCase().includes(q.toLowerCase()))
   return (

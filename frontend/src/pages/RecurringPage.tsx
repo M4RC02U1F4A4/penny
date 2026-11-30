@@ -121,7 +121,10 @@ function PastList({ s }: { s: Series }) {
   )
 }
 
-function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) {
+/** The panel of a series (id) or of a new one (null), on the live list. */
+function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const series = useSeries().data
+  const s = (id && series?.find((x) => x.id === id)) || null
   const accounts = useAccounts().data ?? []
   const allAccounts = useAccounts(true).data ?? accounts
   const categories = useCategories().data ?? []
@@ -185,6 +188,8 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
   const n = Number(everyN) || 1
   const units = it.recurring.units
 
+  // Deleted meanwhile: the panel is about to close.
+  if (id && !s) return null
   return (
     <form className="panel-form" onSubmit={submit} noValidate>
       <Panel
@@ -341,7 +346,7 @@ export function RecurringPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const open = (s: Series | null) => {
     setOpenId(s?.id ?? null)
-    panel.open(<SeriesPanel key={s?.id ?? 'new'} s={s} onClose={() => { setOpenId(null); panel.close() }} />)
+    panel.open(<SeriesPanel key={s?.id ?? 'new'} id={s?.id ?? null} onClose={() => { setOpenId(null); panel.close() }} />)
   }
   const pending = series.flatMap((s) => s.pending.map((o) => ({ o, s }))).sort((a, b) => (a.o.due_date < b.o.due_date ? -1 : 1))
   const sorted = [...series].sort((a, b) => {

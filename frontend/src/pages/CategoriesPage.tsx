@@ -17,13 +17,16 @@ function lastUsed(d: string | null, now: string): string {
   return relativeDay(d, now)
 }
 
-function CategoryPanel({ category, all, counts, onClose, parentFor }: {
-  category: Category | null
-  all: Category[]
-  counts: Record<string, number>
-  onClose: () => void
-  parentFor?: string
-}) {
+/** A category's movements with those of its subcategories. */
+function countWithChildren(c: Category, all: Category[]): number {
+  return c.transaction_count + all.filter((k) => k.parent_id === c.id).reduce((s, k) => s + k.transaction_count, 0)
+}
+
+/** The panel of a category (id) or of a new one (null). It reads the list
+ * itself, so a subcategory added from it shows up in it. */
+function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose: () => void; parentFor?: string }) {
+  const all = useCategories().data ?? []
+  const category = (id && all.find((c) => c.id === id)) || null
   const system = !!category?.system_key
   const children = category ? all.filter((c) => c.parent_id === category.id) : []
   const [name, setName] = useState(category?.name ?? '')
@@ -37,7 +40,7 @@ function CategoryPanel({ category, all, counts, onClose, parentFor }: {
     return category ? writes.updateCategory({ id: category.id, ...body }) : writes.createCategory(body)
   })
   const remove = useWrite(writes.deleteCategory)
-  const count = category ? (counts[category.id] ?? 0) : 0
+  const count = category ? countWithChildren(category, all) : 0
   const tops = all.filter((c) => !c.parent_id && !c.system_key && c.id !== category?.id)
   const fail = (e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, 'fallback', ''))
   const submit = (e: FormEvent) => {
@@ -46,6 +49,8 @@ function CategoryPanel({ category, all, counts, onClose, parentFor }: {
     save.mutate(undefined, { onSuccess: onClose, onError: fail })
   }
   const shownColor = parent ? (all.find((c) => c.id === parent)?.color ?? color) : color
+  // Deleted meanwhile: the panel is about to close.
+  if (id && !category) return null
   return (
     <form className="panel-form" onSubmit={submit}>
       <Panel
@@ -211,10 +216,6 @@ export function CategoriesPage() {
     if (key) return fees ? -fees : undefined
     return report.find((r) => r.category_id === id)?.net
   }
-  const counts: Record<string, number> = {}
-  for (const c of categories) {
-    counts[c.id] = c.transaction_count + categories.filter((k) => k.parent_id === c.id).reduce((s, k) => s + k.transaction_count, 0)
-  }
   const lastOf = (c: Category) =>
     [c.last_used, ...categories.filter((k) => k.parent_id === c.id).map((k) => k.last_used)].filter(Boolean).sort().pop() ?? null
   const match = (c: Category) => c.name.toLowerCase().includes(q.toLowerCase())
@@ -224,7 +225,7 @@ export function CategoriesPage() {
   const open = (c: Category | null, parentFor?: string) => {
     setOpenId(c?.id ?? null)
     panel.open(
-      <CategoryPanel key={c?.id ?? 'new' + (parentFor ?? '')} category={c} all={categories} counts={counts} parentFor={parentFor}
+      <CategoryPanel key={c?.id ?? 'new' + (parentFor ?? '')} id={c?.id ?? null} parentFor={parentFor}
         onClose={() => { setOpenId(null); panel.close() }} />,
     )
   }
@@ -271,7 +272,7 @@ export function CategoriesPage() {
             )}
           </span>
         </td>
-        <td className="num">{counts[c.id]}</td>
+        <td className="num">{countWithChildren(c, categories)}</td>
         <td className={`num ${n && n > 0 ? 'up' : ''}`}>{n ? formatCents(n, { sign: n > 0 }) : '—'}</td>
         <td className="muted">{lastUsed(lastOf(c), now)}</td>
       </tr>
