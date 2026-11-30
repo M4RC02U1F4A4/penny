@@ -160,7 +160,19 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams()
   const { period, setPeriod } = usePeriod()
-  const [account, setAccount] = useState(params.get('account') ?? '')
+  // An account opened from its page (?account=) shows its whole history;
+  // one picked with the chip follows the period, and picking drops ?account=.
+  const opened = params.get('account') ?? ''
+  const [picked, setPicked] = useState('')
+  const account = opened || picked
+  const setAccount = (v: string) => {
+    if (opened) {
+      const next = new URLSearchParams(params)
+      next.delete('account')
+      setParams(next, { replace: true })
+    }
+    setPicked(v)
+  }
   const [category, setCategory] = useState('')
   const [kind, setKind] = useState('')
   const q = params.get('q') ?? ''
@@ -168,7 +180,7 @@ export function TransactionsPage() {
   const merchant = params.get('merchant') ?? ''
   const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
   // A merchant or account opened from its page shows its whole history.
-  const range = merchant || params.get('account') ? {} : periodRange(period)
+  const range = merchant || opened ? {} : periodRange(period)
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
   const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined }
@@ -197,12 +209,14 @@ export function TransactionsPage() {
   }, [items, account])
 
   const now = today()
-  const setQ = (v: string) => {
+  /** Sets one parameter of the URL ('' removes it), keeping the others. */
+  const setParam = (name: string, v: string, replace = true) => {
     const next = new URLSearchParams(params)
-    if (v) next.set('q', v)
-    else next.delete('q')
-    setParams(next, { replace: true })
+    if (v) next.set(name, v)
+    else next.delete(name)
+    setParams(next, { replace })
   }
+  const setQ = (v: string) => setParam('q', v)
 
   return (
     <Page
@@ -243,12 +257,12 @@ export function TransactionsPage() {
           options={[['', it.tx.all], ['expense', it.tx.kinds.expense], ['income', it.tx.kinds.income], ['transfer', it.tx.kinds.transfer]]}
         />
         {merchant && (
-          <button type="button" className="chip" onClick={() => setParams({})}>
+          <button type="button" className="chip" onClick={() => setParam('merchant', '', false)}>
             <span className="muted">{it.form.merchant}:</span> {merchantName} ✕
           </button>
         )}
         {review && (
-          <button type="button" className="chip" onClick={() => setParams({})}>
+          <button type="button" className="chip" onClick={() => setParam('review', '', false)}>
             <span className="tag review">{it.tx.toReview}</span> ✕
           </button>
         )}
