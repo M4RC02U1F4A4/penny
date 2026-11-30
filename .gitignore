@@ -1,28 +1,44 @@
 # Local working files: notes, real data, anything personal. Never committed.
 /local/
 
-# Databases
+# Databases, their journals and any copy of them.
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
+*.db.bak
+*.db.[0-9]*
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.sqlite3
 
 # Exports, statements and dumps: real financial data never enters git.
-# Invented fixtures live under testdata/ and are added by name.
 *.csv
+*.tsv
 *.xls
 *.xlsx
 *.ods
 *.ofx
+*.qfx
 *.qif
+*.mt940
+*.sta
+# CAMT statements are XML; nothing in the repository is.
+*.xml
 *.pdf
 *.ndjson
+*.sql
 *.sql.gz
 *.dump
 *.zip
 penny-export*.json
-!**/testdata/**
+# The schema migrations are the only SQL that belongs here.
+!backend/internal/store/migrations/*.sql
+# Invented fixtures live under testdata/ and are JSON only. Another type
+# gets its own exception here, never `git add -f`.
+!**/testdata/**/*.json
 
 # Secrets and configuration
 .env
