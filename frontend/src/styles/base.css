@@ -107,11 +107,11 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 .spinner { color: var(--t); font-size: 13px; padding: 24px; }
 
 /* Nascondi gli importi: every amount on screen is blurred, what one types
-   in a form is not. */
-html.private :is(.num, .big, .sankey-value, .bar-value, .axis, .refund, .month .small, .aside .small, .card.fees .small, .info-rows b, .phone-chips .tag, .chips .tag, .tx-totals, .linechart-marks) {
+   in a form is not. :where() keeps the list's specificity at zero, so the
+   form fields stay out of it (issue #27). */
+html.private :where(.num, .big, .sankey-value, .bar-value, .axis, .refund, .month .small, .aside .small, .card.fees .small, .info-rows b, .phone-chips .tag, .chips .tag, .tx-totals, .linechart-marks):not(input, textarea, select) {
   filter: blur(7px);
   user-select: none;
 }
-html.private :is(input, textarea, select) { filter: none; }
 .privacy-btn { width: 36px; padding: 0; justify-content: center; }
 .privacy-btn[aria-pressed='true'] { color: var(--blue); }
