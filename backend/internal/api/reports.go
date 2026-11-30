@@ -136,6 +136,10 @@ func (a *api) reportInvestments(w http.ResponseWriter, r *http.Request, c *Calle
 	if only != "" && !found {
 		return problem(http.StatusNotFound, codeNotFound, "no such investment account")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"today": today, "items": out})
+	body := map[string]any{"today": today, "items": out}
+	if only == "" {
+		body["all"] = report.ReturnsAll(d, today)
+	}
+	writeJSON(w, http.StatusOK, body)
 	return nil
 }

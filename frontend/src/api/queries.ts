@@ -140,7 +140,7 @@ export const useNetWorth = (p: Period, account?: string, enabled = true) =>
 export const useInvestments = () =>
   useQuery({
     queryKey: ['reports', 'investments'],
-    queryFn: () => get<{ today: string; items: AccountReturn[] }>('/reports/investments'),
+    queryFn: () => get<{ today: string; items: AccountReturn[]; all: AccountReturn }>('/reports/investments'),
   })
 
 export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<{ items: Token[] }>('/tokens').then((r) => r.items) })

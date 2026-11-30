@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Scale } from 'lucide-react'
 import { useAccounts, useInvestments } from '../api/queries'
-import type { AccountReturn, YearReturn } from '../api/types'
 import { BarChart } from '../components/charts/BarChart'
 import { LoadError } from '../components/LoadError'
 import { it } from '../i18n/it'
@@ -10,42 +9,6 @@ import { formatBP, formatCents } from '../lib/money'
 import { Page, useTransactionPanel } from './panels'
 import { ValuationDialog } from './ValuationDialog'
 import '../styles/investments.css'
-
-/** All accounts summed: amounts add up; a percentage only for the total. */
-function combine(rs: AccountReturn[]): AccountReturn {
-  const years = new Map<number, YearReturn>()
-  for (const r of rs) {
-    for (const y of r.years) {
-      const cur = years.get(y.year)
-      if (!cur) {
-        years.set(y.year, { ...y, return_bp: rs.length === 1 ? y.return_bp : null })
-        continue
-      }
-      cur.from = cur.from < y.from ? cur.from : y.from
-      cur.start_value += y.start_value
-      cur.net_paid_in += y.net_paid_in
-      cur.end_value += y.end_value
-      cur.gain += y.gain
-      cur.fees += y.fees
-      cur.cashback += y.cashback
-      cur.last_valuation = !cur.last_valuation || (y.last_valuation && y.last_valuation > cur.last_valuation) ? y.last_valuation : cur.last_valuation
-    }
-  }
-  const total = rs.reduce(
-    (t, r) => ({
-      net_paid_in: t.net_paid_in + r.total.net_paid_in,
-      value: t.value + r.total.value,
-      gain: t.gain + r.total.gain,
-      fees: t.fees + r.total.fees,
-      cashback: t.cashback + r.total.cashback,
-      return_bp: null as number | null,
-    }),
-    { net_paid_in: 0, value: 0, gain: 0, fees: 0, cashback: 0, return_bp: null as number | null },
-  )
-  total.return_bp = total.net_paid_in > 0 ? Math.round((total.gain / total.net_paid_in) * 10000) : null
-  return { account_id: '', years: [...years.values()].sort((a, b) => a.year - b.year), total }
-}
-
 
 export function InvestmentsPage() {
   const accountsQ = useAccounts(true)
@@ -57,7 +20,9 @@ export function InvestmentsPage() {
   const current = selected || visible[0]?.id || ''
   const account = accounts.find((a) => a.id === current)
   const returns = data?.items ?? []
-  const r = current === 'all' ? combine(returns.filter((x) => visible.some((a) => a.id === x.account_id))) : returns.find((x) => x.account_id === current)
+  // "Tutti i conti": the server's portfolio of every investment account,
+  // with a return for each year (issue #120).
+  const r = current === 'all' ? data?.all : returns.find((x) => x.account_id === current)
   const todayDate = data?.today ?? today()
   const year = Number(todayDate.slice(0, 4))
   const thisYear = r?.years.find((y) => y.year === year)

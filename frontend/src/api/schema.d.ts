@@ -2575,6 +2575,8 @@ export interface paths {
                         "application/json": {
                             /** Format: date */
                             today?: string;
+                            /** @description only without ?account: every investment account, archived ones included, taken as one portfolio (account_id "all"), in the same shape as an item: values add up, money moved between two of them cancels out, and each year has its own Modified Dietz return */
+                            all?: Record<string, never>;
                             items?: {
                                 account_id?: string;
                                 years?: {

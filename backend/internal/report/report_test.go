@@ -876,3 +876,22 @@ func TestCashbackPartOfPaidIn(t *testing.T) {
 		t.Fatalf("%+v %+v", r.Total, r.Years[0])
 	}
 }
+
+// TestReturnsAll: all investment accounts as one portfolio; money moved
+// between two of them cancels out (issue #120).
+func TestReturnsAll(t *testing.T) {
+	b := investmentBook("2024-12-31", 1000000)
+	b.valuation("titoli", "2024-12-31", 1000000)
+	b.transfer("corrente", "titoli", "2025-07-01", 100000, 0, "", "", "")
+	b.transfer("titoli", "pensione", "2025-09-01", 50000, 0, "", "", "")
+	b.valuation("titoli", "2025-12-31", 1100000)
+	b.valuation("pensione", "2025-12-31", 50000)
+	all := ReturnsAll(b.Data, d("2026-11-30"))
+	y := yearOf(all, 2025)
+	if all.AccountID != AllAccounts || y.StartValue != 1000000 || y.NetPaidIn != 100000 || y.EndValue != 1150000 || y.Gain != 50000 || *y.ReturnBP != 476 {
+		t.Fatalf("%+v %v", y, y.ReturnBP)
+	}
+	if all.Total.NetPaidIn != 1100000 || all.Total.Value != 1150000 || all.Total.Gain != 50000 {
+		t.Fatalf("total %+v", all.Total)
+	}
+}
