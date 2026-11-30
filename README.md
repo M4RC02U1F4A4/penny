@@ -35,7 +35,7 @@ Environment variables only; `.env.example` lists them with comments.
 | `PENNY_TIMEZONE` | `Europe/Rome` | Zone of "today" |
 | `PENNY_RECURRING_TIME` | `06:00` | Daily run of the recurring series |
 | `PENNY_SECURE_COOKIES` | `true` | Secure flag on the session cookie |
-| `PENNY_CLIENT_IP_HEADER` | empty | Client address header behind a proxy |
+| `PENNY_CLIENT_IP_HEADER` | empty | Client address header behind a proxy (see Behind a proxy) |
 | `PENNY_SESSION_TTL` | `168h` | Fixed lifetime of a session |
 | `PENNY_STATIC_DIR` | empty | Built frontend; empty serves the API only |
 | `PENNY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
@@ -68,9 +68,20 @@ docker run -d --name penny \
   only; set `PENNY_SECURE_COOKIES=false` only for a plain-http test on
   localhost.
 - **Behind a proxy.** Set `PENNY_CLIENT_IP_HEADER` (for example
-  `X-Forwarded-For`, whose last element is used) so the login limits count
-  real client addresses rather than the proxy's. Only set it when the proxy
-  overwrites that header.
+  `X-Forwarded-For`) so the login limits count real client addresses
+  rather than the proxy's: without it every client behind the proxy shares
+  one address, and Penny logs a warning (once) when a request comes from a
+  private or loopback address with the variable unset. Penny trusts one
+  hop: it takes the **last** element of the header's last value, the one
+  written by the proxy right in front of it. That is the client when that
+  proxy appends the address it sees (nginx `$proxy_add_x_forwarded_for`,
+  Traefik, Caddy) or overwrites the header. With more proxies in a chain,
+  make the one closest to Penny put the real client last: have it
+  overwrite a header with the address the outer proxy vouches for (for
+  example nginx `real_ip_header` + `set_real_ip_from`, then
+  `X-Real-IP $remote_addr`) and name that header here. Set the variable
+  only when Penny cannot be reached except through the proxy: otherwise a
+  client can write the header itself.
 - **Same origin.** The web app and the API are served by the same process
   on the same host: no CORS. Writes from a browser must come from that host
   (the API checks `Origin`).

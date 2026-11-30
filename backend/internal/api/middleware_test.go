@@ -49,6 +49,27 @@ func TestLogsCarryNoQueryOrBody(t *testing.T) {
 	}
 }
 
+// Issue #82: requests from a private or loopback address with no client
+// address header log one warning.
+func TestSharedAddressWarning(t *testing.T) {
+	const warning = "PENNY_CLIENT_IP_HEADER"
+	ts := newTestServer(t) // the test client comes from 127.0.0.1
+	ts.register("alice")
+	for range 3 {
+		ts.browser().do(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": testPassword})
+	}
+	if n := strings.Count(ts.logs.String(), warning); n != 1 {
+		t.Fatalf("%d warnings: %s", n, ts.logs.String())
+	}
+
+	ts = newTestServer(t)
+	ts.api.cfg.ClientIPHeader = "X-Forwarded-For"
+	ts.register("alice")
+	if strings.Contains(ts.logs.String(), warning) {
+		t.Fatalf("warning with the header set: %s", ts.logs.String())
+	}
+}
+
 func TestHealthz(t *testing.T) {
 	ts := newTestServer(t)
 	r := ts.browser().do(http.MethodGet, "/healthz", nil)

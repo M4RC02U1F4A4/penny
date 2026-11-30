@@ -192,10 +192,32 @@ func (a *api) clientAddress(r *http.Request) string {
 	if err != nil {
 		host = r.RemoteAddr
 	}
+	if a.cfg.ClientIPHeader == "" {
+		a.warnSharedAddress(host)
+	}
 	if k, ok := addressKey(host); ok {
 		return k
 	}
 	return host
+}
+
+// warnSharedAddress logs once that the limits may count every client as
+// one when a request comes from a private or loopback address and no
+// client address header is configured: that is what a reverse proxy in
+// front of Penny looks like.
+func (a *api) warnSharedAddress(host string) {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return
+	}
+	addr = addr.Unmap()
+	if !addr.IsLoopback() && !addr.IsPrivate() {
+		return
+	}
+	a.sharedAddressOnce.Do(func() {
+		a.log.Warn("a request came from a private or loopback address and PENNY_CLIENT_IP_HEADER is not set: " +
+			"behind a reverse proxy every client shares the proxy's address in the login limits")
+	})
 }
 
 func addressKey(s string) (string, bool) {

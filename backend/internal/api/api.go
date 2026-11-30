@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -68,6 +69,8 @@ type api struct {
 	// not exist, so both cases answer 429 at the same counts.
 	loginUnknown    *ratelimit.Limiter
 	loginUnknownAny *ratelimit.Limiter
+	// sharedAddressOnce logs that clients may share one address.
+	sharedAddressOnce sync.Once
 
 	// importing holds the one import the server runs at a time.
 	importing chan struct{}
