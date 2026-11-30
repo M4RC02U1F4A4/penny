@@ -163,6 +163,15 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 	if in.FromAccountID == in.ToAccountID {
 		return invalid("to_account_id", "transfer_same_account", "a transfer needs two different accounts")
 	}
+	// Every caller (the API, recurring series, import) goes through here:
+	// a transfer moves a positive amount, with a fee of zero or more
+	// (issue #25).
+	if in.Amount <= 0 {
+		return invalid("amount", "not_positive", "a transfer moves a positive amount")
+	}
+	if in.Fee < 0 {
+		return invalid("fee", "not_positive", "a fee is zero or more")
+	}
 	from, err := getAccount(ctx, tx, userID, in.FromAccountID)
 	if err != nil {
 		return err

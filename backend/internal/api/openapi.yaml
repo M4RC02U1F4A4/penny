@@ -1193,6 +1193,7 @@ components:
             - duplicate_external_id
             - transfer_leg_read_only
             - transfer_same_account
+            - not_positive
             - fee_payer_invalid
             - fee_cost_not_changeable
             - occurrence_already_handled

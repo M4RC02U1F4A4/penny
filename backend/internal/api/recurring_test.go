@@ -300,3 +300,18 @@ func TestRescheduleDoesNotBackfill(t *testing.T) {
 		t.Fatalf("posts_from %v", moved.PostsFrom)
 	}
 }
+
+// Issue #25: a non-positive amount on a transfer occurrence is a 422,
+// not a 500 from the database.
+func TestTransferOccurrenceRefusesNonPositiveAmount(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	pension := alice.account("Fondo pensione", "investment", "pension", 0)
+	s := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": pension.ID, "amount": 20000, "start_date": "2026-11-30", "auto_post": false})
+	if len(s.Pending) != 1 {
+		t.Fatalf("pending %+v", s.Pending)
+	}
+	alice.wantProblem(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/confirm", map[string]any{"amount": -500}, http.StatusUnprocessableEntity, "not_positive")
+	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-12-30", "amount": -500}, http.StatusUnprocessableEntity, "not_positive")
+}
