@@ -196,8 +196,8 @@ can only point at its owner's account, category and merchant.
     investment's return** and never counted as money invested: the
     investment page shows it in a "Spese di gestione" box of its own, for
     the year and in total;
-  - between two cash accounts it is an ordinary **expense** in the fee's
-    category, chosen on the transfer;
+  - between two cash accounts it is an ordinary **expense**, in the system
+    category "Commissioni" unless the transfer names another one;
   - between two investment accounts it is a management cost of the
     **receiving** account by default; only in this case the transfer panel
     shows a "Commissione a carico di" field to move it to the other one.
@@ -212,6 +212,18 @@ can only point at its owner's account, category and merchant.
   subcategory shows its parent's colour. Names are unique per user.
 - Deleting a category requires saying where its transactions go (another
   category or none); its subcategories go with the same choice.
+- **System categories** (maintainer's request): every user has them from
+  the start, they are listed with the others and marked with an
+  "automatica" badge. Their name is fixed: they cannot be renamed, deleted,
+  moved under a parent or given subcategories; colour, icon and position
+  can change. They carry a stable key (`system_key`), so the server finds
+  them by key, never by name. Two of them:
+  - **Spese di gestione** (`investment_fees`): the fees of transfers to and
+    from investments. Only the server assigns it; it cannot be picked by
+    hand, so it always means exactly that.
+  - **Commissioni** (`fees`): the default category of a fee between two
+    cash accounts. It can also be picked by hand (bank charges and the
+    like).
 - **Merchant**: name, unique per user. Created on the fly when a
   transaction names one that does not exist. Merging two merchants moves
   the transactions.
@@ -245,8 +257,8 @@ filtered.
 
 - **Income and expenses**: non-transfer transactions on **cash accounts**,
   plus every fee leg, grouped by category. A fee between two cash accounts
-  goes in its chosen category; a management cost of an investment goes in
-  a fixed group **"Spese di gestione"** (not a user category), so it is
+  goes in its category ("Commissioni" by default); a management cost of an
+  investment goes in the system category **"Spese di gestione"**, so it is
   visible among the expenses and the cash flow balances. Transactions on investment accounts (dividends,
   the account's own fees, taxes withheld) are never income or expense:
   they are part of that account's return. A category's **net** is the sum of its signed
@@ -362,7 +374,8 @@ Pages, all in the one sidebar (frames 1–6):
   return chart and table; "Aggiorna valore" adds a valuation.
 - **Conti** (sidebar list): balances grouped by kind; each opens the
   account's page with its transactions and balance chart.
-- **Categorie** and **Esercenti**: their own pages.
+- **Categorie** and **Esercenti**: their own pages. System categories sit
+  in the list with an "automatica" badge; their name field is read-only.
 - **Impostazioni**: Profilo, Utenti (admin only), Accesso alle API,
   Importa ed esporta, Aspetto. Nothing else.
 
@@ -438,11 +451,15 @@ To check while reading; each stands until the maintainer says otherwise.
 16. **The Sure converter** writes a Penny export document, lives in the
     repository, generic and tested on invented data, last part of the first
     version.
-17. **"Spese di gestione" also appear among the expenses**, as a fixed
-    group of their own (not mixed into a user category), so the cash flow
-    balances and they show in the Sankey. Only transfer fees go there: an
-    investment account's own fees, recorded on the account, stay part of
-    its return.
+17. **"Spese di gestione" also appear among the expenses**, in their own
+    system category, so the cash flow balances and they show in the
+    Sankey. Only transfer fees go there: an investment account's own fees,
+    recorded on the account, stay part of its return.
+18. **Which system categories, and how strict**: "Spese di gestione"
+    (server only, never picked by hand) and "Commissioni" (default for fees
+    between cash accounts, also usable by hand). Name fixed; colour, icon
+    and position editable; no subcategories. The system categories
+    themselves were the maintainer's request.
 
 ## Still to design
 
