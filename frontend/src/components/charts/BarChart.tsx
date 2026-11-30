@@ -13,7 +13,6 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
   const W = 360
   const top = 24
   const bottom = 40
-  const left = 36
   const plotH = height - top - bottom
   const values = bars.map((b) => b.value)
   const hi = Math.max(0, ...values)
@@ -24,6 +23,10 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
   const y = (v: number) => top + ((max - v) / (max - min)) * plotH
   const ticks: number[] = []
   for (let v = min; v <= max + 1; v += step) ticks.push(v)
+  const tick = (v: number) => formatCents(v).replace(/,00$/, '')
+  // Room for the longest tick label, in the 11px mono of .axis (about 7
+  // units a character): a fixed margin cut "15.000" to ".000" (issue #132).
+  const left = Math.max(36, 12 + 7 * Math.max(...ticks.map((t) => tick(t).length)))
   const slot = (W - left) / Math.max(bars.length, 1)
   const bw = Math.min(54, slot * 0.55)
   return (
@@ -32,7 +35,7 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
         <g key={t}>
           <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke="var(--inset)" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" className="axis">
-            {formatCents(t).replace(/,00$/, '')}
+            {tick(t)}
           </text>
         </g>
       ))}

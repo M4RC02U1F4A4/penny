@@ -7,12 +7,12 @@ describe('money', () => {
   it('formats cents the Italian way', () => {
     expect(formatCents(-174235)).toBe('−1.742,35')
     expect(formatCents(286000, { sign: true })).toBe('+2.860,00')
-    expect(formatCents(4424399, { currency: true })).toBe('44.243,99 €')
+    expect(formatCents(4424399, { currency: true })).toBe('44.243,99\u00a0€')
     expect(formatCents(5)).toBe('0,05')
     expect(formatCents(0, { sign: true })).toBe('0,00')
     expect(formatCents(100000000000000)).toBe('1.000.000.000.000,00')
     expect(formatMaybe(undefined, { currency: true })).toBe('—')
-    expect(formatMaybe(0, { currency: true })).toBe('0,00 €')
+    expect(formatMaybe(0, { currency: true })).toBe('0,00\u00a0€')
   })
   it('reads what people type', () => {
     expect(parseEuro('1.234,5')).toBe(123450)

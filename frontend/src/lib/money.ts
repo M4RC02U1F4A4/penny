@@ -7,7 +7,7 @@ const MINUS = '−'
 export interface FormatOptions {
   /** Show "+" before positive amounts. */
   sign?: boolean
-  /** Append " €". */
+  /** Append " €", with a no-break space: the symbol never wraps alone. */
   currency?: boolean
 }
 
@@ -26,7 +26,7 @@ export function formatCents(cents: number, opts: FormatOptions = {}): string {
   const abs = BigInt(Math.abs(Math.trunc(cents)))
   const text = `${group(abs / 100n)},${(abs % 100n).toString().padStart(2, '0')}`
   const sign = negative ? MINUS : opts.sign && cents > 0 ? '+' : ''
-  return sign + text + (opts.currency ? ' €' : '')
+  return sign + text + (opts.currency ? '\u00a0€' : '')
 }
 
 /** An amount that may not have arrived: a dash, never a zero. */
