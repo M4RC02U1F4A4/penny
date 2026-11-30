@@ -101,11 +101,16 @@ their code.
   (`/frontend`) and the Dockerfile's base images, 7 days after a release.
   A new manifest in another folder gets its own entry there.
 - `.github/workflows/verify-secrets.yml` scans the whole history with
-  Gitleaks on every pull request and push to `main`. GitHub's secret
-  scanning is not available on this private repository. Gitleaks finds
-  secrets, not financial data: it is no substitute for rule zero.
+  Gitleaks on every pull request and on every release (the release waits
+  for it). `.gitleaks.toml` adds two rule-zero tripwires to the default
+  rules, for IBAN and card-number shapes. GitHub's secret scanning is not
+  available on this private repository. Gitleaks finds secrets and those
+  two shapes, not financial data in general: it is no substitute for rule
+  zero.
 - Actions are pinned by commit SHA with the version in a comment; base
-  images by digest. Dependabot moves both.
+  images by digest. Dependabot moves both. The govulncheck and Gitleaks
+  versions are pinned by hand; `.github/workflows/check-tool-versions.yml`
+  warns weekly when a newer one exists.
 
 ## Working on this repository
 
