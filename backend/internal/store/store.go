@@ -1,0 +1,162 @@
+// Package store keeps Penny's data in SQLite, and is the only package with
+// SQL in it.
+//
+// Every method that reads or writes a user's data takes that user's id and
+// filters on it: there is no way to reach a row without naming its owner.
+//
+// The queries stay in the subset PostgreSQL also accepts: numbered
+// placeholders ($1), INSERT ... ON CONFLICT, no SQLite functions, no rowid.
+// What is SQLite-only is in Open and says so.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	_ "modernc.org/sqlite" // the database/sql driver, pure Go
+)
+
+// ErrNotFound is a row that does not exist or belongs to someone else: the
+// two are never told apart.
+var ErrNotFound = errors.New("not found")
+
+// Conflict is a request the data refuses, with the stable code of the API.
+type Conflict struct {
+	Code   string
+	Detail string
+}
+
+func (c *Conflict) Error() string { return c.Code + ": " + c.Detail }
+
+func conflict(code, detail string) error { return &Conflict{Code: code, Detail: detail} }
+
+// Invalid is input that breaks a rule of the domain, for one field.
+type Invalid struct {
+	Field  string
+	Code   string
+	Detail string
+}
+
+func (e *Invalid) Error() string { return e.Field + ": " + e.Code + ": " + e.Detail }
+
+func invalid(field, code, detail string) error {
+	return &Invalid{Field: field, Code: code, Detail: detail}
+}
+
+// Store is Penny's database.
+type Store struct {
+	// wmu lets one writing transaction in at a time: SQLite has one writer
+	// anyway, and its busy handler is not fair.
+	wmu sync.Mutex
+	db  *sql.DB
+	now func() time.Time
+}
+
+// Open opens (creating when missing) the database at path and brings its
+// schema up to date.
+func Open(ctx context.Context, path string) (*Store, error) {
+	// SQLite-only: connection settings, applied to every connection.
+	q := url.Values{}
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "foreign_keys(1)")
+	q.Set("_txlock", "immediate")
+	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + q.Encode()
+
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	if _, err := migrate(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate %s: %w", path, err)
+	}
+	return &Store{db: db, now: time.Now}, nil
+}
+
+// SetClock replaces the clock of the timestamps (tests).
+func (s *Store) SetClock(now func() time.Time) { s.now = now }
+
+// Close releases the database.
+func (s *Store) Close() error { return s.db.Close() }
+
+// NewID returns a fresh UUIDv7: random, and ordered by creation.
+func NewID() string { return uuid.Must(uuid.NewV7()).String() }
+
+func (s *Store) stamp() string { return s.now().UTC().Format(time.RFC3339) }
+
+// querier is what *sql.DB and *sql.Tx have in common.
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// write runs fn in one writing transaction.
+func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// read runs fn in one read transaction, so a report sees one state.
+func (s *Store) read(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	return fn(tx)
+}
+
+// isUnique reports a UNIQUE violation on a constraint whose columns include
+// column (SQLite's message names them: "UNIQUE constraint failed: t.a, t.b").
+func isUnique(err error, column string) bool {
+	if err == nil {
+		return false
+	}
+	m := err.Error()
+	return strings.Contains(m, "UNIQUE constraint failed") && strings.Contains(m, column)
+}
+
+func isForeignKey(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func nullStr(n sql.NullString) string { return n.String }
+
+// key is the case-insensitive form of a name.
+func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
