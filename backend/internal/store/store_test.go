@@ -78,3 +78,13 @@ func TestDeleteUserCascades(t *testing.T) {
 		}
 	}
 }
+
+// Issue #28: temporary storage stays in memory (2), never on a read-only
+// disk.
+func TestTempStoreInMemory(t *testing.T) {
+	s := openTest(t)
+	var v int
+	if err := s.db.QueryRow(`PRAGMA temp_store`).Scan(&v); err != nil || v != 2 {
+		t.Fatalf("temp_store %d %v", v, err)
+	}
+}
