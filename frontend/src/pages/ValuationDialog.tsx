@@ -16,7 +16,7 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
   const [accountId, setAccountId] = useState(account?.id ?? investments[0]?.id ?? '')
   const current = investments.find((a) => a.id === accountId) ?? account
   const last = useValuations(accountId || undefined).data?.[0]
-  const after = useTransactions(last ? { account: accountId, kind: 'transfer', from: addDays(last.date, 1) } : { account: '__none__' }, 200)
+  const after = useTransactions({ account: accountId, kind: 'transfer', from: last ? addDays(last.date, 1) : undefined }, 200, !!last)
   const flows = last ? (after.data?.pages.flatMap((p) => p.items) ?? []).reduce((s, t) => s + t.amount, 0) : 0
   const [date, setDate] = useState(today())
   const [value, setValue] = useState('')

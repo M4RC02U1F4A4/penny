@@ -15,7 +15,7 @@ function MerchantPanel({ m, all, onClose }: { m: Merchant | null; all: Merchant[
   const [name, setName] = useState(m?.name ?? '')
   const [into, setInto] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const recent = useTransactions(m ? { merchant: m.id } : { merchant: '__none__' }, 3).data?.pages[0]
+  const recent = useTransactions({ merchant: m?.id }, 3, !!m).data?.pages[0]
   const categories = useCategories().data ?? []
   const accounts = useAccounts(true).data ?? []
   const fail = (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : undefined))

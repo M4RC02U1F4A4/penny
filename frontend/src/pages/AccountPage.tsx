@@ -137,7 +137,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
 function Valuations({ account }: { account: Account }) {
   const vals = (useValuations(account.id).data ?? []).slice(0, 6)
   const oldest = vals[vals.length - 1]?.date
-  const legs = useTransactions(oldest ? { account: account.id, kind: 'transfer', from: oldest } : { account: account.id, kind: 'transfer', from: '9999-12-31' }, 200)
+  const legs = useTransactions({ account: account.id, kind: 'transfer', from: oldest }, 200, !!oldest)
   const remove = useWrite((id: string) => del(`/valuations/${id}`))
   const flows = legs.data?.pages.flatMap((p) => p.items) ?? []
   const year = Number(today().slice(0, 4))

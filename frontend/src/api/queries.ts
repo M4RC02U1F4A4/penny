@@ -67,9 +67,11 @@ export interface TransactionFilter {
   q?: string
 }
 
-export const useTransactions = (f: TransactionFilter, limit = 50) =>
+/** A filtered list of movements, by pages; enabled false sends nothing. */
+export const useTransactions = (f: TransactionFilter, limit = 50, enabled = true) =>
   useInfiniteQuery({
     queryKey: ['transactions', f, limit],
+    enabled,
     initialPageParam: '',
     queryFn: ({ pageParam }) => get<TransactionPage>('/transactions' + qs({ ...f, limit, cursor: pageParam })),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
