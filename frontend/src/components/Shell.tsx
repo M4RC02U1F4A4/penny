@@ -67,7 +67,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <div className="logo">P</div>
+        <img className="logo" src="/logo.png" alt="" />
         <b>{it.app}</b>
       </div>
       <nav className="nav">

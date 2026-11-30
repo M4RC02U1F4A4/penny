@@ -5,7 +5,7 @@
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; }
 .brand b { font-weight: 600; font-size: 15px; }
-.logo { width: 28px; height: 28px; border-radius: 8px; background: var(--p); color: var(--on-dark); display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+.logo { width: 28px; height: 28px; display: block; flex: none; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--s); font-weight: 500; }
 .nav a svg { width: 16px; height: 16px; flex: none; }

@@ -76,7 +76,7 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-brand">
-        <div className="logo">P</div>
+        <img className="logo" src="/logo.png" alt="" />
         <b>{it.app}</b>
       </div>
       <form className="card login-card" onSubmit={submit} noValidate>
