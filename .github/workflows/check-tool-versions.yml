@@ -1,0 +1,67 @@
+name: Check tool versions
+
+# Dependabot does not read the tools pinned in workflow env blocks:
+# GOVULNCHECK_VERSION in verify-backend.yml, GITLEAKS_VERSION and its
+# checksum in verify-secrets.yml. They are updated by hand, and this warns
+# once a week when a newer release is out. Like Dependabot's cooldown, give a
+# release 7 days before moving to it. Publishes nothing, changes nothing.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch: {}
+
+concurrency:
+  group: check-tool-versions
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  check:
+    name: Newer releases of hand-pinned tools
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare the pins with the latest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The value of `NAME: "value"` in a workflow file.
+          pinned() { sed -nE "s/^ *$1: *\"([^\"]+)\".*/\1/p" "$2"; }
+          # The highest plain release among tag names, "v" prefix or not.
+          highest() { { grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1; }
+          failed=0
+          # name, pinned version, latest version, file of the pin
+          compare() {
+            if [ -z "$2" ] || [ -z "$3" ]; then
+              echo "::error file=$4::$1: could not read the pinned (${2:-?}) or the latest (${3:-?}) version"
+              failed=1
+            elif [ "$(printf '%s\n%s\n' "$2" "$3" | sort -V | tail -n 1)" != "$2" ]; then
+              echo "::warning file=$4::$1 $3 is out, $2 is pinned: update it by hand in $4"
+              echo "- $1: **$3** is out, $2 is pinned" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$1 $2 is the latest release."
+              echo "- $1: $2 is the latest" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          # golang/vuln is released as tags: its GitHub Releases stopped
+          # long ago and would always look older.
+          file=.github/workflows/verify-backend.yml
+          compare govulncheck "$(pinned GOVULNCHECK_VERSION "$file")" \
+            "$(gh api --paginate 'repos/golang/vuln/tags?per_page=100' --jq '.[].name' | highest)" "$file"
+
+          # A new Gitleaks version also needs the new GITLEAKS_SHA256, from the
+          # release's gitleaks_<version>_checksums.txt.
+          file=.github/workflows/verify-secrets.yml
+          latest=$(gh api repos/gitleaks/gitleaks/releases/latest --jq .tag_name)
+          compare gitleaks "$(pinned GITLEAKS_VERSION "$file")" "${latest#v}" "$file"
+
+          exit "$failed"
