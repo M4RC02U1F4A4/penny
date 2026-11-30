@@ -253,10 +253,11 @@ export function CategoriesPage() {
 
   // Management costs are not expenses, so the category report leaves them
   // out: Investimenti and Spese di gestione show the year's from the summary.
+  // Cashback is an ordinary income category of the report (issue #133).
   const fees = useSummary({ from: `${year}-01-01`, to: `${year}-12-31` }).data?.investment_fees
   const net = (id: string) => {
     const key = categories.find((c) => c.id === id)?.system_key
-    if (key) return fees ? -fees : undefined
+    if (key === 'investments' || key === 'investment_fees') return fees ? -fees : undefined
     return report.find((r) => r.category_id === id)?.net
   }
   const lastOf = (c: Category) =>
