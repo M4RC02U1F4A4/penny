@@ -1,8 +1,6 @@
 package report
 
 import (
-	"math/big"
-
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
@@ -144,10 +142,10 @@ func (h accountHistory) dietz(paidIn []ledger.Flow, p Period) dietzResult {
 	CD := int64(civil.DaysBetween(p.From, p.To) + 1)
 	var r dietzResult
 	r.v0, _ = h.value(p.From.AddDays(-1))
-	weighted := big.NewInt(r.v0 * CD) // V0 × CD + Σ F × days held
+	weighted := mul(r.v0, CD) // V0 × CD + Σ F × days held
 	add := func(amount, days int64) {
 		r.paid += amount
-		weighted.Add(weighted, big.NewInt(amount*days))
+		weighted.Add(weighted, mul(amount, days))
 	}
 	if h.acc.OpeningBalance != 0 && p.has(h.acc.OpeningDate) {
 		add(h.acc.OpeningBalance, int64(civil.DaysBetween(h.acc.OpeningDate, p.To))+1)
@@ -159,6 +157,6 @@ func (h accountHistory) dietz(paidIn []ledger.Flow, p Period) dietzResult {
 	}
 	r.end, r.last = h.value(p.To)
 	r.gain = r.end - r.v0 - r.paid
-	r.bp = ratioBPBig(new(big.Int).Mul(big.NewInt(r.gain), big.NewInt(CD)), weighted)
+	r.bp = ratioBPBig(mul(r.gain, CD), weighted)
 	return r
 }

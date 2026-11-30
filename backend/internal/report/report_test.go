@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -499,6 +500,38 @@ func TestOpeningInsidePeriodWeighsFromItsDate(t *testing.T) {
 	// 1.000 held for 15 of the 30 days: 15 on 500 average capital is 3%.
 	if v.ChangeBP == nil || *v.ChangeBP != 300 {
 		t.Fatalf("%+v", v)
+	}
+}
+
+// Issue #75: products of large values do not wrap around.
+func TestLargeValuesDoNotOverflow(t *testing.T) {
+	b := investmentBook("2025-01-01", 0)
+	for range 30000 {
+		b.tx("titoli", "2025-06-01", ledger.MaxAmount, "")
+	}
+	y := yearOf(Returns(b.Data, "titoli", d("2026-11-30")), 2026)
+	if y.ReturnBP == nil || *y.ReturnBP != 0 {
+		t.Fatalf("%+v", y)
+	}
+}
+
+// Issue #75: exact rounding, half away from zero, within the int range.
+func TestRatioRounding(t *testing.T) {
+	cases := []struct {
+		num, den int64
+		want     int
+	}{
+		{1, 20000, 1}, {-1, 20000, -1}, {1, 20001, 0}, {-1, 20001, 0}, {3, 20000, 2},
+		{123456789012345, 1, 1234567890123450000},
+		{math.MaxInt64, 1, math.MaxInt}, {math.MinInt64, 1, math.MinInt},
+	}
+	for _, c := range cases {
+		if got := ratioBP(c.num, c.den); got == nil || *got != c.want {
+			t.Errorf("%d/%d: %v, want %d", c.num, c.den, got, c.want)
+		}
+	}
+	if ratioBP(1, 0) != nil {
+		t.Error("zero denominator")
 	}
 }
 
