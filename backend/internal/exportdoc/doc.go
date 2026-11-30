@@ -128,6 +128,7 @@ type Series struct {
 	Active            bool        `json:"active"`
 	AutoPost          bool        `json:"auto_post"`
 	CreatedOn         civil.Date  `json:"created_on"`
+	PostsFrom         *civil.Date `json:"posts_from,omitempty"`
 }
 
 type Occurrence struct {

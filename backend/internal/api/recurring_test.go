@@ -249,3 +249,54 @@ func TestSeriesValidation(t *testing.T) {
 		t.Fatalf("%+v", p.Errors)
 	}
 }
+
+// Issue #22: resuming a paused series posts nothing for the time it was
+// paused; it carries on from the resume day.
+func TestResumeDoesNotCatchUp(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1000, "start_date": "2026-11-30"})
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"active": false}, http.StatusOK, nil)
+	alice = alice.tokenClient("read-write") // the session would expire meanwhile
+	ts.clock.Advance(92 * 24 * time.Hour)   // 2027-03-02
+	var resumed store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"active": true}, http.StatusOK, &resumed)
+	if p := alice.list("account=" + acc.ID); len(p.Items) != 1 {
+		t.Fatalf("resume posted the paused months: %d items", len(p.Items))
+	}
+	if resumed.NextDue == nil || resumed.NextDue.String() != "2027-03-30" {
+		t.Fatalf("next due %v", resumed.NextDue)
+	}
+	if got := states(alice.occurrences(s.ID, "from=2026-12-01&to=2027-02-28")); got["2026-12-30"] != store.OccurrenceNone || got["2027-01-30"] != store.OccurrenceNone {
+		t.Fatalf("paused months listed as %v", got)
+	}
+	ts.clock.Advance(28 * 24 * time.Hour) // 2027-03-30
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 1 {
+		t.Fatalf("posted %d after resuming", posted)
+	}
+}
+
+// Issue #22: moving a series' day changes only what comes next: a new due
+// date already past is not posted.
+func TestRescheduleDoesNotBackfill(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1000, "start_date": "2026-11-30"})
+	alice = alice.tokenClient("read-write") // the session would expire meanwhile
+	ts.clock.Advance(20 * 24 * time.Hour)   // 2026-12-20
+	var moved store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"anchor_date": "2026-12-10"}, http.StatusOK, &moved)
+	if p := alice.list("account=" + acc.ID); len(p.Items) != 1 {
+		t.Fatalf("reschedule posted a past date: %d items", len(p.Items))
+	}
+	if moved.NextDue == nil || moved.NextDue.String() != "2027-01-10" {
+		t.Fatalf("next due %v", moved.NextDue)
+	}
+	// Changing something else (the amount) leaves the schedule alone.
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"amount": -1200}, http.StatusOK, &moved)
+	if moved.PostsFrom == nil || moved.PostsFrom.String() != "2026-12-20" {
+		t.Fatalf("posts_from %v", moved.PostsFrom)
+	}
+}

@@ -30,31 +30,35 @@ const (
 
 // Series is a recurring transaction or transfer.
 type Series struct {
-	ID               string       `json:"id"`
-	Kind             string       `json:"kind"`
-	AccountID        string       `json:"account_id"`
-	ToAccountID      *string      `json:"to_account_id"`
-	Amount           int64        `json:"amount"`
-	Fee              int64        `json:"fee"`
-	FeeAccountID     *string      `json:"fee_account_id"`
-	FeeCostAccountID *string      `json:"fee_cost_account_id"`
-	Description      string       `json:"description"`
-	CategoryID       *string      `json:"category_id"`
-	MerchantID       *string      `json:"merchant_id"`
-	Note             string       `json:"note"`
-	EveryN           int          `json:"every_n"`
-	Unit             string       `json:"unit"`
-	AnchorDate       civil.Date   `json:"anchor_date"`
-	StartDate        civil.Date   `json:"start_date"`
-	EndDate          *civil.Date  `json:"end_date"`
-	Active           bool         `json:"active"`
-	AutoPost         bool         `json:"auto_post"`
-	CreatedOn        civil.Date   `json:"created_on"`
-	CreatedAt        string       `json:"created_at"`
-	UpdatedAt        string       `json:"updated_at"`
-	NextDue          *civil.Date  `json:"next_due"`
-	Pending          []Occurrence `json:"pending"`
-	lastStored       *civil.Date
+	ID               string      `json:"id"`
+	Kind             string      `json:"kind"`
+	AccountID        string      `json:"account_id"`
+	ToAccountID      *string     `json:"to_account_id"`
+	Amount           int64       `json:"amount"`
+	Fee              int64       `json:"fee"`
+	FeeAccountID     *string     `json:"fee_account_id"`
+	FeeCostAccountID *string     `json:"fee_cost_account_id"`
+	Description      string      `json:"description"`
+	CategoryID       *string     `json:"category_id"`
+	MerchantID       *string     `json:"merchant_id"`
+	Note             string      `json:"note"`
+	EveryN           int         `json:"every_n"`
+	Unit             string      `json:"unit"`
+	AnchorDate       civil.Date  `json:"anchor_date"`
+	StartDate        civil.Date  `json:"start_date"`
+	EndDate          *civil.Date `json:"end_date"`
+	Active           bool        `json:"active"`
+	AutoPost         bool        `json:"auto_post"`
+	CreatedOn        civil.Date  `json:"created_on"`
+	// PostsFrom is the day the series was last resumed or rescheduled:
+	// due dates before it, like those before CreatedOn, are posted only by
+	// hand (issue #22).
+	PostsFrom  *civil.Date  `json:"posts_from"`
+	CreatedAt  string       `json:"created_at"`
+	UpdatedAt  string       `json:"updated_at"`
+	NextDue    *civil.Date  `json:"next_due"`
+	Pending    []Occurrence `json:"pending"`
+	lastStored *civil.Date
 }
 
 // Schedule returns the series' schedule.
@@ -104,14 +108,14 @@ type Override struct {
 
 const seriesColumns = `id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id,
 	merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at,
-	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id)`
+	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id), posts_from`
 
 func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	var s Series
-	var to, feeAcc, feeCost, cat, mer, end, last sql.NullString
+	var to, feeAcc, feeCost, cat, mer, end, last, postsFrom sql.NullString
 	var active, auto int
 	err := row.Scan(&s.ID, &s.Kind, &s.AccountID, &to, &s.Amount, &s.Fee, &feeAcc, &feeCost, &s.Description, &cat,
-		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last)
+		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last, &postsFrom)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Series{}, ErrNotFound
 	}
@@ -137,6 +141,9 @@ func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 		return Series{}, err
 	}
 	if s.lastStored, err = date(last); err != nil {
+		return Series{}, err
+	}
+	if s.PostsFrom, err = date(postsFrom); err != nil {
 		return Series{}, err
 	}
 	s.Active, s.AutoPost = active == 1, auto == 1
@@ -330,17 +337,25 @@ func (s *Store) ListSeries(ctx context.Context, userID string, today civil.Date)
 // occurrences keep waiting and post with the new template when confirmed.
 func (s *Store) UpdateSeries(ctx context.Context, userID, id string, in SeriesInput, today civil.Date) (Series, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := getSeries(ctx, tx, userID, id); err != nil {
+		cur, err := getSeries(ctx, tx, userID, id)
+		if err != nil {
 			return err
 		}
 		if err := s.checkSeries(ctx, tx, userID, &in); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE series SET kind = $1, account_id = $2, to_account_id = $3, amount = $4, fee = $5, fee_account_id = $6,
+		// Resuming or rescheduling changes only what comes next: the due
+		// dates between the last one handled and today are not posted
+		// (design, "Recurring series").
+		postsFrom := cur.PostsFrom
+		if (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
+			postsFrom = &today
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE series SET kind = $1, account_id = $2, to_account_id = $3, amount = $4, fee = $5, fee_account_id = $6,
 			fee_cost_account_id = $7, description = $8, category_id = $9, merchant_id = $10, note = $11, every_n = $12, unit = $13,
-			anchor_date = $14, start_date = $15, end_date = $16, active = $17, auto_post = $18, updated_at = $19 WHERE id = $20 AND user_id = $21`,
+			anchor_date = $14, start_date = $15, end_date = $16, active = $17, auto_post = $18, updated_at = $19, posts_from = $20 WHERE id = $21 AND user_id = $22`,
 			in.Kind, in.AccountID, in.ToAccountID, in.Amount, in.Fee, in.FeeAccountID, in.FeeCostAccountID, in.Description, in.CategoryID,
-			in.MerchantID, in.Note, in.EveryN, in.Unit, in.AnchorDate, in.StartDate, in.EndDate, b2i(in.Active), b2i(in.AutoPost), s.stamp(), id, userID)
+			in.MerchantID, in.Note, in.EveryN, in.Unit, in.AnchorDate, in.StartDate, in.EndDate, b2i(in.Active), b2i(in.AutoPost), s.stamp(), postsFrom, id, userID)
 		if err != nil {
 			return err
 		}
@@ -426,13 +441,17 @@ func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series,
 const maxCatchUpDays = 400
 
 // runSeries stores the due dates of one series from the later of its start,
-// its creation and the day after its last stored date, up to today.
+// its creation, its last resume or reschedule and the day after its last
+// stored date, up to today.
 func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, today civil.Date) (posted, pending int, err error) {
 	sr, err := getSeries(ctx, tx, userID, id)
 	if err != nil || !sr.Active {
 		return 0, 0, err
 	}
 	from := max(sr.StartDate, sr.CreatedOn, today.AddDays(-maxCatchUpDays))
+	if sr.PostsFrom != nil {
+		from = max(from, *sr.PostsFrom)
+	}
 	if sr.lastStored != nil {
 		from = max(from, sr.lastStored.AddDays(1))
 	}
@@ -515,7 +534,7 @@ func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, fr
 				continue
 			}
 			state := OccurrenceUpcoming
-			if due < sr.CreatedOn {
+			if due < sr.CreatedOn || (sr.PostsFrom != nil && due < *sr.PostsFrom) {
 				state = OccurrenceNone
 			}
 			out = append(out, Occurrence{SeriesID: seriesID, DueDate: due, State: state})

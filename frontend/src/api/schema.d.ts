@@ -2623,6 +2623,11 @@ export interface components {
              * @description due dates before it are only posted by hand
              */
             created_on: string;
+            /**
+             * Format: date
+             * @description the day the series was last resumed or rescheduled: due dates before it are only posted by hand
+             */
+            posts_from: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2798,6 +2803,8 @@ export interface components {
                 auto_post?: boolean;
                 /** Format: date */
                 created_on: string;
+                /** Format: date */
+                posts_from?: string | null;
             }[];
             occurrences: {
                 series_key: string;

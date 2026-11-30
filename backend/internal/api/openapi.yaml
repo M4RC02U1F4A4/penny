@@ -1387,7 +1387,7 @@ components:
         external_id: { type: [string, "null"] }
     Series:
       type: object
-      required: [id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, next_due, pending]
+      required: [id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, posts_from, created_at, updated_at, next_due, pending]
       properties:
         id: { type: string }
         kind: { type: string, enum: [transaction, transfer] }
@@ -1409,6 +1409,7 @@ components:
         active: { type: boolean }
         auto_post: { type: boolean, description: "false leaves each due date pending until confirmed" }
         created_on: { type: string, format: date, description: "due dates before it are only posted by hand" }
+        posts_from: { type: [string, "null"], format: date, description: "the day the series was last resumed or rescheduled: due dates before it are only posted by hand" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         next_due: { type: [string, "null"], format: date }
@@ -1587,6 +1588,7 @@ components:
               active: { type: boolean }
               auto_post: { type: boolean }
               created_on: { type: string, format: date }
+              posts_from: { type: [string, "null"], format: date }
         occurrences:
           type: array
           items:
