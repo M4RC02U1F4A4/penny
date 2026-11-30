@@ -158,6 +158,8 @@ func TestDeleteTransferRemovesAllLegs(t *testing.T) {
 	}
 }
 
+// Without an account filter a transfer is its outgoing leg, and its fee
+// leg stands as an item of its own, in its category.
 func TestTransferAppearsOnceInList(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
@@ -166,17 +168,27 @@ func TestTransferAppearsOnceInList(t *testing.T) {
 	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
 	alice.transaction(map[string]any{"account_id": current.ID, "date": "2026-11-27", "amount": -100})
 	p := alice.list("")
-	if len(p.Items) != 2 || p.Totals.Count != 2 || p.Totals.Expenses != 100 {
+	if len(p.Items) != 3 || p.Totals.Count != 3 || p.Totals.Expenses != 100 {
 		t.Fatalf("collapsed: %d items, %+v", len(p.Items), p.Totals)
 	}
-	var transfer *store.Transaction
+	var transfer, fee *store.Transaction
 	for i := range p.Items {
-		if p.Items[i].Kind == store.KindTransfer {
+		switch {
+		case p.Items[i].Leg != nil && *p.Items[i].Leg == "out":
 			transfer = &p.Items[i]
+		case p.Items[i].Leg != nil && *p.Items[i].Leg == "fee":
+			fee = &p.Items[i]
 		}
 	}
 	if transfer == nil || transfer.Transfer == nil || transfer.Transfer.ID != tr.ID || transfer.Transfer.Fee != 295 {
 		t.Fatalf("%+v", transfer)
+	}
+	if fee == nil || fee.Amount != -295 || fee.AccountID != current.ID || fee.Transfer == nil || fee.Transfer.ID != tr.ID ||
+		fee.CategoryID == nil || *fee.CategoryID != alice.systemCategory("investment_fees").ID {
+		t.Fatalf("fee %+v", fee)
+	}
+	if p := alice.list("category=" + alice.systemCategory("investments").ID); len(p.Items) != 1 || *p.Items[0].Leg != "fee" {
+		t.Fatalf("by category: %+v", p.Items)
 	}
 	if p := alice.list("account=" + current.ID); len(p.Items) != 3 {
 		t.Fatalf("legs on the account: %d", len(p.Items))

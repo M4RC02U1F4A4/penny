@@ -1247,7 +1247,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Transactions newest first; without an account filter a transfer is one item (its outgoing leg, with the transfer attached) */
+        /** Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached */
         get: {
             parameters: {
                 query?: {

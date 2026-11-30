@@ -95,3 +95,10 @@
   .docs-nav { flex-direction: row; overflow-x: auto; position: static; }
   .phone-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 }
+
+@media (max-width: 760px) {
+  .tx.fee.nested .ic { width: 28px; height: 28px; margin-left: 12px; }
+  .tx.fee.nested .tx-main { padding-left: 14px; }
+  .tx.fee.nested .tx-main b { font-size: 14px; }
+  .tx.fee.nested::before { left: 33px; height: 19px; }
+}

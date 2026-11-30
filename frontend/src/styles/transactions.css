@@ -25,3 +25,14 @@
 .tx-acc { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-amt { text-align: right; }
 .more { margin: 8px auto; display: flex; }
+
+/* A transfer's fee, nested under its transfer (issue #16). */
+.tx:has(+ .tx.fee.nested) { border-bottom-color: transparent; padding-bottom: 4px; }
+.tx.fee.nested { position: relative; padding-top: 2px; }
+.tx.fee.nested .ic { width: 24px; height: 24px; margin-left: 12px; }
+.tx.fee.nested .ic svg { width: 12px; height: 12px; }
+.tx.fee.nested .tx-main { padding-left: 10px; }
+.tx.fee.nested::before {
+  content: ""; position: absolute; left: 31px; top: -4px; width: 10px; height: 17px;
+  border-left: 1.5px solid var(--t); border-bottom: 1.5px solid var(--t); border-radius: 0 0 0 5px; opacity: .5;
+}

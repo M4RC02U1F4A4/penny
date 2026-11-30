@@ -386,7 +386,8 @@ func likeEscape(s string) string {
 }
 
 // where builds the conditions of a filter. Without an account filter a
-// transfer stands as one item: its outgoing leg, with the transfer attached.
+// transfer stands as its outgoing leg, plus its fee leg when it has a fee,
+// both with the transfer attached: the fee has its own category and payer.
 func (f TransactionFilter) where(userID string) (string, []any) {
 	conds := []string{"t.user_id = $1"}
 	args := []any{userID}
@@ -397,7 +398,7 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	if f.AccountID != "" {
 		conds = append(conds, "t.account_id = "+arg(f.AccountID))
 	} else {
-		conds = append(conds, "(t.transfer_id IS NULL OR t.leg = 'out')")
+		conds = append(conds, "(t.transfer_id IS NULL OR t.leg IN ('out', 'fee'))")
 	}
 	switch f.CategoryID {
 	case "":

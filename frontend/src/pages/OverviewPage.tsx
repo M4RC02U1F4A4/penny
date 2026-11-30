@@ -13,6 +13,7 @@ import { it } from '../i18n/it'
 import { addMonths, endOfMonth, formatShortDay, relativeDay, shortMonth, startOfMonth, today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { useTransactionPanel } from './panels'
+import { withFeesUnderTransfers } from './TransactionsPage'
 import '../styles/overview.css'
 
 type Range = '1M' | '6M' | '1A' | 'all'
@@ -225,6 +226,7 @@ function RecurringCard() {
 }
 
 export function transactionTitle(t: Transaction, accounts: Account[]): string {
+  if (t.leg === 'fee') return it.tx.fee
   if (t.transfer) {
     const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? ''
     return `${name(t.transfer.from_account_id)} → ${name(t.transfer.to_account_id)}`
@@ -246,12 +248,14 @@ function LatestCard() {
       </div>
       {page?.items.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
       <div className="list">
-        {page?.items.map((t) => {
+        {withFeesUnderTransfers(page?.items ?? []).map(({ t }) => {
           const cat = categories.find((c) => c.id === t.category_id)
-          const toColor = t.transfer ? accounts.find((a) => a.id === t.transfer!.to_account_id)?.color : undefined
+          // A transfer's fee is a movement of its own, in its category.
+          const tr = t.leg === 'fee' ? null : t.transfer
+          const toColor = tr ? accounts.find((a) => a.id === tr.to_account_id)?.color : undefined
           return (
             <button type="button" className="row" key={t.id} onClick={() => open(t)}>
-              {t.transfer ? (
+              {tr ? (
                 <span className="ic" style={{ '--c': toColor ?? '#64748b' } as CSSProperties}>
                   <ArrowLeftRight />
                 </span>
@@ -261,10 +265,10 @@ function LatestCard() {
               <div className="m">
                 <b>{transactionTitle(t, accounts)}</b>
                 <small>
-                  {relativeDay(t.date, now)} · {t.transfer ? it.overview.transfer : cat?.name ?? it.tx.uncategorised}
+                  {relativeDay(t.date, now)} · {tr ? it.overview.transfer : cat?.name ?? it.tx.uncategorised}
                 </small>
               </div>
-              <Money cents={t.transfer ? t.transfer.amount : t.amount} sign={!t.transfer && t.amount > 0} tone={t.transfer ? 'plain' : 'income'} className="strong" />
+              <Money cents={tr ? tr.amount : t.amount} sign={!tr && t.amount > 0} tone={tr ? 'plain' : 'income'} className="strong" />
             </button>
           )
         })}

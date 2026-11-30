@@ -530,7 +530,7 @@ paths:
   /transactions:
     get:
       tags: [transactions]
-      summary: Transactions newest first; without an account filter a transfer is one item (its outgoing leg, with the transfer attached)
+      summary: Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached
       parameters:
         - { name: account, in: query, schema: { type: string } }
         - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none" }

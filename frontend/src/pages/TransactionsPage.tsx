@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowLeftRight, ArrowRight, CircleAlert, Plus } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, CircleAlert, Plus, Receipt } from 'lucide-react'
 import { useAccounts, useCategories, useMerchants, useTransactions, type TransactionFilter } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
@@ -32,6 +32,65 @@ function accountName(accounts: Account[], id: string) {
   return accounts.find((a) => a.id === id)?.name ?? ''
 }
 
+/** A row of a transaction list: a fee leg comes right after its transfer's
+ * row, nested under it, when that row is in the same list. */
+export interface ListRow {
+  t: Transaction
+  nested: boolean
+}
+
+export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
+  const fees = items.filter((t) => t.leg === 'fee' && items.some((o) => o.transfer_id === t.transfer_id && o.leg !== 'fee'))
+  const out: ListRow[] = []
+  for (const t of items) {
+    if (fees.includes(t)) continue
+    out.push({ t, nested: false })
+    const next = items[items.indexOf(t) + 1]
+    const lastOfTransfer = t.transfer_id && t.leg !== 'fee' && !(next && next.transfer_id === t.transfer_id && next.leg !== 'fee')
+    if (lastOfTransfer) for (const f of fees) if (f.transfer_id === t.transfer_id) out.push({ t: f, nested: true })
+  }
+  return out
+}
+
+/** The fee of a transfer as a row of its own: its category, the account
+ * that paid it, and the money out. Clicking it opens the transfer. */
+function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
+  t: Transaction
+  accounts: Account[]
+  categories: Category[]
+  selected: boolean
+  onOpen: () => void
+  nested: boolean
+}) {
+  const cat = categories.find((c) => c.id === t.category_id)
+  const tr = t.transfer
+  const where = accountName(accounts, t.account_id)
+  const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
+  return (
+    <button type="button" className={`tx fee ${nested ? 'nested' : ''} ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
+      {cat ? (
+        <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
+      ) : (
+        <span className="ic" style={{ '--c': '#94a3b8' } as CSSProperties}>
+          <Receipt />
+        </span>
+      )}
+      <span className="tx-main">
+        <b>
+          <span className="tx-title">{it.tx.fee}</span>
+        </b>
+        <small className="d-only">{of}</small>
+        <small className="m-only">{[cat?.name ?? it.tx.uncategorised, where].join(' · ')}</small>
+      </span>
+      <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+      <span className="tx-acc muted">{where}</span>
+      <span className="tx-amt strong">
+        <Money cents={t.amount} tone="income" />
+      </span>
+    </button>
+  )
+}
+
 function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
   t: Transaction
   accounts: Account[]
@@ -59,12 +118,6 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
     subtitle = (
       <>
         {it.tx.transfer}
-        {tr.fee > 0 && (
-          <>
-            {' · '}
-            {it.tx.feeLabel} <span className="num">{formatCents(tr.fee)}</span>
-          </>
-        )}
         {tr.note && ` · ${tr.note}`}
       </>
     )
@@ -133,7 +186,9 @@ export function TransactionsPage() {
         out.push(d)
       }
       d.items.push(t)
-      if (!t.transfer_id || account) d.total += t.amount
+      // Money that left or entered the accounts: a transfer moves money
+      // between them, its fee leaves them.
+      if (!t.transfer_id || account || t.leg === 'fee') d.total += t.amount
     }
     return out
   }, [items, account])
@@ -209,17 +264,29 @@ export function TransactionsPage() {
               <span>{d.date === now ? `${it.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
               <span className={`num ${d.total > 0 ? 'up' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
-            {d.items.map((t) => (
-              <TxRow
-                key={t.id}
-                t={t}
-                accounts={accounts}
-                categories={categories}
-                selected={openId === (t.transfer_id ?? t.id)}
-                onOpen={() => open(t)}
-                asLeg={!!account}
-              />
-            ))}
+            {withFeesUnderTransfers(d.items).map(({ t, nested }) =>
+              t.leg === 'fee' ? (
+                <FeeRow
+                  key={t.id}
+                  t={t}
+                  accounts={accounts}
+                  categories={categories}
+                  selected={openId === t.transfer_id}
+                  onOpen={() => open(t)}
+                  nested={nested}
+                />
+              ) : (
+                <TxRow
+                  key={t.id}
+                  t={t}
+                  accounts={accounts}
+                  categories={categories}
+                  selected={openId === (t.transfer_id ?? t.id)}
+                  onOpen={() => open(t)}
+                  asLeg={!!account}
+                />
+              ),
+            )}
           </section>
         ))}
         {query.hasNextPage && (

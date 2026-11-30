@@ -14,6 +14,7 @@ import { formatCents } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
+import { withFeesUnderTransfers } from './TransactionsPage'
 import '../styles/account.css'
 
 type Range = '1M' | '6M' | '1A' | 'all'
@@ -26,34 +27,17 @@ function labels(from: string, to: string): string[] {
   })
 }
 
-/** A movement of the account as one line: a transfer's legs on this account
- * (the amount and the fee this account paid) are summed. */
+/** A movement of the account as one line. A transfer's fee paid by this
+ * account is a line of its own, nested under the transfer when both are
+ * here (issue #16). */
 export interface Line {
   t: Transaction
   amount: number
-  fee: number
+  nested: boolean
 }
 
 export function accountLines(items: Transaction[]): Line[] {
-  const out: Line[] = []
-  const byTransfer = new Map<string, Line>()
-  for (const t of items) {
-    if (t.transfer_id) {
-      const cur = byTransfer.get(t.transfer_id)
-      if (cur) {
-        cur.amount += t.amount
-        if (t.leg === 'fee') cur.fee += -t.amount
-        if (t.leg !== 'fee') cur.t = t
-        continue
-      }
-      const line = { t, amount: t.amount, fee: t.leg === 'fee' ? -t.amount : 0 }
-      byTransfer.set(t.transfer_id, line)
-      out.push(line)
-      continue
-    }
-    out.push({ t, amount: t.amount, fee: 0 })
-  }
-  return out
+  return withFeesUnderTransfers(items).map(({ t, nested }) => ({ t, amount: t.amount, nested }))
 }
 
 function name(accounts: Account[], id: string) {
@@ -68,21 +52,40 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   invest: boolean
   onOpen: () => void
 }) {
-  const { t, amount, fee } = line
+  const { t, amount, nested } = line
   const tr = t.transfer
   const year = Number(today().slice(0, 4))
+  if (t.leg === 'fee') {
+    const cat = categories.find((c) => c.id === t.category_id)
+    const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(name(accounts, tr.from_account_id), name(accounts, tr.to_account_id))
+    return (
+      <button type="button" className={`tx acc-tx fee ${nested ? 'nested' : ''}`} onClick={onOpen}>
+        {cat ? (
+          <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
+        ) : (
+          <span className="ic" style={{ '--c': '#94a3b8' } as CSSProperties}>
+            <Receipt />
+          </span>
+        )}
+        <span className="tx-main">
+          <b>
+            <span className="tx-title">{it.tx.fee}</span>
+          </b>
+          <small>{invest ? [formatDayMonth(t.date, year), cat?.name ?? it.tx.uncategorised].join(' · ') : of}</small>
+        </span>
+        {!invest && (
+          <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+        )}
+        <span className="tx-amt strong">
+          <Money cents={amount} tone="income" />
+        </span>
+      </button>
+    )
+  }
   if (tr) {
     const other = accounts.find((a) => a.id === (tr.from_account_id === account.id ? tr.to_account_id : tr.from_account_id))
     const into = tr.to_account_id === account.id
     const parts = [invest ? formatDayMonth(t.date, year) : null, invest ? (into ? it.accountPage.deposit : it.accountPage.withdrawal) : it.tx.transfer]
-    const feeText =
-      tr.fee > 0 ? (
-        <>
-          {' · '}
-          {it.tx.feeLabel} <span className="num">{formatCents(fee > 0 ? fee : tr.fee)}</span>{' '}
-          {fee > 0 ? it.accountPage.feePaidHere : it.accountPage.feePaidBy(name(accounts, tr.fee_account_id ?? ''))}
-        </>
-      ) : null
     return (
       <button type="button" className="tx acc-tx" onClick={onOpen}>
         <span className="ic" style={{ '--c': other?.color ?? '#d97706' } as CSSProperties}>
@@ -96,7 +99,6 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
           </b>
           <small>
             {parts.filter(Boolean).join(' · ')}
-            {feeText}
           </small>
         </span>
         {!invest && (
