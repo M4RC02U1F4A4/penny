@@ -107,15 +107,20 @@ read-only root; the database lives in `/data` (a volume), and it listens on
 
 Every push to `main` is a release (`.github/workflows/release.yml`): the
 version comes from the commit types since the last tag (`feat:` minor,
-`type!:` major, anything else patch), the tests of what changed run first,
-the image is built for both platforms, run once the way production runs it
-(`.github/scripts/smoke-test.sh`), then tagged `<version>` and `latest`, and
-the git tag (no `v`) and the GitHub Release follow. When nothing that ends
-up in the image changed, the previous image is retagged. Push to `main` only
-when a release is wanted.
+`type!:` or a `BREAKING CHANGE:` footer major, anything else patch), the
+tests of what changed and the Gitleaks scan run first, the image is built
+reproducibly for both platforms, run once the way production runs it
+(`.github/scripts/smoke-test.sh`), its binary checked with govulncheck, then
+tagged `<version>` and `latest`, and the git tag (no `v`) and the GitHub
+Release follow. When nothing that ends up in the image changed, the previous
+image is retagged. A published version is never moved to another image.
+Push to `main` only when a release is wanted.
 
 Pull requests run `verify-backend.yml` (gofmt, tidy, vet, race tests,
 govulncheck), `verify-frontend.yml` (API types up to date, typecheck, tests,
 build, npm audit), `verify-image.yml` (both platforms build, smoke test),
-`verify-secrets.yml` (Gitleaks) and a check of the title. The backend and
-frontend checks also run weekly, for new advisories.
+`verify-secrets.yml` (Gitleaks, with the IBAN and card number tripwires of
+`.gitleaks.toml`) and a check of the title. The backend and frontend checks
+also run weekly, for new advisories, and so does `check-tool-versions.yml`,
+which warns when govulncheck or Gitleaks, pinned by hand, has a newer
+release.
