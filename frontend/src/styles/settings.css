@@ -22,9 +22,6 @@
 code.hint { font-size: 12px; background: var(--inset); padding: 2px 6px; border-radius: 6px; }
 .set-form { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
 .set-form .input { width: auto; flex: 1; min-width: 140px; }
-.token-shown { flex-wrap: wrap; background: color-mix(in srgb, var(--green) 8%, var(--container)); }
-.token-shown code { font-size: 12px; word-break: break-all; flex: 1; }
-.token-shown small { width: 100%; }
 .set-ft { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .set-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 .set-body.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

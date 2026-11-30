@@ -99,18 +99,6 @@ export function formatLong(date: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`
 }
 
-/** "27/11/2026" */
-export function formatNumeric(date: string): string {
-  const { y, m, d } = parse(date)
-  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`
-}
-
-/** "Novembre 2026" */
-export function monthLabel(date: string): string {
-  const { y, m } = parse(date)
-  return `${cap(MONTHS[m - 1]!)} ${y}`
-}
-
 /** "nov 2026" / "mar" for chart axes. */
 export function shortMonth(date: string, withYear = false): string {
   const { y, m } = parse(date)

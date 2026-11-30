@@ -23,7 +23,6 @@ export interface Row {
 /** The table of frame 15: income categories, then expense ones with their
  * subcategories (and a parent's own movements as "Altro …"), by month. */
 export function categoryTable(rows: CategoryRow[], categories: Category[], starts: string[]) {
-  const byId = new Map(rows.map((r) => [r.category_id ?? '', r]))
   const buckets = (r: CategoryRow, own = false) =>
     starts.map((s) => {
       const b = r.buckets.find((x) => x.start === s)?.net ?? 0
@@ -48,7 +47,6 @@ export function categoryTable(rows: CategoryRow[], categories: Category[], start
       if (r.own !== 0) out.push({ key: 'own:' + r.category_id, label: it.reports.nodes.other(label), child: true, buckets: buckets(r, true), total: r.own })
     }
   }
-  void byId
   const sum = (list: Row[]) => starts.map((_, i) => list.filter((r) => !r.child).reduce((s, r) => s + r.buckets[i]!, 0))
   return { income, expenses, incomeTotals: sum(income), expenseTotals: sum(expenses) }
 }

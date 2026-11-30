@@ -15,22 +15,14 @@ import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
-import { withFeesUnderTransfers } from './TransactionsPage'
+import { withFeesUnderTransfers, type ListRow } from './TransactionsPage'
 import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/account.css'
 
 /** A movement of the account as one line. A transfer's fee paid by this
  * account is a line of its own, nested under the transfer when both are
- * here (issue #16). */
-export interface Line {
-  t: Transaction
-  amount: number
-  nested: boolean
-}
-
-export function accountLines(items: Transaction[]): Line[] {
-  return withFeesUnderTransfers(items).map(({ t, nested }) => ({ t, amount: t.amount, nested }))
-}
+ * here (issue #16, withFeesUnderTransfers). */
+type Line = ListRow
 
 function name(accounts: Account[], id: string) {
   return accounts.find((a) => a.id === id)?.name ?? ''
@@ -44,7 +36,8 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   invest: boolean
   onOpen: () => void
 }) {
-  const { t, amount, nested } = line
+  const { t, nested } = line
+  const amount = t.amount
   const tr = t.transfer
   const year = Number(today().slice(0, 4))
   if (t.leg === 'fee') {
@@ -141,7 +134,6 @@ function Valuations({ account }: { account: Account }) {
   const legs = useTransactions({ account: account.id, kind: 'transfer', from: oldest }, 200, !!oldest)
   const remove = useWrite((id: string) => del(`/valuations/${id}`))
   const flows = legs.data?.pages.flatMap((p) => p.items) ?? []
-  const year = Number(today().slice(0, 4))
   return (
     <div className="card acc-card">
       <div className="card-hd pad">
@@ -156,7 +148,7 @@ function Valuations({ account }: { account: Account }) {
           return (
             <div className="val-row" key={v.id}>
               <span className="val-date">
-                {formatLong(v.date).replace(` ${year}`, ` ${year}`)}
+                {formatLong(v.date)}
                 {i === 0 && <small>{it.accountPage.last}</small>}
               </span>
               <span className="num strong">{formatCents(v.value)}</span>
@@ -205,13 +197,13 @@ export function AccountPage() {
   if (!account) return <Page title={it.nav.accounts}><div className="card empty">{it.errors.not_found}</div></Page>
 
   const invest = account.kind === 'investment'
-  const lines = accountLines(items)
+  const lines = withFeesUnderTransfers(items)
   const days: { date: string; lines: Line[]; total: number }[] = []
   for (const l of lines) {
     let d = days[days.length - 1]
     if (!d || d.date !== l.t.date) days.push((d = { date: l.t.date, lines: [], total: 0 }))
     d.lines.push(l)
-    d.total += l.amount
+    d.total += l.t.amount
   }
   const seriesCount = series.filter((s) => [s.account_id, s.to_account_id].includes(account.id)).length
   const delta = before === undefined ? null : account.balance - before

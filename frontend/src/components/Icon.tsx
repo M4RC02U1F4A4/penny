@@ -23,8 +23,6 @@ export const CATEGORY_ICONS = [
   'baby', 'dog', 'wrench', 'zap', 'phone', 'coins', 'tag',
 ]
 
-export const ACCOUNT_ICONS = ['landmark', 'credit-card', 'banknote', 'wallet', 'piggy-bank', 'vault', 'trending-up', 'coins']
-
 export const COLORS = ['#ea9a3e', '#4da568', '#6ad28a', '#61c9ea', '#6471eb', '#8b5cf6', '#c75ce0', '#e0518f', '#db5a54', '#ec5a2a']
 
 export function Icon({ name, size }: { name: string; size?: number }) {
