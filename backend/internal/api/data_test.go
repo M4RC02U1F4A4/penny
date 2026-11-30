@@ -104,6 +104,33 @@ func TestImportOlderSystemCategories(t *testing.T) {
 	}
 }
 
+// Issue #33: an ordinary category with the name of a system one comes in
+// renamed.
+func TestImportOrdinaryCategoryNamedLikeSystem(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	doc := demoDoc(t)
+	doc["categories"] = append(doc["categories"].([]any),
+		map[string]any{"key": "investimenti-vecchia", "name": "Investimenti", "color": "#0d9488", "icon": "trending-up"},
+		map[string]any{"key": "gestione-vecchia", "name": "spese di gestione", "color": "#b45309", "icon": "settings"})
+	doc["transactions"].([]any)[0].(map[string]any)["category_key"] = "investimenti-vecchia"
+	alice.must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+	var list struct{ Items []store.Category }
+	alice.must(http.MethodGet, "/categories", nil, http.StatusOK, &list)
+	got := map[string]*string{}
+	for _, c := range list.Items {
+		got[c.Name] = c.SystemKey
+	}
+	for _, name := range []string{"Investimenti (importata)", "spese di gestione (importata)"} {
+		if k, ok := got[name]; !ok || k != nil {
+			t.Fatalf("%s missing or system: %v", name, got)
+		}
+	}
+	if k := got["Investimenti"]; k == nil || *k != "investments" {
+		t.Fatalf("system Investimenti: %v", got)
+	}
+}
+
 func TestImportIntoNonEmptyUser(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

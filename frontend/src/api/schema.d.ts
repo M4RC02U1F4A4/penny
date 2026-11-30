@@ -2714,8 +2714,10 @@ export interface components {
          * @description Version 1. Rows refer to each other by key (unique within a section),
          *     never by internal id. Transfer legs travel as their transfer; system
          *     categories carry system_key and are matched, not created (the system
-         *     key fees of older documents comes in as an ordinary category). Money
-         *     in cents, dates YYYY-MM-DD.
+         *     key fees of older documents comes in as an ordinary category). An
+         *     ordinary category with the name of a system category (Investimenti,
+         *     Spese di gestione) comes in renamed "<name> (importata)". Money in
+         *     cents, dates YYYY-MM-DD.
          */
         ExportDocument: {
             /** @constant */

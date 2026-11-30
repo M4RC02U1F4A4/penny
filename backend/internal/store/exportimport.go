@@ -191,6 +191,10 @@ type ImportError struct {
 func (e *ImportError) Error() string { return e.Path + ": " + e.Err.Error() }
 func (e *ImportError) Unwrap() error { return e.Err }
 
+// importedSuffix follows the name of an imported ordinary category that has
+// the name of a system category.
+const importedSuffix = " (importata)"
+
 // Import loads a validated document into an empty user, all or nothing.
 func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Document) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
@@ -233,6 +237,25 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				return err
 			}
 		}
+		// An ordinary category named like a system one (a document from before
+		// it was a system category) comes in as "<name> (importata)".
+		systemNames := map[string]bool{}
+		rows, err := tx.QueryContext(ctx, `SELECT name_key FROM categories WHERE user_id = $1 AND system_key IS NOT NULL`, userID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				rows.Close()
+				return err
+			}
+			systemNames[k] = true
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		// Parents first: a child may come before its parent in the list.
 		cats := append([]exportdoc.Category(nil), doc.Categories...)
 		sort.SliceStable(cats, func(i, j int) bool { return cats[i].ParentKey == nil && cats[j].ParentKey != nil })
@@ -253,8 +276,12 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				continue
 			}
 			set("c", c.Key, NewID())
+			name := c.Name
+			if systemNames[key(name)] {
+				name += importedSuffix
+			}
 			_, err := tx.ExecContext(ctx, `INSERT INTO categories (id, user_id, name, name_key, color, icon, parent_id, sort_order)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, get("c", c.Key), userID, c.Name, key(c.Name), c.Color, c.Icon, opt("c", c.ParentKey), c.SortOrder)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, get("c", c.Key), userID, name, key(name), c.Color, c.Icon, opt("c", c.ParentKey), c.SortOrder)
 			if err := wrap("categories", i, categoryNameConflict(err)); err != nil {
 				return err
 			}
