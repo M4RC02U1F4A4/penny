@@ -1,7 +1,7 @@
 // Data hooks. Every write invalidates everything but the caller: the data
 // of one person is small, and stale totals are worse than a refetch.
 import { useRef } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions, type QueryClient } from '@tanstack/react-query'
 import { showError } from '../lib/notice'
 import { del, get, patch, post, qs } from './client'
 import type {
@@ -38,6 +38,15 @@ export interface Period {
 }
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<User>('/me'), retry: false, staleTime: 60_000 })
+
+/** The queries that belong to the session, not to the user's data. */
+const sessionQuery = (key: readonly unknown[]) => key[0] === 'me' || key[0] === 'auth-config'
+
+/** Drops every cached piece of a user's data, so whoever signs in next on
+ * this browser never sees it, not even for a moment. */
+export function dropUserData(qc: QueryClient): void {
+  qc.removeQueries({ predicate: (q) => !sessionQuery(q.queryKey) })
+}
 
 export const useAuthConfig = () =>
   useQuery({ queryKey: ['auth-config'], queryFn: () => get<{ registration: 'first_user' | 'open' | 'closed' }>('/auth/config') })
@@ -134,7 +143,7 @@ export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>) {
   const handled = useRef(false)
   const m = useMutation({
     mutationFn: fn,
-    onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'auth-config' }),
+    onSuccess: () => qc.invalidateQueries({ predicate: (q) => !sessionQuery(q.queryKey) }),
     onError: (e) => {
       if (!handled.current) showError(e)
     },

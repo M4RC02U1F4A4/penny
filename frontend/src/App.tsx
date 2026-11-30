@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Route, Routes } from 'react-router'
-import { useMe } from './api/queries'
+import { dropUserData, useMe } from './api/queries'
 import { ApiError } from './api/client'
 import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
@@ -62,8 +63,14 @@ function Shell() {
 
 export function App() {
   const me = useMe()
+  const qc = useQueryClient()
+  const signedOut = me.error instanceof ApiError && me.error.status === 401
+  // The session is over (expired, disabled, deleted): its data goes with it.
+  useEffect(() => {
+    if (signedOut) dropUserData(qc)
+  }, [signedOut, qc])
   if (me.isLoading) return null
-  if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />
+  if (signedOut) return <LoginPage />
   return (
     <PeriodProvider>
       <PanelProvider>

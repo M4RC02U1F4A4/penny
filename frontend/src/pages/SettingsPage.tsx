@@ -92,7 +92,8 @@ function ProfileSection({ me }: { me: User }) {
     if (!window.confirm(it.form.confirmDelete)) return
     try {
       await api('DELETE', '/me', { password: delPw })
-      await qc.invalidateQueries()
+      // /me now answers 401: the login page comes back and the data goes (App).
+      await qc.invalidateQueries({ queryKey: ['me'] })
     } catch (x) {
       setDelErr(errorText(x instanceof ApiError ? x.code : undefined))
     }
