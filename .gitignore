@@ -1,0 +1,36 @@
+# Local working files: notes, real data, anything personal. Never committed.
+/local/
+
+# Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Exports, statements and dumps: real financial data never enters git.
+# Invented fixtures live under testdata/ and are added by name.
+*.csv
+*.xls
+*.xlsx
+*.ods
+*.ofx
+*.qif
+*.pdf
+*.ndjson
+*.sql.gz
+*.dump
+!**/testdata/**
+
+# Secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Builds
+/bin/
+node_modules/
+/frontend/dist/
+
+# Browser automation leftovers
+.playwright-mcp/
