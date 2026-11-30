@@ -133,7 +133,10 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
   const [fee, setFee] = useState(s && s.fee > 0 ? formatCents(s.fee) : '')
   const [category, setCategory] = useState(s?.category_id ?? '')
   const [description, setDescription] = useState(s?.description ?? '')
-  const [merchant, setMerchant] = useState(merchants.find((m) => m.id === s?.merchant_id)?.name ?? '')
+  // null until the field is changed: the series keeps its merchant, shown
+  // once the list of merchants has arrived.
+  const [merchant, setMerchant] = useState<string | null>(null)
+  const merchantText = merchant ?? merchants.find((m) => m.id === s?.merchant_id)?.name ?? ''
   const [everyN, setEveryN] = useState(String(s?.every_n ?? 1))
   const [unit, setUnit] = useState(s?.unit ?? 'month')
   const [start, setStart] = useState(s?.start_date ?? today())
@@ -160,7 +163,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
     const body =
       kind === 'transfer'
         ? { ...common, to_account_id: to || null, amount: Math.abs(cents!), fee: feeCents ?? 0 }
-        : { ...common, amount: cents!, description, category_id: category || null, ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
+        : { ...common, amount: cents!, description, category_id: category || null, ...(merchant === null ? {} : merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
     return s ? writes.updateSeries({ id: s.id, ...body }) : writes.createSeries(body)
   })
   const remove = useWrite(() => del(`/recurring/${s!.id}`))
@@ -272,7 +275,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
             </div>
             <div className="field">
               <label htmlFor="s-mer">{it.form.merchant}</label>
-              <input id="s-mer" className="input" list="s-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+              <input id="s-mer" className="input" list="s-merchants" value={merchantText} onChange={(e) => setMerchant(e.target.value)} />
               <datalist id="s-merchants">
                 {merchants.map((m) => (
                   <option key={m.id} value={m.name} />
