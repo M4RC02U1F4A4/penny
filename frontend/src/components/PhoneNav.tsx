@@ -2,11 +2,12 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
-import { post } from '../api/client'
+import { ApiError, post } from '../api/client'
 import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
+import { showError } from '../lib/notice'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { avatarColor } from './Shell'
@@ -14,9 +15,17 @@ import { avatarColor } from './Shell'
 export function useLogout() {
   const qc = useQueryClient()
   return async () => {
-    await post('/auth/logout').catch(() => undefined)
+    try {
+      await post('/auth/logout')
+    } catch (x) {
+      // The session may still be open: say so rather than reload as if out.
+      // A 401 means it had already ended.
+      if (!(x instanceof ApiError && x.status === 401)) {
+        showError(x)
+        return
+      }
+    }
     qc.clear()
-    await qc.invalidateQueries()
     window.location.assign('/')
   }
 }
