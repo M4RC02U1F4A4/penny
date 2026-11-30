@@ -1,6 +1,6 @@
 import { type CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeftRight, Plus } from 'lucide-react'
+import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
 import type { Account, Category, CategoryRow, Series, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
@@ -139,15 +139,27 @@ function CategoriesCard() {
       {report.isError ? <LoadError error={report.error} /> : leaves.length === 0 && !report.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
       <div className="bars">
         {leaves.map(({ row, value, category }) => (
-          <div key={row.category_id} className="bar" style={{ '--c': categoryColor(category!, categories) } as CSSProperties}>
+          <div
+            key={row.category_id}
+            className="bar"
+            style={{ '--c': categoryColor(category!, categories) } as CSSProperties}
+            title={row.in > 0 ? it.overview.spentRefunded(formatCents(-row.out), formatCents(row.in)) : undefined}
+          >
             <div className="bar-row">
               <CategoryPill category={category!} all={categories} />
-              <span className="num strong">{formatCents(value)}</span>
+              <span className="num strong">
+                {formatCents(value)}
+                {row.in > 0 && (
+                  <span className="refund" aria-label={it.overview.refunded(formatCents(row.in))}>
+                    <Undo2 aria-hidden />
+                    {formatCents(row.in)}
+                  </span>
+                )}
+              </span>
             </div>
             <div className="track thin">
               <i style={{ width: `${(value / max) * 100}%`, background: 'var(--c)' }} />
             </div>
-            {row.in > 0 && <div className="refund">{it.overview.spentRefunded(formatCents(-row.out), formatCents(row.in))}</div>}
           </div>
         ))}
       </div>

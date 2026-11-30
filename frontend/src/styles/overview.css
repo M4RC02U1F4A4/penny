@@ -19,7 +19,8 @@
 .bars { display: flex; flex-direction: column; gap: 12px; }
 .bar-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .bar-row .num { margin-left: auto; }
-.refund { font-size: 11px; color: var(--t); margin-top: 4px; }
+.bar .refund { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--t); }
+.bar .refund svg { width: 11px; height: 11px; }
 .list { display: flex; flex-direction: column; }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); font-size: 13px; background: transparent; text-align: left; width: 100%; cursor: default; }
 button.row { cursor: pointer; }
