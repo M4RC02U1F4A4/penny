@@ -65,7 +65,6 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 	var h *accountHistory
 	for _, x := range histories(d) {
 		if x.acc.ID == accountID {
-			x := x
 			h = &x
 		}
 	}

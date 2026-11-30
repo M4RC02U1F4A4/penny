@@ -316,11 +316,3 @@ func (s *Store) DeleteSession(ctx context.Context, hash string) error {
 		return err
 	})
 }
-
-// DeleteOtherSessions ends every session of a user but the one given.
-func (s *Store) DeleteOtherSessions(ctx context.Context, userID, keepHash string) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, keepHash)
-		return err
-	})
-}

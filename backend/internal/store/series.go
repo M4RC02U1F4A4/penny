@@ -167,7 +167,7 @@ func decorate(ctx context.Context, q querier, userID string, s *Series, today ci
 		s.NextDue = schedule.Next(s.Schedule(), after)
 	}
 	rows, err := q.QueryContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
-		WHERE user_id = $1 AND series_id = $2 AND state = 'pending' ORDER BY due_date`, userID, s.ID)
+		WHERE user_id = $1 AND series_id = $2 AND state = $3 ORDER BY due_date`, userID, s.ID, OccurrencePending)
 	if err != nil {
 		return err
 	}
@@ -261,7 +261,7 @@ func (s *Store) checkSeries(ctx context.Context, tx *sql.Tx, userID string, in *
 		}
 		override = &sd
 	}
-	if _, _, err := ledger.FeeCost(from.Kind, to.Kind, override); err != nil {
+	if _, _, ok := ledger.FeeCost(from.Kind, to.Kind, override); !ok {
 		return invalid("fee_cost_account_id", "fee_cost_not_changeable", "whose cost the fee is follows from the accounts, except between two investments")
 	}
 	return nil
@@ -419,8 +419,8 @@ func (s *Store) post(ctx context.Context, tx *sql.Tx, userID string, sr Series, 
 // a date already there is left alone and reported as not stored.
 func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series, due civil.Date, postIt bool, o Override) (bool, error) {
 	id := NewID()
-	res, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state) VALUES ($1, $2, $3, $4, 'pending')
-		ON CONFLICT (series_id, due_date) DO NOTHING`, id, userID, sr.ID, due)
+	res, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (series_id, due_date) DO NOTHING`, id, userID, sr.ID, due, OccurrencePending)
 	if err != nil {
 		return false, err
 	}
@@ -434,8 +434,14 @@ func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series,
 	if err != nil {
 		return false, err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE occurrences SET state = 'posted', transaction_id = $1, transfer_id = $2 WHERE id = $3`, txID, trID, id)
-	return true, err
+	return true, markPosted(ctx, tx, id, txID, trID)
+}
+
+// markPosted records that an occurrence was posted as a transaction or a
+// transfer.
+func markPosted(ctx context.Context, tx *sql.Tx, id string, txID, trID *string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE occurrences SET state = $1, transaction_id = $2, transfer_id = $3 WHERE id = $4`, OccurrencePosted, txID, trID, id)
+	return err
 }
 
 // maxCatchUpDays bounds how far back a run walks: after a longer downtime,
@@ -610,7 +616,7 @@ func (s *Store) ConfirmOccurrence(ctx context.Context, userID, id string, o Over
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET state = 'posted', transaction_id = $1, transfer_id = $2 WHERE id = $3`, txID, trID, id); err != nil {
+		if err := markPosted(ctx, tx, id, txID, trID); err != nil {
 			return err
 		}
 		out, err = getOccurrence(ctx, tx, userID, id)
@@ -630,7 +636,7 @@ func (s *Store) SkipOccurrence(ctx context.Context, userID, id string) (Occurren
 		if cur.State != OccurrencePending {
 			return errHandled()
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET state = 'skipped' WHERE id = $1`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET state = $1 WHERE id = $2`, OccurrenceSkipped, id); err != nil {
 			return err
 		}
 		out, err = getOccurrence(ctx, tx, userID, id)

@@ -198,8 +198,8 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 		}
 		override = &side
 	}
-	costSide, systemKey, err := ledger.FeeCost(from.Kind, to.Kind, override)
-	if err != nil {
+	costSide, systemKey, ok := ledger.FeeCost(from.Kind, to.Kind, override)
+	if !ok {
 		return invalid("fee_cost_account_id", "fee_cost_not_changeable", "whose cost the fee is follows from the accounts, except between two investments")
 	}
 

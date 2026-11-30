@@ -206,25 +206,12 @@ func isUnique(err error, column string) bool {
 	return strings.Contains(m, "UNIQUE constraint failed") && strings.Contains(m, column)
 }
 
-func isForeignKey(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
-}
-
 func b2i(b bool) int {
 	if b {
 		return 1
 	}
 	return 0
 }
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func nullStr(n sql.NullString) string { return n.String }
 
 // key is the case-insensitive form of a name.
 func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }

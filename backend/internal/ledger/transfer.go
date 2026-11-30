@@ -1,19 +1,11 @@
 package ledger
 
-import "errors"
-
 // Side of a transfer.
 type Side int
 
 const (
 	From Side = iota
 	To
-)
-
-// Errors of the transfer rules, each one a stable code of the API.
-var (
-	ErrSameAccount         = errors.New("transfer_same_account")
-	ErrFeeCostNotChangable = errors.New("fee_cost_not_changeable")
 )
 
 // System category keys, as the store knows them: Investimenti and its
@@ -34,29 +26,30 @@ const (
 //     side override names (the only case it can be changed).
 //
 // cost is nil, and systemKey empty, when the fee is nobody's management
-// cost.
-func FeeCost(from, to Kind, override *Side) (cost *Side, systemKey string, err error) {
+// cost. ok is false when override names a side the accounts do not allow
+// (the API's fee_cost_not_changeable).
+func FeeCost(from, to Kind, override *Side) (cost *Side, systemKey string, ok bool) {
 	side := func(s Side) *Side { return &s }
 	switch {
 	case from == Cash && to == Cash:
 		if override != nil {
-			return nil, "", ErrFeeCostNotChangable
+			return nil, "", false
 		}
-		return nil, "", nil
+		return nil, "", true
 	case from == Investment && to == Investment:
 		if override != nil {
-			return side(*override), KeyInvestmentFees, nil
+			return side(*override), KeyInvestmentFees, true
 		}
-		return side(To), KeyInvestmentFees, nil
+		return side(To), KeyInvestmentFees, true
 	default:
 		inv := To
 		if from == Investment {
 			inv = From
 		}
 		if override != nil && *override != inv {
-			return nil, "", ErrFeeCostNotChangable
+			return nil, "", false
 		}
-		return side(inv), KeyInvestmentFees, nil
+		return side(inv), KeyInvestmentFees, true
 	}
 }
 

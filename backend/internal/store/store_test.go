@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 )
@@ -176,6 +177,10 @@ func TestCompositeKeyRefusesOtherUser(t *testing.T) {
 	if !isForeignKey(err) {
 		t.Fatalf("cross-user reference accepted: %v", err)
 	}
+}
+
+func isForeignKey(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
 }
 
 func TestDeleteUserCascades(t *testing.T) {
