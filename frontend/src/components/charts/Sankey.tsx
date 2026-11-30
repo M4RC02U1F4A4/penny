@@ -1,6 +1,7 @@
 import { sankey, sankeyLinkHorizontal, type SankeyGraph } from 'd3-sankey'
 import type { SankeyLink, SankeyNode } from '../../api/types'
 import { formatCents } from '../../lib/money'
+import { usePrivate } from '../../lib/privacy'
 
 export interface DrawnNode extends SankeyNode {
   label: string
@@ -13,6 +14,7 @@ type L = { source: string | N; target: string | N; value: number; width?: number
 /** Lays out the API's nodes and links with d3-sankey and draws them: the
  * server decided every value, this only places them. */
 export function Sankey({ nodes, links, width = 1060, height = 560, compact = false }: { nodes: DrawnNode[]; links: SankeyLink[]; width?: number; height?: number; compact?: boolean }) {
+  const hidden = usePrivate()
   if (nodes.length === 0) return null
   const layout = sankey<N, L>()
     .nodeId((n) => n.id)
@@ -34,7 +36,7 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
           return (
             <path key={i} d={sankeyLinkHorizontal()(l as never) ?? ''} stroke={t.kind === 'income_total' ? s.color : t.color}
               strokeOpacity={0.22} strokeWidth={Math.max(1, l.width ?? 1)} className="sankey-link">
-              <title>{`${s.label} → ${t.label}: ${formatCents(l.value)}`}</title>
+              <title>{hidden ? `${s.label} → ${t.label}` : `${s.label} → ${t.label}: ${formatCents(l.value)}`}</title>
             </path>
           )
         })}

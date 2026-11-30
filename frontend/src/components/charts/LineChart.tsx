@@ -3,6 +3,7 @@ import { area, curveLinear, line } from 'd3-shape'
 import type { Point } from '../../api/types'
 import { daysBetween } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
+import { usePrivate } from '../../lib/privacy'
 
 /** The net worth line of frame 1: a green line over a soft area, three
  * guide lines, the last point marked. Labels are the caller's. */
@@ -19,6 +20,7 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   marks?: string[]
 }) {
   const id = useId()
+  const hidden = usePrivate()
   const W = 700
   if (points.length === 0) return <div style={{ height }} />
   const values = points.map((p) => p.value)
@@ -41,7 +43,7 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   return (
     <figure className="linechart">
       <svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img"
-        aria-label={`${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
+        aria-label={hidden ? undefined : `${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
         <defs>
           <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor={color} stopOpacity=".18" />

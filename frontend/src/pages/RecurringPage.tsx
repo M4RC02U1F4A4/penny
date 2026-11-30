@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeftRight, ArrowRight, Check, History, Plus, Trash2 } from 'lucide-react'
 import { ApiError, del, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
@@ -43,13 +43,24 @@ function SeriesIcon({ s, accounts, categories }: { s: Series; accounts: Account[
   return <Tinted color={cat ? categoryColor(cat, categories) : '#94a3b8'} icon={cat?.icon ?? 'repeat'} />
 }
 
-function scheduleLine(s: Series, accounts: Account[]) {
-  const parts = [describeSchedule(s)]
+/** The amounts in it are .num, so hiding the amounts blurs them. */
+function scheduleLine(s: Series, accounts: Account[]): ReactNode {
+  const parts: ReactNode[] = [describeSchedule(s)]
   if (s.kind === 'transfer') {
     parts.push(it.recurring.transfer)
-    if (s.fee > 0) parts.push(it.recurring.fee(formatCents(s.fee)))
+    if (s.fee > 0)
+      parts.push(
+        <>
+          {it.recurring.fee} <span className="num">{formatCents(s.fee)}</span>
+        </>,
+      )
   } else parts.push(accountName(accounts, s.account_id))
-  return parts.join(' · ')
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      {p}
+    </Fragment>
+  ))
 }
 
 function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; accounts: Account[]; categories: Category[] }) {
@@ -69,7 +80,7 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
       <div className="rc-main">
         <b>{seriesTitle(s, accounts)}</b>
         <small>
-          {formatShortDay(o.due_date)} · {it.recurring.expected(formatCents(s.amount))}
+          {formatShortDay(o.due_date)} · {it.recurring.expected} <span className="num">{formatCents(s.amount)}</span>
         </small>
         {error && <small className="down">{error}</small>}
       </div>
@@ -108,7 +119,7 @@ function PastList({ s }: { s: Series }) {
               )}
               {o.state === 'posted' && (
                 <span className="up small-text">
-                  {it.recurring.posted} · {formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}
+                  {it.recurring.posted} · <span className="num">{formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}</span>
                 </span>
               )}
               {o.state === 'skipped' && <span className="faint small-text">{it.recurring.skipped}</span>}

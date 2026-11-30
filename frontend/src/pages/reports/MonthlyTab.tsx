@@ -5,6 +5,7 @@ import { it } from '../../i18n/it'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
+import { usePrivate } from '../../lib/privacy'
 
 const COLORS = { income: 'var(--green)', expenses: 'var(--p)', invested: '#0d9488', left: 'var(--blue)' }
 
@@ -15,6 +16,7 @@ const intoInvestments = (m: MonthSummary) => m.summary.invested + m.summary.inve
 /** Grouped bars per month (income, expenses, investments) and a line of what
  * was left on the accounts (frame 16). */
 function MonthlyChart({ months }: { months: MonthSummary[] }) {
+  const hidden = usePrivate()
   const W = 1000
   const H = 220
   const left = 44
@@ -53,7 +55,7 @@ function MonthlyChart({ months }: { months: MonthSummary[] }) {
           <g key={m.start}>
             {bars.map(([v, c], j) => (
               <rect key={j} x={cx - 1.5 * bw - 3 + j * (bw + 3)} y={y(v)} width={bw} height={Math.max(0, y(0) - y(v))} fill={c} rx={2}>
-                <title>{formatCents(v)}</title>
+                {!hidden && <title>{formatCents(v)}</title>}
               </rect>
             ))}
             <text x={cx} y={H - 6} textAnchor="middle" className="axis">

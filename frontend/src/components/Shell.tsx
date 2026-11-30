@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
 import { useLogout } from './PhoneNav'
@@ -6,7 +6,7 @@ import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from 
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
-import { loadPrivate, savePrivate } from '../lib/privacy'
+import { savePrivate, usePrivate } from '../lib/privacy'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 
@@ -113,11 +113,11 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
 
 /** The eye of the top bar: blurs every amount on screen. */
 function PrivacyToggle() {
-  const [on, setOn] = useState(loadPrivate())
+  const on = usePrivate()
   const label = on ? it.privacy.show : it.privacy.hide
   return (
     <button type="button" className="btn privacy-btn" aria-pressed={on} aria-label={label} title={label}
-      onClick={() => { savePrivate(!on); setOn(!on) }}>
+      onClick={() => savePrivate(!on)}>
       {on ? <EyeOff /> : <Eye />}
     </button>
   )
