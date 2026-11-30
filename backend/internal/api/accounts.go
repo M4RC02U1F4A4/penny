@@ -18,8 +18,12 @@ var (
 
 const maxName = 60
 
+// validName is a name of an account, category, merchant or token: not
+// empty, at most maxName characters.
+func validName(name string) bool { return name != "" && utf8.RuneCountInString(name) <= maxName }
+
 func checkName(name string) []FieldError {
-	if name == "" || utf8.RuneCountInString(name) > maxName {
+	if !validName(name) {
 		return []FieldError{field("name", "invalid")}
 	}
 	return nil

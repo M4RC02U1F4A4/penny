@@ -1,40 +1,18 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
-// optionalID is a JSON field that can be absent, null, or an id: PATCH
-// needs to tell "leave alone" from "clear".
-type optionalID struct {
-	Set   bool
-	Value *string
-}
-
-func (o *optionalID) UnmarshalJSON(b []byte) error {
-	o.Set = true
-	if string(b) == "null" {
-		o.Value = nil
-		return nil
-	}
-	var s string
-	if err := json.Unmarshal(b, &s); err != nil {
-		return err
-	}
-	o.Value = &s
-	return nil
-}
-
 type categoryBody struct {
-	Name      *string    `json:"name"`
-	Color     *string    `json:"color"`
-	Icon      *string    `json:"icon"`
-	ParentID  optionalID `json:"parent_id"`
-	SortOrder *int       `json:"sort_order"`
+	Name      *string          `json:"name"`
+	Color     *string          `json:"color"`
+	Icon      *string          `json:"icon"`
+	ParentID  optional[string] `json:"parent_id"`
+	SortOrder *int             `json:"sort_order"`
 }
 
 func (b categoryBody) apply(in store.CategoryInput) (store.CategoryInput, error) {
@@ -102,7 +80,7 @@ func (a *api) patchCategory(w http.ResponseWriter, r *http.Request, c *Caller) e
 }
 
 type deleteCategoryBody struct {
-	MoveTo optionalID `json:"move_to"`
+	MoveTo optional[string] `json:"move_to"`
 }
 
 func (a *api) deleteCategory(w http.ResponseWriter, r *http.Request, c *Caller) error {

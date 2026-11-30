@@ -29,16 +29,16 @@ func checkText(name, v string, max int) []FieldError {
 
 // transactionBody is a new transaction or a PATCH of one.
 type transactionBody struct {
-	AccountID   *string     `json:"account_id"`
-	Date        *civil.Date `json:"date"`
-	Amount      *int64      `json:"amount"`
-	Description *string     `json:"description"`
-	CategoryID  optionalID  `json:"category_id"`
-	MerchantID  optionalID  `json:"merchant_id"`
-	Merchant    *string     `json:"merchant"`
-	Note        *string     `json:"note"`
-	NeedsReview *bool       `json:"needs_review"`
-	ExternalID  optionalID  `json:"external_id"`
+	AccountID   *string          `json:"account_id"`
+	Date        *civil.Date      `json:"date"`
+	Amount      *int64           `json:"amount"`
+	Description *string          `json:"description"`
+	CategoryID  optional[string] `json:"category_id"`
+	MerchantID  optional[string] `json:"merchant_id"`
+	Merchant    *string          `json:"merchant"`
+	Note        *string          `json:"note"`
+	NeedsReview *bool            `json:"needs_review"`
+	ExternalID  optional[string] `json:"external_id"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -74,14 +74,19 @@ func (b *transactionBody) check(create bool) []FieldError {
 		switch {
 		case b.MerchantID.Set:
 			fs = append(fs, field("merchant", "exclusive_with_merchant_id"))
-		case t == "" || utf8.RuneCountInString(t) > maxName:
+		case !validName(t):
 			fs = append(fs, field("merchant", "invalid"))
 		}
 	}
-	if b.ExternalID.Value != nil && (*b.ExternalID.Value == "" || len(*b.ExternalID.Value) > maxExternalID) {
-		fs = append(fs, field("external_id", "invalid"))
+	return append(fs, checkExternalID(b.ExternalID.Value)...)
+}
+
+// checkExternalID: an external id is absent, or 1 to maxExternalID bytes.
+func checkExternalID(id *string) []FieldError {
+	if id != nil && (*id == "" || len(*id) > maxExternalID) {
+		return []FieldError{field("external_id", "invalid")}
 	}
-	return fs
+	return nil
 }
 
 func (b *transactionBody) input() store.TransactionInput {
@@ -270,16 +275,16 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller
 // Transfers.
 
 type transferBody struct {
-	FromAccountID    *string     `json:"from_account_id"`
-	ToAccountID      *string     `json:"to_account_id"`
-	Date             *civil.Date `json:"date"`
-	Amount           *int64      `json:"amount"`
-	Fee              *int64      `json:"fee"`
-	FeeAccountID     optionalID  `json:"fee_account_id"`
-	FeeCostAccountID optionalID  `json:"fee_cost_account_id"`
-	FeeCategoryID    optionalID  `json:"fee_category_id"`
-	Note             *string     `json:"note"`
-	ExternalID       optionalID  `json:"external_id"`
+	FromAccountID    *string          `json:"from_account_id"`
+	ToAccountID      *string          `json:"to_account_id"`
+	Date             *civil.Date      `json:"date"`
+	Amount           *int64           `json:"amount"`
+	Fee              *int64           `json:"fee"`
+	FeeAccountID     optional[string] `json:"fee_account_id"`
+	FeeCostAccountID optional[string] `json:"fee_cost_account_id"`
+	FeeCategoryID    optional[string] `json:"fee_category_id"`
+	Note             *string          `json:"note"`
+	ExternalID       optional[string] `json:"external_id"`
 }
 
 // sameSide moves an account chosen on one side of a transfer (who pays its
@@ -348,9 +353,7 @@ func (b transferBody) apply(in store.TransferInput) (store.TransferInput, error)
 	}
 	fs = append(fs, checkAmount("fee", in.Fee)...)
 	fs = append(fs, checkText("note", in.Note, maxNote)...)
-	if in.ExternalID != nil && (*in.ExternalID == "" || len(*in.ExternalID) > maxExternalID) {
-		fs = append(fs, field("external_id", "invalid"))
-	}
+	fs = append(fs, checkExternalID(in.ExternalID)...)
 	if len(fs) > 0 {
 		return in, invalid(fs...)
 	}

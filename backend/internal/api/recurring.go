@@ -13,45 +13,25 @@ const maxEveryN = 1000
 
 // seriesBody is a new series or a PATCH of one.
 type seriesBody struct {
-	Kind             *string      `json:"kind"`
-	AccountID        *string      `json:"account_id"`
-	ToAccountID      optionalID   `json:"to_account_id"`
-	Amount           *int64       `json:"amount"`
-	Fee              *int64       `json:"fee"`
-	FeeAccountID     optionalID   `json:"fee_account_id"`
-	FeeCostAccountID optionalID   `json:"fee_cost_account_id"`
-	Description      *string      `json:"description"`
-	CategoryID       optionalID   `json:"category_id"`
-	MerchantID       optionalID   `json:"merchant_id"`
-	Merchant         *string      `json:"merchant"`
-	Note             *string      `json:"note"`
-	EveryN           *int         `json:"every_n"`
-	Unit             *string      `json:"unit"`
-	AnchorDate       *civil.Date  `json:"anchor_date"`
-	StartDate        *civil.Date  `json:"start_date"`
-	EndDate          optionalDate `json:"end_date"`
-	Active           *bool        `json:"active"`
-	AutoPost         *bool        `json:"auto_post"`
-}
-
-// optionalDate is a date field that can be absent, null or a date.
-type optionalDate struct {
-	Set   bool
-	Value *civil.Date
-}
-
-func (o *optionalDate) UnmarshalJSON(b []byte) error {
-	o.Set = true
-	if string(b) == "null" {
-		o.Value = nil
-		return nil
-	}
-	var d civil.Date
-	if err := d.UnmarshalJSON(b); err != nil {
-		return err
-	}
-	o.Value = &d
-	return nil
+	Kind             *string              `json:"kind"`
+	AccountID        *string              `json:"account_id"`
+	ToAccountID      optional[string]     `json:"to_account_id"`
+	Amount           *int64               `json:"amount"`
+	Fee              *int64               `json:"fee"`
+	FeeAccountID     optional[string]     `json:"fee_account_id"`
+	FeeCostAccountID optional[string]     `json:"fee_cost_account_id"`
+	Description      *string              `json:"description"`
+	CategoryID       optional[string]     `json:"category_id"`
+	MerchantID       optional[string]     `json:"merchant_id"`
+	Merchant         *string              `json:"merchant"`
+	Note             *string              `json:"note"`
+	EveryN           *int                 `json:"every_n"`
+	Unit             *string              `json:"unit"`
+	AnchorDate       *civil.Date          `json:"anchor_date"`
+	StartDate        *civil.Date          `json:"start_date"`
+	EndDate          optional[civil.Date] `json:"end_date"`
+	Active           *bool                `json:"active"`
+	AutoPost         *bool                `json:"auto_post"`
 }
 
 func seriesInput(s store.Series) store.SeriesInput {
@@ -165,7 +145,7 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	if in.EndDate != nil && *in.EndDate < in.StartDate {
 		fs = append(fs, field("end_date", "before_start"))
 	}
-	if in.MerchantName != nil && (*in.MerchantName == "" || len([]rune(*in.MerchantName)) > maxName) {
+	if in.MerchantName != nil && !validName(*in.MerchantName) {
 		fs = append(fs, field("merchant", "invalid"))
 	}
 	if len(fs) > 0 {

@@ -159,10 +159,7 @@ func (a *api) createToken(w http.ResponseWriter, r *http.Request, c *Caller) err
 		return err
 	}
 	b.Name = strings.TrimSpace(b.Name)
-	var fs []FieldError
-	if b.Name == "" || len([]rune(b.Name)) > 60 {
-		fs = append(fs, field("name", "invalid"))
-	}
+	fs := checkName(b.Name)
 	if b.Scope != store.ScopeRead && b.Scope != store.ScopeReadWrite {
 		fs = append(fs, field("scope", "invalid"))
 	}
