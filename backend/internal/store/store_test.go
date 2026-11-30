@@ -104,8 +104,9 @@ func TestCopyBeforeMigrating(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The last migration is pending again (it can run twice).
-	mustExec(t, s, `DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations)`)
+	// Migration 0002 is pending again (it can run twice; 0003 adds a
+	// column and could not).
+	mustExec(t, s, `DELETE FROM schema_migrations WHERE version = 2`)
 	var before int
 	if err := s.db.QueryRow(`SELECT MAX(version) FROM schema_migrations`).Scan(&before); err != nil {
 		t.Fatal(err)
