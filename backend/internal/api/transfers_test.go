@@ -1,0 +1,184 @@
+package api
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func (c *client) transfer(body map[string]any) store.Transfer {
+	c.ts.t.Helper()
+	var t store.Transfer
+	c.must(http.MethodPost, "/transfers", body, http.StatusCreated, &t)
+	return t
+}
+
+type legRow struct {
+	account, leg string
+	amount       int64
+	category     *string
+}
+
+func (ts *testServer) legs(transferID string) []legRow {
+	ts.t.Helper()
+	rows, err := ts.store.DB().Query(`SELECT account_id, leg, amount, category_id FROM transactions WHERE transfer_id = $1
+		ORDER BY CASE leg WHEN 'out' THEN 0 WHEN 'in' THEN 1 ELSE 2 END`, transferID)
+	if err != nil {
+		ts.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []legRow
+	for rows.Next() {
+		var l legRow
+		if err := rows.Scan(&l.account, &l.leg, &l.amount, &l.category); err != nil {
+			ts.t.Fatal(err)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func TestTransferFeeRules(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	pension := alice.account("Fondo pensione", "investment", "pension", 0)
+	invFees := alice.systemCategory("investment_fees").ID
+	fees := alice.systemCategory("fees").ID
+
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	legs := ts.legs(tr.ID)
+	if len(legs) != 3 || legs[0].amount != -40000 || legs[1].amount != 40000 || legs[2].amount != -295 ||
+		legs[2].account != current.ID || *legs[2].category != invFees || *tr.FeeCostAccountID != broker.ID {
+		t.Fatalf("cash to investment: %+v %+v", legs, tr)
+	}
+	if legs[0].category != nil || legs[1].category != nil {
+		t.Fatal("legs have a category")
+	}
+
+	tr = alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000, "fee": 150})
+	if l := ts.legs(tr.ID); *l[2].category != fees || tr.FeeCostAccountID != nil {
+		t.Fatalf("cash to cash: %+v", l)
+	}
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27",
+		"amount": 5000, "fee": 150, "fee_cost_account_id": cash.ID}, http.StatusUnprocessableEntity, "fee_cost_not_changeable")
+
+	tr = alice.transfer(map[string]any{"from_account_id": broker.ID, "to_account_id": pension.ID, "date": "2026-11-27", "amount": 5000, "fee": 100})
+	if *tr.FeeCostAccountID != pension.ID {
+		t.Fatal("inv to inv: not the receiving one")
+	}
+	tr = alice.transfer(map[string]any{"from_account_id": broker.ID, "to_account_id": pension.ID, "date": "2026-11-27", "amount": 5000, "fee": 100, "fee_cost_account_id": broker.ID})
+	if *tr.FeeCostAccountID != broker.ID {
+		t.Fatal("inv to inv: override ignored")
+	}
+
+	tr = alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": pension.ID, "date": "2026-11-27", "amount": 10000, "fee": 200, "fee_account_id": pension.ID})
+	if l := ts.legs(tr.ID); l[2].account != pension.ID {
+		t.Fatalf("fee paid by the pension: %+v", l)
+	}
+
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": current.ID, "date": "2026-11-27", "amount": 1},
+		http.StatusUnprocessableEntity, "transfer_same_account")
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 1,
+		"fee": 1, "fee_account_id": broker.ID}, http.StatusUnprocessableEntity, "fee_payer_invalid")
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 0},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+	tr = alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000})
+	if l := ts.legs(tr.ID); len(l) != 2 {
+		t.Fatalf("no fee: %+v", l)
+	}
+}
+
+func TestLegsAreReadOnly(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	for _, id := range tr.LegIDs {
+		alice.wantProblem(http.MethodPatch, "/transactions/"+id, map[string]any{"amount": -1}, http.StatusConflict, "transfer_leg_read_only")
+		alice.wantProblem(http.MethodDelete, "/transactions/"+id, nil, http.StatusConflict, "transfer_leg_read_only")
+	}
+	var leg store.Transaction
+	alice.must(http.MethodGet, "/transactions/"+tr.LegIDs[0], nil, http.StatusOK, &leg)
+	if leg.Transfer == nil || leg.Transfer.ID != tr.ID || leg.Kind != store.KindTransfer {
+		t.Fatalf("%+v", leg)
+	}
+}
+
+func TestTransferEditRecomputesFee(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	banca := alice.category("Banca", "")
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000, "fee": 100, "fee_category_id": banca.ID})
+	var got store.Transfer
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"amount": 6000}, http.StatusOK, &got)
+	if *got.FeeCategoryID != banca.ID {
+		t.Fatal("chosen fee category lost on edit")
+	}
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"to_account_id": broker.ID}, http.StatusOK, &got)
+	if *got.FeeCategoryID != alice.systemCategory("investment_fees").ID || *got.FeeCostAccountID != broker.ID {
+		t.Fatalf("not recomputed: %+v", got)
+	}
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"fee": 0}, http.StatusOK, &got)
+	if l := ts.legs(tr.ID); len(l) != 2 || l[1].account != broker.ID || l[1].amount != 6000 {
+		t.Fatalf("legs %+v", l)
+	}
+	if got.FeeAccountID != nil || got.FeeCategoryID != nil || len(got.LegIDs) != 2 {
+		t.Fatalf("stale fee: %+v", got)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1`, alice.user.ID); n != 2 {
+		t.Fatalf("%d transactions", n)
+	}
+}
+
+func TestDeleteTransferRemovesAllLegs(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	alice.must(http.MethodDelete, "/transfers/"+tr.ID, nil, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM transactions`); n != 0 {
+		t.Fatalf("%d legs left", n)
+	}
+}
+
+func TestTransferAppearsOnceInList(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	alice.transaction(map[string]any{"account_id": current.ID, "date": "2026-11-27", "amount": -100})
+	p := alice.list("")
+	if len(p.Items) != 2 || p.Totals.Count != 2 || p.Totals.Expenses != 100 {
+		t.Fatalf("collapsed: %d items, %+v", len(p.Items), p.Totals)
+	}
+	var transfer *store.Transaction
+	for i := range p.Items {
+		if p.Items[i].Kind == store.KindTransfer {
+			transfer = &p.Items[i]
+		}
+	}
+	if transfer == nil || transfer.Transfer == nil || transfer.Transfer.ID != tr.ID || transfer.Transfer.Fee != 295 {
+		t.Fatalf("%+v", transfer)
+	}
+	if p := alice.list("account=" + current.ID); len(p.Items) != 3 {
+		t.Fatalf("legs on the account: %d", len(p.Items))
+	}
+	if p := alice.list("account=" + broker.ID); len(p.Items) != 1 || p.Items[0].Amount != 40000 {
+		t.Fatalf("leg on the investment: %+v", p.Items)
+	}
+	var page store.TransferPage
+	alice.must(http.MethodGet, "/transfers?account="+broker.ID, nil, http.StatusOK, &page)
+	if len(page.Items) != 1 || len(page.Items[0].LegIDs) != 3 {
+		t.Fatalf("%+v", page)
+	}
+}

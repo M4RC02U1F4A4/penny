@@ -1,0 +1,427 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+const (
+	maxDescription = 200
+	maxNote        = 2000
+	maxExternalID  = 200
+	maxBatch       = 1000
+	defaultLimit   = 50
+	maxLimit       = 200
+)
+
+func checkText(name, v string, max int) []FieldError {
+	if utf8.RuneCountInString(v) > max {
+		return []FieldError{field(name, "too_long")}
+	}
+	return nil
+}
+
+// transactionBody is a new transaction or a PATCH of one.
+type transactionBody struct {
+	AccountID   *string     `json:"account_id"`
+	Date        *civil.Date `json:"date"`
+	Amount      *int64      `json:"amount"`
+	Description *string     `json:"description"`
+	CategoryID  optionalID  `json:"category_id"`
+	MerchantID  optionalID  `json:"merchant_id"`
+	Merchant    *string     `json:"merchant"`
+	Note        *string     `json:"note"`
+	NeedsReview *bool       `json:"needs_review"`
+	ExternalID  optionalID  `json:"external_id"`
+}
+
+func (b *transactionBody) check(create bool) []FieldError {
+	var fs []FieldError
+	if create {
+		if b.AccountID == nil {
+			fs = append(fs, field("account_id", "required"))
+		}
+		if b.Date == nil {
+			fs = append(fs, field("date", "required"))
+		}
+		if b.Amount == nil {
+			fs = append(fs, field("amount", "required"))
+		}
+	}
+	if b.Amount != nil {
+		if *b.Amount == 0 {
+			fs = append(fs, field("amount", "zero"))
+		}
+		fs = append(fs, checkAmount("amount", *b.Amount)...)
+	}
+	if b.Description != nil {
+		t := strings.TrimSpace(*b.Description)
+		b.Description = &t
+		fs = append(fs, checkText("description", t, maxDescription)...)
+	}
+	if b.Note != nil {
+		fs = append(fs, checkText("note", *b.Note, maxNote)...)
+	}
+	if b.Merchant != nil {
+		t := strings.TrimSpace(*b.Merchant)
+		b.Merchant = &t
+		switch {
+		case b.MerchantID.Set:
+			fs = append(fs, field("merchant", "exclusive_with_merchant_id"))
+		case t == "" || utf8.RuneCountInString(t) > maxName:
+			fs = append(fs, field("merchant", "invalid"))
+		}
+	}
+	if b.ExternalID.Value != nil && (*b.ExternalID.Value == "" || len(*b.ExternalID.Value) > maxExternalID) {
+		fs = append(fs, field("external_id", "invalid"))
+	}
+	return fs
+}
+
+func (b *transactionBody) input() store.TransactionInput {
+	in := store.TransactionInput{
+		AccountID: *b.AccountID, Date: *b.Date, Amount: *b.Amount,
+		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
+		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
+	}
+	if b.Description != nil {
+		in.Description = *b.Description
+	}
+	if b.Note != nil {
+		in.Note = *b.Note
+	}
+	return in
+}
+
+func (a *api) createTransaction(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b transactionBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if fs := b.check(true); len(fs) > 0 {
+		return invalid(fs...)
+	}
+	t, err := a.store.CreateTransaction(r.Context(), c.UserID(), b.input())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, t)
+	return nil
+}
+
+type batchBody struct {
+	Items []transactionBody `json:"items"`
+}
+
+func (a *api) createTransactionBatch(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b batchBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if len(b.Items) == 0 || len(b.Items) > maxBatch {
+		return invalid(field("items", "count"))
+	}
+	var fs []FieldError
+	ins := make([]store.TransactionInput, len(b.Items))
+	for i := range b.Items {
+		line := i
+		lineErrs := b.Items[i].check(true)
+		for _, f := range lineErrs {
+			f.Line = &line
+			fs = append(fs, f)
+		}
+		if len(lineErrs) == 0 {
+			ins[i] = b.Items[i].input()
+		}
+	}
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	res, err := a.store.CreateTransactions(r.Context(), c.UserID(), ins)
+	var be *store.BatchError
+	if errors.As(err, &be) {
+		line := be.Line
+		var inv *store.Invalid
+		var conflict *store.Conflict
+		f := FieldError{Line: &line, Code: codeNotFound}
+		switch {
+		case errors.As(be.Err, &inv):
+			f.Field, f.Code = inv.Field, inv.Code
+		case errors.As(be.Err, &conflict):
+			f.Code = conflict.Code
+		case !errors.Is(be.Err, store.ErrNotFound):
+			return be.Err
+		}
+		return invalid(f)
+	}
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": res})
+	return nil
+}
+
+func (a *api) getTransaction(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	t, err := a.store.GetTransaction(r.Context(), c.UserID(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
+func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b transactionBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if fs := b.check(false); len(fs) > 0 {
+		return invalid(fs...)
+	}
+	t, err := a.store.UpdateTransaction(r.Context(), c.UserID(), r.PathValue("id"), store.TransactionPatch{
+		AccountID: b.AccountID, Date: b.Date, Amount: b.Amount, Description: b.Description,
+		CategorySet: b.CategoryID.Set, CategoryID: b.CategoryID.Value,
+		MerchantSet: b.MerchantID.Set, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
+		Note: b.Note, NeedsReview: b.NeedsReview, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
+func (a *api) deleteTransaction(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	if err := a.store.DeleteTransaction(r.Context(), c.UserID(), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// pageParams reads limit and cursor.
+func pageParams(r *http.Request) (int, string, []FieldError) {
+	q := r.URL.Query()
+	limit := defaultLimit
+	var fs []FieldError
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxLimit {
+			fs = append(fs, field("limit", "invalid"))
+		} else {
+			limit = n
+		}
+	}
+	return limit, q.Get("cursor"), fs
+}
+
+func dateParam(r *http.Request, name string, fs *[]FieldError) *civil.Date {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return nil
+	}
+	d, err := civil.Parse(v)
+	if err != nil {
+		*fs = append(*fs, field(name, "invalid"))
+		return nil
+	}
+	return &d
+}
+
+func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	q := r.URL.Query()
+	limit, cursor, fs := pageParams(r)
+	f := store.TransactionFilter{
+		AccountID: q.Get("account"), CategoryID: q.Get("category"), MerchantID: q.Get("merchant"),
+		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")),
+	}
+	f.From = dateParam(r, "from", &fs)
+	f.To = dateParam(r, "to", &fs)
+	switch q.Get("needs_review") {
+	case "":
+	case "true", "false":
+		v := q.Get("needs_review") == "true"
+		f.NeedsReview = &v
+	default:
+		fs = append(fs, field("needs_review", "invalid"))
+	}
+	switch f.Kind {
+	case "", store.KindExpense, store.KindIncome, store.KindTransfer:
+	default:
+		fs = append(fs, field("kind", "invalid"))
+	}
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	page, err := a.store.ListTransactions(r.Context(), c.UserID(), f, limit, cursor)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, page)
+	return nil
+}
+
+// Transfers.
+
+type transferBody struct {
+	FromAccountID    *string     `json:"from_account_id"`
+	ToAccountID      *string     `json:"to_account_id"`
+	Date             *civil.Date `json:"date"`
+	Amount           *int64      `json:"amount"`
+	Fee              *int64      `json:"fee"`
+	FeeAccountID     optionalID  `json:"fee_account_id"`
+	FeeCostAccountID optionalID  `json:"fee_cost_account_id"`
+	FeeCategoryID    optionalID  `json:"fee_category_id"`
+	Note             *string     `json:"note"`
+	ExternalID       optionalID  `json:"external_id"`
+}
+
+// apply lays the body over in and checks the result.
+func (b transferBody) apply(in store.TransferInput) (store.TransferInput, error) {
+	if b.FromAccountID != nil {
+		in.FromAccountID = *b.FromAccountID
+	}
+	if b.ToAccountID != nil {
+		in.ToAccountID = *b.ToAccountID
+	}
+	if b.Date != nil {
+		in.Date = *b.Date
+	}
+	if b.Amount != nil {
+		in.Amount = *b.Amount
+	}
+	if b.Fee != nil {
+		in.Fee = *b.Fee
+	}
+	if b.FeeAccountID.Set {
+		in.FeeAccountID = b.FeeAccountID.Value
+	}
+	if b.FeeCostAccountID.Set {
+		in.FeeCostAccountID = b.FeeCostAccountID.Value
+	}
+	if b.FeeCategoryID.Set {
+		in.FeeCategoryID = b.FeeCategoryID.Value
+		in.FeeCategoryCarried = false
+	}
+	if b.Note != nil {
+		in.Note = *b.Note
+	}
+	if b.ExternalID.Set {
+		in.ExternalID = b.ExternalID.Value
+	}
+	var fs []FieldError
+	if in.FromAccountID == "" {
+		fs = append(fs, field("from_account_id", "required"))
+	}
+	if in.ToAccountID == "" {
+		fs = append(fs, field("to_account_id", "required"))
+	}
+	if in.Date == 0 && b.Date == nil {
+		fs = append(fs, field("date", "required"))
+	}
+	if in.Amount <= 0 {
+		fs = append(fs, field("amount", "not_positive"))
+	}
+	fs = append(fs, checkAmount("amount", in.Amount)...)
+	if in.Fee < 0 {
+		fs = append(fs, field("fee", "negative"))
+	}
+	fs = append(fs, checkAmount("fee", in.Fee)...)
+	fs = append(fs, checkText("note", in.Note, maxNote)...)
+	if in.ExternalID != nil && (*in.ExternalID == "" || len(*in.ExternalID) > maxExternalID) {
+		fs = append(fs, field("external_id", "invalid"))
+	}
+	if len(fs) > 0 {
+		return in, invalid(fs...)
+	}
+	return in, nil
+}
+
+func (a *api) createTransfer(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b transferBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if b.Date == nil {
+		return invalid(field("date", "required"))
+	}
+	in, err := b.apply(store.TransferInput{})
+	if err != nil {
+		return err
+	}
+	t, err := a.store.CreateTransfer(r.Context(), c.UserID(), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, t)
+	return nil
+}
+
+func (a *api) getTransfer(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	t, err := a.store.GetTransfer(r.Context(), c.UserID(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
+func (a *api) patchTransfer(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b transferBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	id := r.PathValue("id")
+	cur, err := a.store.GetTransfer(r.Context(), c.UserID(), id)
+	if err != nil {
+		return err
+	}
+	in, err := b.apply(store.TransferInput{
+		FromAccountID: cur.FromAccountID, ToAccountID: cur.ToAccountID, Date: cur.Date, Amount: cur.Amount, Fee: cur.Fee,
+		FeeAccountID: cur.FeeAccountID, FeeCostAccountID: cur.FeeCostAccountID, Note: cur.Note, ExternalID: cur.ExternalID,
+		FeeCategoryID: cur.FeeCategoryID, FeeCategoryCarried: true,
+	})
+	if err != nil {
+		return err
+	}
+	// Whose cost the fee is follows from the accounts: a stored choice is
+	// kept only between two investments, and only if the body leaves it.
+	if !b.FeeCostAccountID.Set && (b.FromAccountID != nil || b.ToAccountID != nil) {
+		in.FeeCostAccountID = nil
+	}
+	t, err := a.store.UpdateTransfer(r.Context(), c.UserID(), id, in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
+func (a *api) deleteTransfer(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	if err := a.store.DeleteTransfer(r.Context(), c.UserID(), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (a *api) listTransfers(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	limit, cursor, fs := pageParams(r)
+	from := dateParam(r, "from", &fs)
+	to := dateParam(r, "to", &fs)
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	page, err := a.store.ListTransfers(r.Context(), c.UserID(), r.URL.Query().Get("account"), from, to, limit, cursor)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, page)
+	return nil
+}

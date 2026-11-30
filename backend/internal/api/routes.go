@@ -52,4 +52,17 @@ func (a *api) registerRoutes() {
 	a.handle(post, "/merchants", Data, a.createMerchant)
 	a.handle(patch, "/merchants/{id}", Data, a.patchMerchant)
 	a.handle(post, "/merchants/{id}/merge", Data, a.mergeMerchant)
+
+	a.handle(get, "/transactions", Data, a.listTransactions)
+	a.handle(post, "/transactions", Data, a.createTransaction)
+	a.handle(post, "/transactions/batch", Data, a.createTransactionBatch)
+	a.handle(get, "/transactions/{id}", Data, a.getTransaction)
+	a.handle(patch, "/transactions/{id}", Data, a.patchTransaction)
+	a.handle(delete, "/transactions/{id}", Data, a.deleteTransaction)
+
+	a.handle(get, "/transfers", Data, a.listTransfers)
+	a.handle(post, "/transfers", Data, a.createTransfer)
+	a.handle(get, "/transfers/{id}", Data, a.getTransfer)
+	a.handle(patch, "/transfers/{id}", Data, a.patchTransfer)
+	a.handle(delete, "/transfers/{id}", Data, a.deleteTransfer)
 }

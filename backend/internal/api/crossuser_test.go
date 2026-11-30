@@ -29,6 +29,9 @@ func seedWorld(c *client) world {
 	w.ids["token"] = tok.ID
 	w.ids["category"] = c.category("Cibo", "").ID
 	w.ids["merchant"] = c.merchant("Supermercato").ID
+	cash := c.account("Conto corrente", "cash", "current", 0).ID
+	w.ids["transaction"] = c.transaction(map[string]any{"account_id": cash, "date": "2026-11-29", "amount": -6412}).ID
+	w.ids["transfer"] = c.transfer(map[string]any{"from_account_id": cash, "to_account_id": w.ids["account"], "date": "2026-11-27", "amount": 40000, "fee": 295}).ID
 	return w
 }
 
@@ -51,6 +54,12 @@ var crossUserCases = map[string]struct {
 	"POST /categories/{id}/delete":   {"category", map[string]any{"move_to": nil}},
 	"PATCH /merchants/{id}":          {"merchant", map[string]any{"name": "Preso"}},
 	"POST /merchants/{id}/merge":     {"merchant", map[string]any{"into": "self"}},
+	"GET /transactions/{id}":         {"transaction", nil},
+	"PATCH /transactions/{id}":       {"transaction", map[string]any{"amount": -1}},
+	"DELETE /transactions/{id}":      {"transaction", nil},
+	"GET /transfers/{id}":            {"transfer", nil},
+	"PATCH /transfers/{id}":          {"transfer", map[string]any{"amount": 1}},
+	"DELETE /transfers/{id}":         {"transfer", nil},
 }
 
 var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}

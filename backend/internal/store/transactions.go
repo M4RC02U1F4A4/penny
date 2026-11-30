@@ -1,0 +1,503 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+)
+
+// Transaction kinds, derived: a transfer leg, money in, money out.
+const (
+	KindExpense  = "expense"
+	KindIncome   = "income"
+	KindTransfer = "transfer"
+)
+
+// Transaction is one movement of money on one account.
+type Transaction struct {
+	ID           string     `json:"id"`
+	AccountID    string     `json:"account_id"`
+	Date         civil.Date `json:"date"`
+	Amount       int64      `json:"amount"`
+	Description  string     `json:"description"`
+	CategoryID   *string    `json:"category_id"`
+	MerchantID   *string    `json:"merchant_id"`
+	MerchantName *string    `json:"merchant_name"`
+	Note         string     `json:"note"`
+	NeedsReview  bool       `json:"needs_review"`
+	ExternalID   *string    `json:"external_id"`
+	TransferID   *string    `json:"transfer_id"`
+	Leg          *string    `json:"leg"`
+	Kind         string     `json:"kind"`
+	CreatedAt    string     `json:"created_at"`
+	UpdatedAt    string     `json:"updated_at"`
+	// Transfer is the whole transfer, on its legs and on the one item that
+	// stands for it in a collapsed list.
+	Transfer *Transfer `json:"transfer,omitempty"`
+}
+
+// TransactionInput is a new transaction. MerchantName finds or creates a
+// merchant; it is exclusive with MerchantID.
+type TransactionInput struct {
+	AccountID    string
+	Date         civil.Date
+	Amount       int64
+	Description  string
+	CategoryID   *string
+	MerchantID   *string
+	MerchantName *string
+	Note         string
+	NeedsReview  *bool
+	ExternalID   *string
+}
+
+const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
+	t.note, t.needs_review, t.external_id, t.transfer_id, t.leg, t.created_at, t.updated_at
+	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
+
+func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
+	var t Transaction
+	var cat, mer, merName, ext, tr, leg sql.NullString
+	var review int
+	err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
+		&t.Note, &review, &ext, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Transaction{}, ErrNotFound
+	}
+	if err != nil {
+		return Transaction{}, err
+	}
+	ptr := func(n sql.NullString) *string {
+		if !n.Valid {
+			return nil
+		}
+		s := n.String
+		return &s
+	}
+	t.CategoryID, t.MerchantID, t.MerchantName = ptr(cat), ptr(mer), ptr(merName)
+	t.ExternalID, t.TransferID, t.Leg = ptr(ext), ptr(tr), ptr(leg)
+	t.NeedsReview = review == 1
+	switch {
+	case t.TransferID != nil:
+		t.Kind = KindTransfer
+	case t.Amount < 0:
+		t.Kind = KindExpense
+	default:
+		t.Kind = KindIncome
+	}
+	return t, nil
+}
+
+func getTransaction(ctx context.Context, q querier, userID, id string) (Transaction, error) {
+	return scanTransaction(q.QueryRowContext(ctx, transactionSelect+` WHERE t.id = $1 AND t.user_id = $2`, id, userID))
+}
+
+// checkAssignable refuses a category the user cannot pick by hand.
+func checkAssignable(ctx context.Context, q querier, userID, categoryID, fieldName string) error {
+	c, err := getCategory(ctx, q, userID, categoryID)
+	if err != nil {
+		return err
+	}
+	if c.SystemKey != nil && *c.SystemKey == SystemInvestmentFees {
+		return invalid(fieldName, "category_not_assignable", "this category is assigned by the server only")
+	}
+	return nil
+}
+
+func checkMerchant(ctx context.Context, q querier, userID, id string) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM merchants WHERE id = $1 AND user_id = $2`, id, userID).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func duplicateExternal(err error, table string) error {
+	if isUnique(err, table+".external_id") {
+		return conflict("duplicate_external_id", "this external_id was already imported")
+	}
+	return err
+}
+
+// insertTransaction checks the references of in against the user and
+// inserts it.
+func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string, in TransactionInput) (string, error) {
+	if _, err := getAccount(ctx, tx, userID, in.AccountID); err != nil {
+		return "", err
+	}
+	if in.CategoryID != nil {
+		if err := checkAssignable(ctx, tx, userID, *in.CategoryID, "category_id"); err != nil {
+			return "", err
+		}
+	}
+	merchant := in.MerchantID
+	if merchant != nil {
+		if err := checkMerchant(ctx, tx, userID, *merchant); err != nil {
+			return "", err
+		}
+	} else if in.MerchantName != nil {
+		id, err := s.resolveMerchant(ctx, tx, userID, *in.MerchantName)
+		if err != nil {
+			return "", err
+		}
+		merchant = &id
+	}
+	review := in.CategoryID == nil
+	if in.NeedsReview != nil {
+		review = *in.NeedsReview
+	}
+	id := NewID()
+	now := s.stamp()
+	_, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
+		note, needs_review, external_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
+		id, userID, in.AccountID, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID, now)
+	return id, duplicateExternal(err, "transactions")
+}
+
+// CreateTransaction adds a transaction.
+func (s *Store) CreateTransaction(ctx context.Context, userID string, in TransactionInput) (Transaction, error) {
+	var t Transaction
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		id, err := s.insertTransaction(ctx, tx, userID, in)
+		if err != nil {
+			return err
+		}
+		t, err = getTransaction(ctx, tx, userID, id)
+		return err
+	})
+	return t, err
+}
+
+// BatchError is the failure of one line of a batch.
+type BatchError struct {
+	Line int
+	Err  error
+}
+
+func (e *BatchError) Error() string { return fmt.Sprintf("line %d: %v", e.Line, e.Err) }
+func (e *BatchError) Unwrap() error { return e.Err }
+
+// BatchResult is what happened to one line.
+type BatchResult struct {
+	Line   int    `json:"line"`
+	Status string `json:"status"` // created or duplicate
+	ID     string `json:"id"`
+}
+
+// CreateTransactions adds many transactions at once, all or nothing. A line
+// whose external_id is already known (stored, or earlier in the batch) is
+// reported as a duplicate and skipped, with the id it already has.
+func (s *Store) CreateTransactions(ctx context.Context, userID string, in []TransactionInput) ([]BatchResult, error) {
+	out := make([]BatchResult, 0, len(in))
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		out = out[:0]
+		for i, line := range in {
+			if line.ExternalID != nil {
+				var id string
+				err := tx.QueryRowContext(ctx, `SELECT id FROM transactions WHERE user_id = $1 AND external_id = $2`, userID, *line.ExternalID).Scan(&id)
+				if err == nil {
+					out = append(out, BatchResult{Line: i, Status: "duplicate", ID: id})
+					continue
+				}
+				if !errors.Is(err, sql.ErrNoRows) {
+					return err
+				}
+			}
+			id, err := s.insertTransaction(ctx, tx, userID, line)
+			if err != nil {
+				return &BatchError{Line: i, Err: err}
+			}
+			out = append(out, BatchResult{Line: i, Status: "created", ID: id})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// GetTransaction returns one transaction, with its transfer when it is a
+// leg.
+func (s *Store) GetTransaction(ctx context.Context, userID, id string) (Transaction, error) {
+	var t Transaction
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		var err error
+		t, err = getTransaction(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		ts := []Transaction{t}
+		if err := attachTransfers(ctx, tx, userID, ts); err != nil {
+			return err
+		}
+		t = ts[0]
+		return nil
+	})
+	return t, err
+}
+
+// TransactionPatch changes some fields; a nil field is left alone, a Set
+// optional id with a nil value clears it.
+type TransactionPatch struct {
+	AccountID    *string
+	Date         *civil.Date
+	Amount       *int64
+	Description  *string
+	CategorySet  bool
+	CategoryID   *string
+	MerchantSet  bool
+	MerchantID   *string
+	MerchantName *string
+	Note         *string
+	NeedsReview  *bool
+	ExternalSet  bool
+	ExternalID   *string
+}
+
+func errLegReadOnly() error {
+	return conflict("transfer_leg_read_only", "a transfer leg changes only through its transfer")
+}
+
+// UpdateTransaction applies p. Transfer legs are refused.
+func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p TransactionPatch) (Transaction, error) {
+	var t Transaction
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		cur, err := getTransaction(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		if cur.TransferID != nil {
+			return errLegReadOnly()
+		}
+		if p.AccountID != nil {
+			if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
+				return err
+			}
+			cur.AccountID = *p.AccountID
+		}
+		if p.Date != nil {
+			cur.Date = *p.Date
+		}
+		if p.Amount != nil {
+			cur.Amount = *p.Amount
+		}
+		if p.Description != nil {
+			cur.Description = *p.Description
+		}
+		if p.CategorySet {
+			if p.CategoryID != nil {
+				if err := checkAssignable(ctx, tx, userID, *p.CategoryID, "category_id"); err != nil {
+					return err
+				}
+			}
+			cur.CategoryID = p.CategoryID
+		}
+		if p.MerchantSet {
+			cur.MerchantID = p.MerchantID
+			if p.MerchantID != nil {
+				if err := checkMerchant(ctx, tx, userID, *p.MerchantID); err != nil {
+					return err
+				}
+			}
+		}
+		if p.MerchantName != nil {
+			mid, err := s.resolveMerchant(ctx, tx, userID, *p.MerchantName)
+			if err != nil {
+				return err
+			}
+			cur.MerchantID = &mid
+		}
+		if p.Note != nil {
+			cur.Note = *p.Note
+		}
+		if p.NeedsReview != nil {
+			cur.NeedsReview = *p.NeedsReview
+		}
+		if p.ExternalSet {
+			cur.ExternalID = p.ExternalID
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
+			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, updated_at = $10 WHERE id = $11 AND user_id = $12`,
+			cur.AccountID, cur.Date, cur.Amount, cur.Description, cur.CategoryID, cur.MerchantID, cur.Note, b2i(cur.NeedsReview),
+			cur.ExternalID, s.stamp(), id, userID)
+		if err != nil {
+			return duplicateExternal(err, "transactions")
+		}
+		t, err = getTransaction(ctx, tx, userID, id)
+		return err
+	})
+	return t, err
+}
+
+// DeleteTransaction deletes a transaction that is not a transfer leg. An
+// occurrence it was posted from stays posted, without the link.
+func (s *Store) DeleteTransaction(ctx context.Context, userID, id string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		cur, err := getTransaction(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		if cur.TransferID != nil {
+			return errLegReadOnly()
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`, userID, id); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, id, userID)
+		return err
+	})
+}
+
+// TransactionFilter selects transactions. Zero values select everything.
+type TransactionFilter struct {
+	AccountID   string
+	CategoryID  string // "none" selects the uncategorised
+	MerchantID  string
+	From, To    *civil.Date
+	NeedsReview *bool
+	Kind        string
+	Q           string
+}
+
+// Totals sums a whole filter, not one page. Transfers are not income nor
+// expenses.
+type Totals struct {
+	Count    int   `json:"count"`
+	Income   int64 `json:"income"`
+	Expenses int64 `json:"expenses"`
+}
+
+// TransactionPage is one page of a list.
+type TransactionPage struct {
+	Items      []Transaction `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
+	Totals     Totals        `json:"totals"`
+}
+
+func likeEscape(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + strings.ToLower(r.Replace(s)) + "%"
+}
+
+// where builds the conditions of a filter. Without an account filter a
+// transfer stands as one item: its outgoing leg, with the transfer attached.
+func (f TransactionFilter) where(userID string) (string, []any) {
+	conds := []string{"t.user_id = $1"}
+	args := []any{userID}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	if f.AccountID != "" {
+		conds = append(conds, "t.account_id = "+arg(f.AccountID))
+	} else {
+		conds = append(conds, "(t.transfer_id IS NULL OR t.leg = 'out')")
+	}
+	switch f.CategoryID {
+	case "":
+	case "none":
+		conds = append(conds, "t.category_id IS NULL AND t.transfer_id IS NULL")
+	default:
+		p := arg(f.CategoryID)
+		conds = append(conds, "(t.category_id = "+p+" OR t.category_id IN (SELECT id FROM categories WHERE user_id = $1 AND parent_id = "+p+"))")
+	}
+	if f.MerchantID != "" {
+		conds = append(conds, "t.merchant_id = "+arg(f.MerchantID))
+	}
+	if f.From != nil {
+		conds = append(conds, "t.date >= "+arg(*f.From))
+	}
+	if f.To != nil {
+		conds = append(conds, "t.date <= "+arg(*f.To))
+	}
+	if f.NeedsReview != nil {
+		conds = append(conds, "t.needs_review = "+arg(b2i(*f.NeedsReview)))
+	}
+	switch f.Kind {
+	case KindExpense:
+		conds = append(conds, "t.transfer_id IS NULL AND t.amount < 0")
+	case KindIncome:
+		conds = append(conds, "t.transfer_id IS NULL AND t.amount > 0")
+	case KindTransfer:
+		conds = append(conds, "t.transfer_id IS NOT NULL")
+	}
+	if f.Q != "" {
+		p := arg(likeEscape(f.Q))
+		conds = append(conds, "(LOWER(t.description) LIKE "+p+" ESCAPE '\\' OR LOWER(t.note) LIKE "+p+" ESCAPE '\\' OR LOWER(m.name) LIKE "+p+" ESCAPE '\\')")
+	}
+	return strings.Join(conds, " AND "), args
+}
+
+// EncodeCursor and DecodeCursor make the opaque cursor of a list.
+func EncodeCursor(d civil.Date, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(d.String() + "|" + id))
+}
+
+func DecodeCursor(c string) (civil.Date, string, error) {
+	b, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil {
+		return 0, "", errors.New("bad cursor")
+	}
+	ds, id, ok := strings.Cut(string(b), "|")
+	if !ok || id == "" {
+		return 0, "", errors.New("bad cursor")
+	}
+	d, err := civil.Parse(ds)
+	return d, id, err
+}
+
+// ListTransactions returns a page of the filter, newest first.
+func (s *Store) ListTransactions(ctx context.Context, userID string, f TransactionFilter, limit int, cursor string) (TransactionPage, error) {
+	page := TransactionPage{Items: []Transaction{}}
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		where, args := f.where(userID)
+		err := tx.QueryRowContext(ctx, `SELECT COUNT(*),
+			COALESCE(SUM(CASE WHEN t.transfer_id IS NULL AND t.amount > 0 THEN t.amount ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN t.transfer_id IS NULL AND t.amount < 0 THEN -t.amount ELSE 0 END), 0)
+			FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id WHERE `+where, args...).
+			Scan(&page.Totals.Count, &page.Totals.Income, &page.Totals.Expenses)
+		if err != nil {
+			return err
+		}
+		if cursor != "" {
+			d, id, err := DecodeCursor(cursor)
+			if err != nil {
+				return invalid("cursor", "invalid", "the cursor is not one this API gave")
+			}
+			n := len(args)
+			where += fmt.Sprintf(" AND (t.date < $%d OR (t.date = $%d AND t.id < $%d))", n+1, n+1, n+2)
+			args = append(args, d, id)
+		}
+		args = append(args, limit+1)
+		rows, err := tx.QueryContext(ctx, transactionSelect+` WHERE `+where+
+			fmt.Sprintf(` ORDER BY t.date DESC, t.id DESC LIMIT $%d`, len(args)), args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			t, err := scanTransaction(rows)
+			if err != nil {
+				return err
+			}
+			page.Items = append(page.Items, t)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(page.Items) > limit {
+			page.Items = page.Items[:limit]
+			last := page.Items[limit-1]
+			c := EncodeCursor(last.Date, last.ID)
+			page.NextCursor = &c
+		}
+		return attachTransfers(ctx, tx, userID, page.Items)
+	})
+	return page, err
+}

@@ -1,0 +1,255 @@
+package api
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func (c *client) transaction(body map[string]any) store.Transaction {
+	c.ts.t.Helper()
+	var t store.Transaction
+	c.must(http.MethodPost, "/transactions", body, http.StatusCreated, &t)
+	return t
+}
+
+func (c *client) list(query string) store.TransactionPage {
+	c.ts.t.Helper()
+	var p store.TransactionPage
+	c.must(http.MethodGet, "/transactions?"+query, nil, http.StatusOK, &p)
+	return p
+}
+
+func TestCreateWithoutCategoryNeedsReview(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Carta di credito", "cash", "credit_card", 0)
+	tr := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -2140, "description": "Pagamento POS 4471"})
+	if !tr.NeedsReview || tr.Kind != store.KindExpense {
+		t.Fatalf("%+v", tr)
+	}
+	tr = alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100, "needs_review": false})
+	if tr.NeedsReview {
+		t.Fatal("explicit false ignored")
+	}
+	spesa := alice.category("Spesa", "")
+	tr = alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "category_id": spesa.ID})
+	if tr.NeedsReview {
+		t.Fatal("categorised marked for review")
+	}
+	if p := alice.list("needs_review=true"); p.Totals.Count != 1 {
+		t.Fatalf("to review %d", p.Totals.Count)
+	}
+}
+
+func TestMerchantByNameCreatedOnce(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	a := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-22", "amount": -5000, "merchant": "Supermercato"})
+	b := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "merchant": " supermercato "})
+	if a.MerchantID == nil || b.MerchantID == nil || *a.MerchantID != *b.MerchantID || *b.MerchantName != "Supermercato" {
+		t.Fatalf("%v %v", a.MerchantID, b.MerchantID)
+	}
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -1, "merchant": "x", "merchant_id": *a.MerchantID},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+}
+
+func TestDuplicateExternalID(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	body := map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "external_id": "riga-1"}
+	alice.transaction(body)
+	alice.wantProblem(http.MethodPost, "/transactions", body, http.StatusConflict, "duplicate_external_id")
+}
+
+func TestBatchAllOrNothing(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	items := []map[string]any{
+		{"account_id": acc.ID, "date": "2026-11-01", "amount": -100},
+		{"account_id": acc.ID, "date": "2026-11-31", "amount": -200},
+		{"account_id": acc.ID, "date": "2026-11-03", "amount": -300},
+	}
+	r := alice.do(http.MethodPost, "/transactions/batch", map[string]any{"items": items})
+	if r.status != http.StatusBadRequest {
+		t.Fatalf("bad date: %d %s", r.status, r.body) // not even JSON of the schema
+	}
+	items[1]["date"] = "2026-11-02"
+	items[1]["amount"] = 0
+	p := alice.wantProblem(http.MethodPost, "/transactions/batch", map[string]any{"items": items}, http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 1 || p.Errors[0].Line == nil || *p.Errors[0].Line != 1 {
+		t.Fatalf("%+v", p.Errors)
+	}
+	items[1]["amount"] = -200
+	items[2]["account_id"] = "missing"
+	p = alice.wantProblem(http.MethodPost, "/transactions/batch", map[string]any{"items": items}, http.StatusUnprocessableEntity, codeValidationFailed)
+	if *p.Errors[0].Line != 2 || p.Errors[0].Code != codeNotFound {
+		t.Fatalf("%+v", p.Errors)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions`); n != 0 {
+		t.Fatalf("%d written", n)
+	}
+}
+
+func TestBatchReportsDuplicates(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	first := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-01", "amount": -100, "external_id": "a"})
+	var out struct{ Items []store.BatchResult }
+	alice.must(http.MethodPost, "/transactions/batch", map[string]any{"items": []map[string]any{
+		{"account_id": acc.ID, "date": "2026-11-01", "amount": -100, "external_id": "a"},
+		{"account_id": acc.ID, "date": "2026-11-02", "amount": -200, "external_id": "b"},
+		{"account_id": acc.ID, "date": "2026-11-02", "amount": -200, "external_id": "b"},
+	}}, http.StatusOK, &out)
+	want := []string{"duplicate", "created", "duplicate"}
+	for i, r := range out.Items {
+		if r.Status != want[i] {
+			t.Fatalf("line %d: %+v", i, r)
+		}
+	}
+	if out.Items[0].ID != first.ID || out.Items[2].ID != out.Items[1].ID {
+		t.Fatalf("ids %+v", out.Items)
+	}
+}
+
+func TestFilters(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	card := alice.account("Carta di credito", "cash", "credit_card", 0)
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	ristoranti := alice.category("Ristoranti", cibo.ID)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "category_id": spesa.ID, "merchant": "Supermercato"})
+	alice.transaction(map[string]any{"account_id": card.ID, "date": "2026-11-30", "amount": -3850, "category_id": ristoranti.ID, "note": "cena con amici"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-27", "amount": 286000, "description": "Stipendio novembre"})
+	cases := map[string]int{
+		"category=" + cibo.ID:           2,
+		"category=" + spesa.ID:          1,
+		"category=none":                 1,
+		"account=" + card.ID:            1,
+		"q=SUPERMERC":                   1,
+		"q=amici":                       1,
+		"q=" + url.QueryEscape("%"):     0,
+		"kind=income":                   1,
+		"kind=expense":                  2,
+		"from=2026-11-28&to=2026-11-29": 1,
+	}
+	for q, want := range cases {
+		if p := alice.list(q); len(p.Items) != want || p.Totals.Count != want {
+			t.Errorf("%s: %d items, count %d, want %d", q, len(p.Items), p.Totals.Count, want)
+		}
+	}
+	all := alice.list("")
+	if all.Totals.Income != 286000 || all.Totals.Expenses != 10262 {
+		t.Fatalf("totals %+v", all.Totals)
+	}
+	alice.wantProblem(http.MethodGet, "/transactions?kind=other&limit=0", nil, http.StatusUnprocessableEntity, codeValidationFailed)
+}
+
+func TestPaginationStable(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	items := make([]map[string]any, 120)
+	for i := range items {
+		items[i] = map[string]any{"account_id": acc.ID, "date": fmt.Sprintf("2026-11-%02d", 1+i%5), "amount": -(i + 1)}
+	}
+	alice.must(http.MethodPost, "/transactions/batch", map[string]any{"items": items}, http.StatusOK, nil)
+	seen := map[string]bool{}
+	cursor := ""
+	pages := 0
+	var last string
+	for {
+		q := "limit=50"
+		if cursor != "" {
+			q += "&cursor=" + cursor
+		}
+		p := alice.list(q)
+		pages++
+		for _, it := range p.Items {
+			key := it.Date.String() + it.ID
+			if seen[it.ID] || (last != "" && key > last) {
+				t.Fatalf("out of order or repeated: %s", it.ID)
+			}
+			seen[it.ID] = true
+			last = key
+		}
+		if p.NextCursor == nil {
+			break
+		}
+		cursor = *p.NextCursor
+	}
+	if len(seen) != 120 || pages != 3 {
+		t.Fatalf("%d items in %d pages", len(seen), pages)
+	}
+	alice.wantProblem(http.MethodGet, "/transactions?cursor=garbage", nil, http.StatusUnprocessableEntity, codeInvalid)
+}
+
+func TestCannotUseInvestmentFees(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	fees := alice.systemCategory("investment_fees")
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100, "category_id": fees.ID},
+		http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100, "category_id": alice.systemCategory("fees").ID})
+}
+
+func TestPatchTransaction(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Carta di credito", "cash", "credit_card", 0)
+	tr := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -2140, "merchant": "Supermercato"})
+	spesa := alice.category("Spesa", "")
+	var got store.Transaction
+	alice.must(http.MethodPatch, "/transactions/"+tr.ID, map[string]any{"category_id": spesa.ID, "needs_review": false, "merchant_id": nil}, http.StatusOK, &got)
+	if got.NeedsReview || got.CategoryID == nil || got.MerchantID != nil || got.Amount != -2140 {
+		t.Fatalf("%+v", got)
+	}
+	alice.must(http.MethodDelete, "/transactions/"+tr.ID, nil, http.StatusNoContent, nil)
+}
+
+func TestBodyReferencesOtherUser(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	bobAcc := bob.account("Conto corrente", "cash", "current", 0)
+	bobCat := bob.category("Spesa", "")
+	bobMer := bob.merchant("Supermercato")
+	for name, body := range map[string]map[string]any{
+		"account":  {"account_id": bobAcc.ID, "date": "2026-11-29", "amount": -1},
+		"category": {"account_id": acc.ID, "date": "2026-11-29", "amount": -1, "category_id": bobCat.ID},
+		"merchant": {"account_id": acc.ID, "date": "2026-11-29", "amount": -1, "merchant_id": bobMer.ID},
+	} {
+		if r := alice.do(http.MethodPost, "/transactions", body); r.status != http.StatusNotFound {
+			t.Errorf("%s: %d %s", name, r.status, r.body)
+		}
+	}
+	own := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -1})
+	alice.wantProblem(http.MethodPatch, "/transactions/"+own.ID, map[string]any{"category_id": bobCat.ID}, http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": acc.ID, "to_account_id": bobAcc.ID, "date": "2026-11-29", "amount": 100},
+		http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": acc.ID, "to_account_id": alice.account("Contanti", "cash", "cash", 0).ID,
+		"date": "2026-11-29", "amount": 100, "fee": 1, "fee_account_id": bobAcc.ID}, http.StatusNotFound, codeNotFound)
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1`, alice.user.ID); n != 1 {
+		t.Fatalf("%d written", n)
+	}
+}
+
+func TestAmountLimits(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": 1000000000001},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": 1000000000000})
+}

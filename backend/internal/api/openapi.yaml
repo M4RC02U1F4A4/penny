@@ -25,6 +25,8 @@ tags:
   - name: accounts
   - name: categories
   - name: merchants
+  - name: transactions
+  - name: transfers
 paths:
   /auth/config:
     get:
@@ -522,11 +524,198 @@ paths:
         "200": { $ref: "#/components/responses/Merchant" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /transactions:
+    get:
+      tags: [transactions]
+      summary: Transactions newest first; without an account filter a transfer is one item (its outgoing leg, with the transfer attached)
+      parameters:
+        - { name: account, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none" }
+        - { name: merchant, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: needs_review, in: query, schema: { type: boolean } }
+        - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
+        - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note" }
+        - { $ref: "#/components/parameters/limit" }
+        - { $ref: "#/components/parameters/cursor" }
+      responses:
+        "200":
+          description: A page, and the totals of the whole filter
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, totals]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+                  next_cursor: { type: [string, "null"] }
+                  totals:
+                    type: object
+                    properties:
+                      count: { type: integer }
+                      income: { type: integer }
+                      expenses: { type: integer }
+        "422": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [transactions]
+      summary: Create a transaction; without a category it is marked needs_review unless the body says otherwise
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionInput" }
+            example: { account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-29", amount: -6412, description: Spesa settimanale, merchant: Supermercato, category_id: 0193a8e2-7c00-7000-8000-000000000012 }
+      responses:
+        "201": { $ref: "#/components/responses/Transaction" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /transactions/batch:
+    post:
+      tags: [transactions]
+      summary: Create up to 1000 transactions, all or nothing; a known external_id is reported as duplicate and skipped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items: { type: array, maxItems: 1000, items: { $ref: "#/components/schemas/TransactionInput" } }
+            example:
+              items:
+                - { account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-28", amount: -2140, description: Pagamento POS, external_id: "estratto-2026-11-28-1" }
+      responses:
+        "200":
+          description: What happened to each line
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [line, status, id]
+                      properties:
+                        line: { type: integer }
+                        status: { type: string, enum: [created, duplicate] }
+                        id: { type: string }
+        "422": { $ref: "#/components/responses/Problem" }
+  /transactions/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [transactions]
+      summary: One transaction
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [transactions]
+      summary: Change a transaction; transfer legs are refused (transfer_leg_read_only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionInput" }
+            example: { category_id: 0193a8e2-7c00-7000-8000-000000000012, needs_review: false }
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [transactions]
+      summary: Delete a transaction; transfer legs are refused
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /transfers:
+    get:
+      tags: [transfers]
+      summary: Transfers newest first
+      parameters:
+        - { name: account, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/limit" }
+        - { $ref: "#/components/parameters/cursor" }
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Transfer" } }
+                  next_cursor: { type: [string, "null"] }
+    post:
+      tags: [transfers]
+      summary: Move money between two accounts, with an optional fee, as one operation
+      description: |
+        Whose cost the fee is follows from the accounts: with an investment
+        involved it is that investment's management cost ("Spese di
+        gestione"), between two cash accounts an expense (category "Commissioni"
+        unless fee_category_id names another), between two investments the
+        receiving one's unless fee_cost_account_id names the other.
+        fee_account_id is who pays it, the from account by default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferInput" }
+            example: { from_account_id: 0193a8e2-7c00-7000-8000-000000000002, to_account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", amount: 40000, fee: 295, note: Versamento mensile }
+      responses:
+        "201": { $ref: "#/components/responses/Transfer" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /transfers/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [transfers]
+      summary: One transfer
+      responses:
+        "200": { $ref: "#/components/responses/Transfer" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [transfers]
+      summary: Change a transfer as a whole; its legs are rebuilt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferInput" }
+            example: { fee: 0 }
+      responses:
+        "200": { $ref: "#/components/responses/Transfer" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [transfers]
+      summary: Delete a transfer and all its legs
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
     token: { type: http, scheme: bearer }
   parameters:
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+      description: next_cursor of the previous page
     id:
       name: id
       in: path
@@ -569,6 +758,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Merchant" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000020, name: Supermercato, transaction_count: 13, last_used: "2026-11-29" }
+    Transaction:
+      description: A transaction
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Transaction" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
+    Transfer:
+      description: A transfer
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Transfer" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000040, from_account_id: 0193a8e2-7c00-7000-8000-000000000002, to_account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", amount: 40000, fee: 295, fee_account_id: 0193a8e2-7c00-7000-8000-000000000002, fee_cost_account_id: 0193a8e2-7c00-7000-8000-000000000004, fee_category_id: 0193a8e2-7c00-7000-8000-000000000013, note: Versamento mensile, external_id: null, leg_ids: [0193a8e2-7c00-7000-8000-000000000041, 0193a8e2-7c00-7000-8000-000000000042, 0193a8e2-7c00-7000-8000-000000000043], created_at: "2026-11-27T08:00:00Z", updated_at: "2026-11-27T08:00:00Z" }
   schemas:
     Problem:
       type: object
@@ -606,6 +807,11 @@ components:
             - category_depth_exceeded
             - system_category_locked
             - category_not_assignable
+            - duplicate_external_id
+            - transfer_leg_read_only
+            - transfer_same_account
+            - fee_payer_invalid
+            - fee_cost_not_changeable
         detail: { type: string }
         errors:
           type: array
@@ -725,6 +931,73 @@ components:
       required: [name]
       properties:
         name: { type: string, maxLength: 60 }
+    Transaction:
+      type: object
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, transfer_id, leg, kind, created_at, updated_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer, description: "cents; negative leaves the account" }
+        description: { type: string }
+        category_id: { type: [string, "null"] }
+        merchant_id: { type: [string, "null"] }
+        merchant_name: { type: [string, "null"] }
+        note: { type: string }
+        needs_review: { type: boolean }
+        external_id: { type: [string, "null"] }
+        transfer_id: { type: [string, "null"] }
+        leg: { type: [string, "null"], enum: [out, in, fee, null] }
+        kind: { type: string, enum: [expense, income, transfer] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        transfer: { $ref: "#/components/schemas/Transfer" }
+    TransactionInput:
+      type: object
+      description: "On create, account_id, date and amount are required; merchant (a name, created if missing) excludes merchant_id"
+      properties:
+        account_id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer, description: "cents, not zero, within ±1000000000000" }
+        description: { type: string, maxLength: 200 }
+        category_id: { type: [string, "null"] }
+        merchant_id: { type: [string, "null"] }
+        merchant: { type: string, maxLength: 60 }
+        note: { type: string, maxLength: 2000 }
+        needs_review: { type: boolean }
+        external_id: { type: [string, "null"], maxLength: 200 }
+    Transfer:
+      type: object
+      required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]
+      properties:
+        id: { type: string }
+        from_account_id: { type: string }
+        to_account_id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer, minimum: 1 }
+        fee: { type: integer, minimum: 0 }
+        fee_account_id: { type: [string, "null"], description: who pays the fee }
+        fee_cost_account_id: { type: [string, "null"], description: "whose management cost the fee is; null between two cash accounts" }
+        fee_category_id: { type: [string, "null"] }
+        note: { type: string }
+        external_id: { type: [string, "null"] }
+        leg_ids: { type: array, items: { type: string }, description: "out, in, then fee" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TransferInput:
+      type: object
+      description: "On create, from_account_id, to_account_id, date and amount are required; on PATCH, absent fields keep their value"
+      properties:
+        from_account_id: { type: string }
+        to_account_id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer, minimum: 1 }
+        fee: { type: integer, minimum: 0 }
+        fee_account_id: { type: [string, "null"] }
+        fee_cost_account_id: { type: [string, "null"] }
+        fee_category_id: { type: [string, "null"] }
+        note: { type: string }
+        external_id: { type: [string, "null"] }
 security:
   - session: []
   - token: []
