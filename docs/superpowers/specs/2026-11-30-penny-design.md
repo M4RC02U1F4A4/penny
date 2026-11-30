@@ -1,0 +1,474 @@
+# Penny — design
+
+Status: **approved by the maintainer** (2026-11-30). Items under
+"Author's calls" stand until the maintainer says otherwise.
+
+Every example in this document is invented (rule zero, `CLAUDE.md`).
+
+## Intent
+
+A person who keeps their finances by hand wants to know, without fighting
+the tool: where the money went this month and this year, how much was put
+aside, and how much each investment really earned once their own deposits
+are taken out.
+
+Existing self-hosted tools are built around bank connections. Used by hand
+they get in the way: a transfer is two separate entries to edit one by one,
+recurring payments are only *predicted* and never written, reports count a
+refund as income instead of netting it against the expense, an investment
+kept as a series of balances has no return at all, and data such as
+categories hides inside the settings.
+
+Penny is the same idea without those frictions. The HTTP API is the
+product: anything the web interface does, a script with a token can do,
+so what a bank connection would do is a small script outside Penny.
+
+## Goals
+
+- Recording an expense, an income or a transfer takes one form, and a
+  transfer is one thing from creation to deletion.
+- Recurring payments post themselves on their due date.
+- Every report shows categories **net of refunds**.
+- A cash flow **Sankey diagram** for any month or year (required by the
+  maintainer).
+- The return of each investment account per year, net of deposits and
+  withdrawals.
+- A complete, documented API with long-lived tokens, good enough to build
+  importers and integrations on without reading the source.
+- Several users per installation, each fully separate from the others.
+
+## Non-goals
+
+- Bank connections, market prices, AI, any outside data source inside the
+  server.
+- Currencies other than the euro.
+- Budgets (maybe later, not in this design).
+- Anything shared between users: shared accounts, households, joint reports.
+- Securities, holdings, lots: an investment account is a value over time.
+- A native mobile app.
+- Double-entry bookkeeping exposed to the user.
+
+## Anti-goals
+
+- Real financial data in the repository, in any form (rule zero).
+- The server talking to any third party: no telemetry, no CDN, no remote
+  fonts or icons at runtime, no update checks. It must work fully offline.
+- Amounts, descriptions, merchants or search terms in the server logs.
+- Editing a transfer leg by leg, or a transfer whose legs can disagree.
+- Data that lives in the settings: categories, merchants and recurring
+  series are pages of their own.
+
+## Approaches
+
+Two ways to build it were considered:
+
+- **A — JSON API plus a separate single-page frontend.** A Go server that
+  exposes only a JSON API (with an OpenAPI description), and a React +
+  TypeScript + Vite frontend that uses only that API, shipped in one image.
+  The API is complete by construction, because the interface has no other
+  way in. Two parts to build in one repository.
+- **B — server-rendered pages with a JSON API next to them.** Less
+  JavaScript, but two front doors to keep in step (every function written
+  twice), and the Sankey, side panels and filters need substantial
+  JavaScript anyway.
+
+**Chosen: A** (maintainer, "in the style of IPMaze"). B works against the
+point of the product, an API good enough to be the only way in.
+
+## Decided by the maintainer
+
+- Name **Penny**; personal project, private repository.
+- API first: no built-in integrations, "a well-made API is enough".
+- Multi-user from the start; **each user has their own resources and
+  nothing is shared**.
+- Approach A, Go backend + React frontend, SQLite. (PostgreSQL is not a
+  target now: queries just avoid SQLite-only SQL, with no Postgres driver
+  or CI matrix; author's call 15.)
+- The look follows Sure's visual language (light grey surface, white
+  cards with a hairline shadow, Geist, coloured category pills), with
+  **one sidebar holding every section**, and categories out of the
+  settings. Mockups: Doop canvas `SMC8Ficd94`, frames 1–6 (overview,
+  transactions with the transfer panel, investments, categories, reports
+  with the Sankey, settings).
+- The cash flow Sankey must be there.
+- Functional scope (accepted as proposed): manual cash and investment
+  accounts; transfers as one operation with an optional fee; two-level
+  categories with refunds netted; recurring series that post themselves;
+  return per account per year; euro only; no budgets for now.
+- Refund convention: a refund goes in the category of the expense it
+  refunds (a phone bill refunded by an employer goes in the phone's
+  category).
+- Investment returns: what happens inside an investment account
+  (dividends, its own fees, taxes) is part of its return and never income
+  or expense; only transfers count as money paid in or taken out. The fee
+  of a transfer to or from an investment is paid and recorded on the cash
+  account, is not subtracted from the return, and is shown in a dedicated
+  "Spese di gestione" box on the investment page.
+
+## Domain model
+
+All money is **integer cents** (`int64`) in the database, the API and the
+frontend. A transaction's amount is signed: negative is money leaving the
+account, positive is money entering it. Dates are calendar dates
+(`YYYY-MM-DD`) with no time and no time zone; "today" is computed in the
+installation's time zone (`PENNY_TIMEZONE`).
+
+Every row below except `user` belongs to exactly one user (`user_id`), and
+every reference between rows must stay inside the same user: a transaction
+can only point at its owner's account, category and merchant.
+
+### Users and access
+
+- **User**: username (unique), email, password hash, role `admin` or
+  `user`, disabled flag. Users sign in with username and password.
+- **Session**: an HttpOnly cookie for the web interface.
+- **API token**: belongs to one user, has a name and a scope (`read` or
+  `read-write`), is shown once at creation and stored hashed, prefix
+  `pny_`, no expiry, revocable. A `read` token is refused every non-safe
+  method. A token reaches the user's data, never the account itself:
+  changing password or email, managing tokens and deleting the account
+  need a browser session.
+- **Administrator**: manages users (create, disable, delete, reset a
+  password, open or close self-registration). The administrator has **no
+  way to read another user's data**: no endpoint returns it, and every data
+  query is filtered by the caller's own `user_id` taken from the session or
+  token, never from the request.
+
+### Accounts
+
+- **Account**: name, kind `cash` or `investment`, subtype (cash:
+  `current`, `credit_card`, `cash`, `savings`; investment: `brokerage`,
+  `pension`, `deposit`, `other`), colour and icon, **opening date and
+  opening balance** (0 by default), archived flag, sort order.
+- The opening balance is what the account held on its opening date, before
+  anything Penny records. It is never a transaction, so it never shows as
+  income. For an investment account it counts as **money paid in** on the
+  opening date: an existing portfolio entered with its current value starts
+  with no gain, not with all of it.
+- A **cash account**'s balance on a date is its opening balance plus the
+  sum of its transactions up to that date.
+- An **investment account**'s value on a date is its latest **valuation**
+  on or before that date, plus the net flows (transactions and transfer
+  legs) dated after that valuation up to the date. So a deposit raises the
+  value immediately, and the next valuation sets it to what it really is.
+  Before its first valuation the value is the opening balance plus the sum
+  of its flows.
+- **Archiving** hides an account from the sidebar and from the forms. It
+  never changes history: every report includes archived accounts for the
+  dates they hold money, so net worth, returns and transfers to a closed
+  account stay as they were.
+- **Valuation**: investment accounts only; date and value; at most one per
+  account per date.
+- An account with transactions can be archived, not deleted. Deleting an
+  empty account is allowed.
+
+### Transactions
+
+- **Transaction**: account, date, signed amount, description, optional
+  category, optional merchant, optional note, `needs_review` flag,
+  optional `external_id`.
+- `needs_review` marks what a person should look at (shown as "da
+  rivedere"). The API sets it on a transaction created without a category,
+  a client may set it explicitly, and saving the transaction from the
+  interface clears it.
+- `external_id` is the importer's key: unique per user, so posting the same
+  imported line twice is a 409, not a duplicate. It never locks any field
+  (unlike Sure, where it made an entry read-only).
+
+### Transfers
+
+- **Transfer**: from account, to account (different, same user), date,
+  amount (> 0), optional fee (≥ 0) with the account that paid it (default:
+  the from account) and its category, optional note, optional
+  `external_id`.
+- Stored as one `transfer` row plus its legs, which are transactions
+  carrying `transfer_id`: the outgoing leg, the incoming leg and, when
+  there is a fee, a fee leg. Legs are **read-only** through the transaction
+  endpoints (409 on update or delete); the transfer is created, edited and
+  deleted as a whole, in one database transaction.
+- Legs have no category and never count as income or expense.
+- **Whose cost the fee is** follows from the two accounts' kinds, so the
+  user never picks it in the usual cases:
+  - between a cash account and an investment account, in either direction,
+    the fee is a **management cost of that investment** ("spese di
+    gestione"). It is paid and recorded on the account that pays it, the
+    cash account by default. It is **never subtracted from the
+    investment's return** and never counted as money invested: the
+    investment page shows it in a "Spese di gestione" box of its own, for
+    the year and in total;
+  - between two cash accounts it is an ordinary **expense** in the fee's
+    category, chosen on the transfer;
+  - between two investment accounts it is a management cost of the
+    **receiving** account by default; only in this case the transfer panel
+    shows a "Commissione a carico di" field to move it to the other one.
+
+  The account that *pays* the fee (whose balance goes down) is a separate
+  field, the from account by default; it does not change whose cost it is.
+
+### Categories and merchants
+
+- **Category**: name, colour, icon, optional parent, sort order. At most
+  two levels: a category with a parent cannot have children. A
+  subcategory shows its parent's colour. Names are unique per user.
+- Deleting a category requires saying where its transactions go (another
+  category or none); its subcategories go with the same choice.
+- **Merchant**: name, unique per user. Created on the fly when a
+  transaction names one that does not exist. Merging two merchants moves
+  the transactions.
+
+### Recurring series
+
+- **Series**: either a transaction template (account, amount, description,
+  category, merchant) or a transfer template (from, to, amount, fee);
+  a schedule (every N days, weeks, months or years from an anchor date;
+  monthly series keep the anchor's day, clamped to the month's last day);
+  start date, optional end date; active or paused; `auto_post` on or off.
+- Each due date is an **occurrence** with a state: `pending`, `posted`
+  (linked to the transaction or transfer it created) or `skipped`. The
+  pair (series, due date) is unique, so a date can never be posted twice.
+- The server checks once a day at `PENNY_RECURRING_TIME`, and at startup.
+  For each active series it walks the due dates from the later of the start
+  date and the last handled occurrence up to today:
+  - `auto_post` on: the occurrence is posted with the template.
+  - `auto_post` off: it stays `pending` ("da confermare") until the user
+    confirms it, possibly changing amount or date, or skips it.
+- Due dates before the series was created are never posted automatically;
+  they can be posted by hand from the series page.
+- Pausing a series stops new occurrences; editing it changes only future
+  ones; deleting it keeps everything it already posted.
+
+## Reports
+
+All reports take a period (a month, a year or a custom range) and work on
+all the caller's accounts, archived ones included (see Accounts), unless
+filtered.
+
+- **Income and expenses**: non-transfer transactions on **cash accounts**,
+  plus every fee leg, grouped by category. A fee between two cash accounts
+  goes in its chosen category; a management cost of an investment goes in
+  a fixed group **"Spese di gestione"** (not a user category), so it is
+  visible among the expenses and the cash flow balances. Transactions on investment accounts (dividends,
+  the account's own fees, taxes withheld) are never income or expense:
+  they are part of that account's return. A category's **net** is the sum of its signed
+  amounts; a parent's net includes its children's. A category with a
+  negative net is an expense of that size; one with a positive net is
+  income. A refund therefore lowers its expense instead of appearing as
+  income. Uncategorised transactions form their own group.
+- **Invested**: the money moved from cash accounts to investments in the
+  period, minus what came back: transfer amounts only, fees excluded (they
+  are "Spese di gestione"). It is not an expense.
+- **Put aside** ("Messo da parte" on Panoramica): income − expenses, with
+  the part of it that was invested shown beside it.
+- **Left over**: income − expenses − invested.
+- **Cash flow Sankey** (frame 5). The server first nets every **leaf**: a
+  subcategory, a parent's own transactions outside its subcategories
+  ("Altro <parent>"), a category without children, and "Senza categoria".
+  A leaf with a positive net is income, one with a negative net is an
+  expense, zero is left out. Netting per leaf is what keeps every node
+  balanced: a subcategory whose refunds exceed its spending becomes a
+  small income leaf instead of a negative link. Then four columns:
+  1. Income leaves, grouped under their parent category.
+  2. One "Entrate" node with the total income.
+  3. Expense parents (each the sum of its expense leaves), then "Versato
+     negli investimenti", then "Rimasto sui conti".
+  4. The expense leaves of parents that have more than one.
+
+  If left over is negative, it becomes an input node "Preso dai
+  risparmi" in column 1, so the diagram still balances; likewise a net
+  withdrawal from investments is an input node "Ritirato dagli
+  investimenti". The API returns nodes and links with values in cents; the
+  frontend only draws them.
+- **Net worth over time**: the sum of all account values, sampled per day,
+  week or month depending on the range.
+- **Investment return** (frame 3), per investment account and per
+  calendar year, the current year up to today:
+  - net paid in = the amounts transferred into the account minus the
+    amounts transferred out, **transfers only, fees excluded**.
+    Transactions on the account itself (dividends, its own fees, taxes)
+    are not paid in: they are part of the gain (maintainer's choice);
+  - management costs ("Spese di gestione": the fees of the transfers to
+    and from the account) are reported per year and in total next to the
+    return, **never subtracted from it** (maintainer's choice);
+  - gain = value at year end − value at year start − net paid in during
+    the year;
+  - return % = gain ÷ (value at start + Σ flowᵢ × days remaining after
+    flowᵢ ÷ days in the period), the Modified Dietz method, so a deposit
+    in December does not weigh like one in January;
+  - the first year starts on the account's first flow or valuation, and
+    an account's opening counts as money paid in, not as gain;
+  - a total row: total gain = current value − total net paid in, with the
+    percentage on total net paid in.
+
+  The year a gain lands in follows the valuations: if the last valuation
+  of a year is in October, what happened between October and December
+  shows in the next year. The response says, for each year, the date of
+  the last valuation it used.
+
+## API
+
+- JSON over HTTP under `/api/v1`, described by an OpenAPI document at
+  `/api/v1/openapi.json`, with a reference page in the app. A test checks
+  that every route is in the document and the other way round.
+- Authentication: the session cookie (web interface) or
+  `Authorization: Bearer pny_…` (scripts).
+- Errors: `application/problem+json` with a stable machine-readable `code`
+  per error (e.g. `transfer_leg_read_only`, `category_depth_exceeded`).
+- Lists: cursor pagination (`limit`, `cursor`), newest first by default.
+- Every `/api` response is `Cache-Control: no-store`.
+
+Resources (the exact shapes are the builder's, following the model above):
+
+| Area | Endpoints |
+|---|---|
+| Session | `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/password` |
+| Tokens | `GET/POST /tokens`, `DELETE /tokens/{id}` |
+| Users (admin) | `GET/POST /users`, `PATCH/DELETE /users/{id}`, `GET/PATCH /settings/registration` |
+| Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `GET/POST /accounts/{id}/valuations`, `PATCH/DELETE /valuations/{id}` |
+| Transactions | `GET/POST /transactions`, `GET/PATCH/DELETE /transactions/{id}`, `POST /transactions/batch` |
+| Transfers | `GET/POST /transfers`, `GET/PATCH/DELETE /transfers/{id}` |
+| Categories | `GET/POST /categories`, `PATCH /categories/{id}`, `POST /categories/{id}/delete` (with the target) |
+| Merchants | `GET/POST /merchants`, `PATCH /merchants/{id}`, `POST /merchants/{id}/merge` |
+| Recurring | `GET/POST /recurring`, `GET/PATCH/DELETE /recurring/{id}`, `GET /recurring/{id}/occurrences`, `POST /occurrences/{id}/confirm`, `POST /occurrences/{id}/skip` |
+| Reports | `GET /reports/summary`, `/reports/categories`, `/reports/cashflow`, `/reports/net-worth`, `/reports/investments` |
+| Data | `GET /export`, `POST /import` |
+
+- `GET /transactions` filters: account, category (including its
+  subcategories), merchant, date range, `needs_review`, kind (expense,
+  income, transfer), free text `q` on description, merchant and note.
+- `POST /transactions` and the batch accept a merchant **by name**
+  (created if missing) as well as by id, so an importer needs no lookup.
+- `POST /transactions/batch` is all or nothing and reports, per line,
+  created or duplicate (`external_id`).
+- `GET /export` returns everything the user owns as one JSON document
+  (versioned format, references by key, not by internal id); `POST
+  /import` loads such a document into an **empty** user. It is the backup
+  and the way to move a user between installations.
+
+## Interface
+
+Pages, all in the one sidebar (frames 1–6):
+
+- **Panoramica**: net worth with its trend, the month's income and
+  expenses net of refunds, amount put aside, expenses by category, next
+  occurrences, latest transactions.
+- **Movimenti**: grouped by day with filters; a transfer is one row
+  (`Conto corrente → Portafoglio titoli`); editing opens a side panel. The
+  sidebar shows how many transactions need review.
+- **Ricorrenze**: series and their upcoming and pending occurrences.
+- **Resoconti**: tabs Flusso di cassa (Sankey), Per categoria, Andamento
+  mensile, Patrimonio; period picker; CSV export of what is shown.
+- **Investimenti**: per account value, paid in, total gain, this year's
+  gain, a "Spese di gestione" box (this year and in total), the yearly
+  return chart and table; "Aggiorna valore" adds a valuation.
+- **Conti** (sidebar list): balances grouped by kind; each opens the
+  account's page with its transactions and balance chart.
+- **Categorie** and **Esercenti**: their own pages.
+- **Impostazioni**: Profilo, Utenti (admin only), Accesso alle API,
+  Importa ed esporta, Aspetto. Nothing else.
+
+Interface text is Italian. Light and dark themes. It must work on a
+phone; the phone layout is not drawn yet (see "Still to design").
+
+## Configuration
+
+Environment variables only, prefix `PENNY_`, each with a safe default
+where one exists: listen address, database path, time zone (default
+`Europe/Rome`), time of the daily recurring run, secure cookies on or off,
+the header carrying the client IP behind a proxy (for rate limits). The
+full list is the builder's, kept in one place in the code, in
+`.env.example` and in the README.
+
+## Security and privacy
+
+- Passwords hashed with Argon2id; login rate-limited per IP and per user.
+- Fixed-lifetime sessions, revoked on logout and on password change.
+- Every data query filtered by the authenticated user; a test suite tries
+  every endpoint with a second user's ids and expects 404.
+- Logs: method, route template, status, duration, user id. Never amounts,
+  descriptions, merchants, query strings or request bodies.
+- No outbound network calls from the server or the built frontend.
+- Security headers with a strict CSP (no inline scripts, no remote
+  origins).
+
+## Build and release
+
+- One image with the Go binary serving the built frontend; base images
+  pinned by digest; linux/amd64 and linux/arm64.
+- Every push to `main` is a release, as in the maintainer's other projects:
+  version from the commit types, image `latest` + version, git tag without
+  `v`, GitHub Release. Pushing only on the maintainer's request.
+- The deployment lives outside this repository and is not described here.
+
+## Author's calls
+
+To check while reading; each stands until the maintainer says otherwise.
+
+1. **First user becomes administrator**, then self-registration is closed
+   by default; the administrator creates the others or opens it.
+2. **The administrator cannot read anyone's data**, not even through the
+   API: they manage accounts only.
+3. **Investment value = last valuation + later flows**, so a deposit shows
+   at once.
+4. **Return % with the Modified Dietz method** on the average capital.
+5. **Recurring series have `auto_post`**: on posts by itself, off leaves
+   the occurrence "da confermare" (for amounts that change, like a
+   salary). Due dates before the series existed are never posted by
+   themselves.
+6. **Whose cost a transfer fee is** follows from the accounts' kinds
+   (investment involved → that investment's "Spese di gestione"; two cash
+   accounts → an expense in its category; two investments → the receiving
+   one, changeable). Who pays it is a separate field, the from account by
+   default.
+7. **Merchant by name** accepted on creation, created if missing.
+8. **Export/import of a whole user** as the backup and moving format;
+   import only into an empty user.
+9. **Uncategorised transactions get `needs_review`** automatically when
+   created through the API.
+10. **Account subtypes** as listed; they change icons and grouping only,
+    never behaviour.
+11. **Opening balance** on the account, never a transaction; for an
+    investment account it counts as money paid in.
+12. **Archived accounts stay in every report** for the dates they held
+    money.
+13. **The Sankey nets per leaf**, so refunds larger than spending become
+    small income leaves and every node balances.
+14. **"Messo da parte" = income − expenses**, of which the invested part is
+    shown beside it.
+15. **SQLite only**, Postgres-friendly SQL, no Postgres target.
+16. **The Sure converter** writes a Penny export document, lives in the
+    repository, generic and tested on invented data, last part of the first
+    version.
+17. **"Spese di gestione" also appear among the expenses**, as a fixed
+    group of their own (not mixed into a user category), so the cash flow
+    balances and they show in the Sankey. Only transfer fees go there: an
+    investment account's own fees, recorded on the account, stay part of
+    its return.
+
+## Still to design
+
+- Pages not drawn yet: Ricorrenze, Esercenti, an account's page, Profilo,
+  Importa ed esporta, the login. The phone layout and the dark theme for
+  every page. They are drawn on Doop and approved during the work, before
+  their code (CLAUDE.md rule 7): the backend and the drawn pages do not
+  wait for them.
+
+## Moving from Sure
+
+The maintainer's existing history comes from Sure, once. A converter reads
+Sure's export and writes a **Penny export document**, which `POST /import`
+loads into an empty user: no extra API is needed, and transfers, opening
+balances, valuations and recurring series all travel in that one format.
+It lives in this repository as `cmd/penny-from-sure`, is generic, and is
+tested only on an invented Sure export (rule zero). It runs on the
+maintainer's machine against their own file; the file and its output never
+enter the repository. It is the last part of the first version.
+
+## Left to the builder
+
+- The Go router, the SQLite driver, the migration tool, how the OpenAPI
+  document is produced (written by hand and checked, or generated), the
+  React libraries for data fetching, forms and charts, and how the Sankey
+  is laid out, as long as the decisions above hold.
+- Exact request and response shapes, field names and error codes, within
+  the conventions above.
+- Database indexes and the internal ids' format.
