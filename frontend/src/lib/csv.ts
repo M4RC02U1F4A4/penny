@@ -1,6 +1,14 @@
 // CSV for spreadsheets set to Italian: semicolon separated, decimal comma.
 
-function cell(v: string): string {
+/** A text that a spreadsheet would run as a formula ("=…", "+…", "-…", "@…")
+ * gets a leading apostrophe; an amount ("-1742,35") is left a number. */
+function defuse(v: string): string {
+  if (/^-?\d+(,\d+)?$/.test(v)) return v
+  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+}
+
+function cell(raw: string): string {
+  const v = defuse(raw)
   return /[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 }
 

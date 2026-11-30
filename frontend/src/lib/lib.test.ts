@@ -60,6 +60,11 @@ describe('csv', () => {
     expect(toCSV([['a;b', 'c"d', 'e']])).toBe('"a;b";"c""d";e\r\n')
     expect(csvAmount(-174235)).toBe('-1742,35')
   })
+  it('keeps names from becoming formulas, amounts stay numbers', () => {
+    expect(toCSV([['=SUM(A1)', '+39 spesa', '-sconto', '@home', csvAmount(-500), '12,00']])).toBe("'=SUM(A1);'+39 spesa;'-sconto;'@home;-5,00;12,00\r\n")
+    expect(toCSV([['=1;2']])).toBe(`"'=1;2"\r\n`)
+    expect(toCSV([['Supermercato', '2026-11-30']])).toBe('Supermercato;2026-11-30\r\n')
+  })
 })
 
 import { describeSchedule } from './schedule'
