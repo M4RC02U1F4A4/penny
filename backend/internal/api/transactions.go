@@ -282,6 +282,23 @@ type transferBody struct {
 	ExternalID       optionalID  `json:"external_id"`
 }
 
+// sameSide moves an account chosen on one side of a transfer (who pays its
+// fee, whose cost it is) to that side's new account when the accounts
+// change: the old from account becomes the new from account, the old to
+// account the new to account. Anything else is dropped, so the default
+// applies.
+func sameSide(id *string, oldFrom string, oldTo *string, newFrom string, newTo *string) *string {
+	switch {
+	case id == nil:
+		return nil
+	case *id == oldFrom:
+		return &newFrom
+	case oldTo != nil && *id == *oldTo && newTo != nil:
+		return newTo
+	}
+	return nil
+}
+
 // apply lays the body over in and checks the result.
 func (b transferBody) apply(in store.TransferInput) (store.TransferInput, error) {
 	if b.FromAccountID != nil {
@@ -392,8 +409,14 @@ func (a *api) patchTransfer(w http.ResponseWriter, r *http.Request, c *Caller) e
 	}
 	// Whose cost the fee is follows from the accounts: a stored choice is
 	// kept only between two investments, and only if the body leaves it.
-	if !b.FeeCostAccountID.Set && (b.FromAccountID != nil || b.ToAccountID != nil) {
-		in.FeeCostAccountID = nil
+	// Who pays it stays on the same side of the transfer (issue #26).
+	if b.FromAccountID != nil || b.ToAccountID != nil {
+		if !b.FeeCostAccountID.Set {
+			in.FeeCostAccountID = nil
+		}
+		if !b.FeeAccountID.Set {
+			in.FeeAccountID = sameSide(cur.FeeAccountID, cur.FromAccountID, &cur.ToAccountID, in.FromAccountID, &in.ToAccountID)
+		}
 	}
 	t, err := a.store.UpdateTransfer(r.Context(), c.UserID(), id, in)
 	if err != nil {

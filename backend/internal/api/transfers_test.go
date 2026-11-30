@@ -202,3 +202,38 @@ func TestTransferAppearsOnceInList(t *testing.T) {
 		t.Fatalf("%+v", page)
 	}
 }
+
+// Issue #26: changing a transfer's accounts keeps the fee's payer on the
+// same side instead of carrying the old account over.
+func TestTransferEditKeepsFeePayerSide(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	a := alice.account("Conto corrente", "cash", "current", 0)
+	b := alice.account("Contanti", "cash", "cash", 0)
+	c := alice.account("Carta di credito", "cash", "credit_card", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": a.ID, "to_account_id": b.ID, "date": "2026-11-27", "amount": 10000, "fee": 100})
+	var got store.Transfer
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"from_account_id": c.ID}, http.StatusOK, &got)
+	if *got.FeeAccountID != c.ID {
+		t.Fatalf("payer %v, want the new from account", *got.FeeAccountID)
+	}
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"from_account_id": b.ID, "to_account_id": c.ID}, http.StatusOK, &got)
+	if l := ts.legs(tr.ID); *got.FeeAccountID != b.ID || l[2].account != b.ID {
+		t.Fatalf("swapped: payer %v, legs %+v", *got.FeeAccountID, l)
+	}
+}
+
+// Issue #26: the same for a transfer series.
+func TestSeriesEditKeepsFeePayerSide(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	a := alice.account("Conto corrente", "cash", "current", 0)
+	b := alice.account("Contanti", "cash", "cash", 0)
+	c := alice.account("Carta di credito", "cash", "credit_card", 0)
+	s := alice.series(map[string]any{"kind": "transfer", "account_id": a.ID, "to_account_id": b.ID, "amount": 10000, "fee": 100, "fee_account_id": a.ID, "start_date": "2026-12-15"})
+	var got store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"account_id": c.ID}, http.StatusOK, &got)
+	if got.FeeAccountID == nil || *got.FeeAccountID != c.ID {
+		t.Fatalf("payer %v", *got.FeeAccountID)
+	}
+}

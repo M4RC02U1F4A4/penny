@@ -223,6 +223,17 @@ func (a *api) patchSeries(w http.ResponseWriter, r *http.Request, c *Caller) err
 	if err != nil {
 		return err
 	}
+	// As for a transfer (issue #26): when the accounts change and the body
+	// leaves them, the fee's payer stays on the same side and whose cost it
+	// is follows from the new accounts.
+	if b.AccountID != nil || b.ToAccountID.Set {
+		if !b.FeeAccountID.Set {
+			in.FeeAccountID = sameSide(cur.FeeAccountID, cur.AccountID, cur.ToAccountID, in.AccountID, in.ToAccountID)
+		}
+		if !b.FeeCostAccountID.Set {
+			in.FeeCostAccountID = nil
+		}
+	}
 	s, err := a.store.UpdateSeries(r.Context(), c.UserID(), id, in, a.today())
 	if err != nil {
 		return err
