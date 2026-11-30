@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from 'react'
+import { Calendar, Check, ChevronDown } from 'lucide-react'
+import { it } from '../i18n/it'
+import { addDays, addMonths, daysBetween, formatDayMonth, shortMonth, startOfMonth } from '../lib/dates'
+
+/** The period of a net worth chart (issue #19): a rolling window, a whole
+ * calendar year ("y2026"), or everything. */
+export type ChartRange = 'd30' | 'm6' | 'm12' | 'all' | `y${number}`
+
+const ROLLING: ChartRange[] = ['d30', 'm6', 'm12']
+const KEY = 'penny-chart-range'
+
+/** The data to ask for (from–to) and the axis it is drawn on (from–axisTo):
+ * a year's axis runs to 31 December even while the year is under way. */
+export function chartWindow(r: ChartRange, now: string, first?: string): { from: string; to: string; axisTo: string } {
+  if (r.startsWith('y')) {
+    const y = r.slice(1)
+    const end = `${y}-12-31`
+    return { from: `${y}-01-01`, to: end < now ? end : now, axisTo: end }
+  }
+  const from =
+    r === 'd30' ? addDays(now, -29) : r === 'm6' ? addMonths(now, -6) : r === 'm12' ? addMonths(startOfMonth(now), -11) : (first ?? addMonths(now, -12))
+  return { from: from < now ? from : addDays(now, -1), to: now, axisTo: now }
+}
+
+export function chartRangeLabel(r: ChartRange): string {
+  return r.startsWith('y') ? it.chartRange.year(r.slice(1)) : it.chartRange.labels[r]!
+}
+
+/** Five labels along the axis: days for a short range, months otherwise. */
+export function axisLabels(from: string, to: string): string[] {
+  const days = daysBetween(from, to)
+  if (days <= 62) return [0, 1, 2, 3, 4].map((i) => formatDayMonth(addDays(from, Math.round((days * i) / 4))))
+  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+  return [0, 1, 2, 3, 4].map((i) => {
+    const d = addMonths(from, Math.round((months * i) / 4))
+    return i === 0 || i === 4 ? shortMonth(d, true) : shortMonth(d)
+  })
+}
+
+function load(now: string): ChartRange {
+  try {
+    const v = localStorage.getItem(KEY)
+    if (v && /^(d30|m6|m12|all|y\d{4})$/.test(v)) return v as ChartRange
+  } catch {
+    // no storage: the default
+  }
+  return `y${Number(now.slice(0, 4))}`
+}
+
+/** The chosen range, remembered in this browser; the first time, the
+ * current year. */
+export function useChartRange(now: string): [ChartRange, (r: ChartRange) => void] {
+  const [r, setR] = useState<ChartRange>(() => load(now))
+  const set = (v: ChartRange) => {
+    setR(v)
+    try {
+      localStorage.setItem(KEY, v)
+    } catch {
+      // not remembered, still applied
+    }
+  }
+  return [r, set]
+}
+
+/** The dropdown of frame 26: Ultimi 30 giorni / 6 mesi / 12 mesi, every
+ * year from the first one to now, Tutto. */
+export function ChartRangePicker({ value, onChange, now, first }: { value: ChartRange; onChange: (r: ChartRange) => void; now: string; first?: string }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+  const last = Number(now.slice(0, 4))
+  const firstYear = Math.min(last, Number((first ?? now).slice(0, 4)))
+  const years: ChartRange[] = []
+  for (let y = last; y >= firstYear; y--) years.push(`y${y}`)
+  const item = (r: ChartRange, label: string, hint?: string) => (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={r === value}
+      key={r}
+      onClick={() => {
+        onChange(r)
+        setOpen(false)
+      }}
+    >
+      <span>{label}</span>
+      {hint && <small>{hint}</small>}
+      {r === value && <Check />}
+    </button>
+  )
+  return (
+    <div className="picker chart-range" ref={ref}>
+      <button type="button" className="btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Calendar />
+        {chartRangeLabel(value)}
+        <ChevronDown />
+      </button>
+      {open && (
+        <div className="chart-range-menu" role="menu">
+          <h6>{it.chartRange.rolling}</h6>
+          {ROLLING.map((r) => item(r, it.chartRange.short[r]!))}
+          <hr />
+          <h6>{it.chartRange.wholeYear}</h6>
+          {years.map((r) => item(r, r.slice(1), r === `y${last}` ? it.chartRange.untilToday : undefined))}
+          <hr />
+          {item('all', it.chartRange.labels.all!, it.chartRange.allHint)}
+        </div>
+      )}
+    </div>
+  )
+}

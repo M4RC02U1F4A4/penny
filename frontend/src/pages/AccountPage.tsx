@@ -9,23 +9,14 @@ import { Icon } from '../components/Icon'
 import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
-import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, shortMonth, startOfMonth, today } from '../lib/dates'
+import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
 import { withFeesUnderTransfers } from './TransactionsPage'
+import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/account.css'
-
-type Range = '1M' | '6M' | '1A' | 'all'
-
-function labels(from: string, to: string): string[] {
-  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
-  return [0, 1, 2, 3, 4].map((i) => {
-    const d = addMonths(from, Math.round((months * i) / 4))
-    return i === 0 || i === 4 ? shortMonth(d, true) : shortMonth(d)
-  })
-}
 
 /** A movement of the account as one line. A transfer's fee paid by this
  * account is a line of its own, nested under the transfer when both are
@@ -188,10 +179,10 @@ export function AccountPage() {
   const account = accounts?.find((a) => a.id === id)
   const categories = useCategories().data ?? []
   const series = useSeries().data ?? []
-  const [range, setRange] = useState<Range>('1A')
   const now = today()
-  const from = range === '1M' ? addMonths(now, -1) : range === '6M' ? addMonths(now, -6) : range === '1A' ? addMonths(startOfMonth(now), -11) : account?.opening_date ?? addMonths(now, -12)
-  const points = useNetWorth({ from: from < now ? from : addMonths(now, -1), to: now }, id).data ?? []
+  const [range, setRange] = useChartRange(now)
+  const win = chartWindow(range, now, account?.opening_date)
+  const points = useNetWorth({ from: win.from, to: win.to }, id).data ?? []
   const prevEnd = endOfMonth(addMonths(now, -1))
   const before = useNetWorth({ from: prevEnd, to: prevEnd }, id).data?.[0]?.value
   const query = useTransactions({ account: id }, 100)
@@ -283,21 +274,16 @@ export function AccountPage() {
                 )}
               </div>
             </div>
-            {invest ? (
-              <span className="legend">
-                <i /> {it.accountPage.valuationLegend}
-              </span>
-            ) : (
-              <div className="seg" role="group">
-                {(['1M', '6M', '1A', 'all'] as Range[]).map((r) => (
-                  <button type="button" key={r} aria-pressed={r === range} onClick={() => setRange(r)}>
-                    {it.overview.ranges[r]}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="acc-chart-tools">
+              {invest && (
+                <span className="legend">
+                  <i /> {it.accountPage.valuationLegend}
+                </span>
+              )}
+              <ChartRangePicker value={range} onChange={setRange} now={now} first={account.opening_date} />
+            </div>
           </div>
-          <LineChart points={points} labels={labels(points[0]?.date ?? from, now)} height={120} color={invest ? '#d97706' : 'var(--blue)'}
+          <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} height={120} color={invest ? '#d97706' : 'var(--blue)'}
             fill={!invest} marks={invest ? (account.last_valuation_date ? [account.last_valuation_date] : []) : undefined} />
         </div>
         <div className="card acc-details">

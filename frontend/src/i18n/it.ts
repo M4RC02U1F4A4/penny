@@ -51,7 +51,15 @@ export const it = {
     toConfirm: 'da confermare',
     transfer: 'trasferimento',
     nothingYet: 'Ancora niente in questo periodo.',
-    ranges: { '1M': '1M', '6M': '6M', '1A': '1A', all: 'Tutto' },
+  },
+  chartRange: {
+    labels: { d30: 'Ultimi 30 giorni', m6: 'Ultimi 6 mesi', m12: 'Ultimi 12 mesi', all: 'Tutto' } as Record<string, string>,
+    short: { d30: '30 giorni', m6: '6 mesi', m12: '12 mesi' } as Record<string, string>,
+    year: (y: string) => `Anno ${y}`,
+    rolling: 'Ultimi',
+    wholeYear: 'Anno intero',
+    untilToday: 'gen – oggi',
+    allHint: 'dal primo conto',
   },
   tx: {
     filters: 'Filtri',

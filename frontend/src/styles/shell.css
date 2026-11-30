@@ -97,3 +97,18 @@
 .acc-v { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
 .acc-v b { font-size: 13px; font-weight: 500; }
 .acc-v small { font-size: 11px; font-weight: 500; }
+
+/* The net worth chart's period (issue #19, frame 26). */
+.chart-range .btn.sm { height: 30px; font-size: 13px; padding: 0 10px; gap: 6px; }
+.chart-range .btn.sm svg { width: 14px; height: 14px; }
+.chart-range-menu { position: absolute; right: 0; top: 36px; z-index: 20; width: 220px; background: var(--container); box-shadow: var(--sh-pop); border-radius: 10px; padding: 6px; }
+.chart-range-menu h6 { font-size: 11px; font-weight: 500; color: var(--t); text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px 4px; margin: 0; }
+.chart-range-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.chart-range-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13px; color: var(--p); cursor: pointer; }
+.chart-range-menu button:hover { background: var(--inset); }
+.chart-range-menu button[aria-checked='true'] { background: var(--inset); font-weight: 500; }
+.chart-range-menu button small { margin-left: auto; color: var(--t); font-size: 12px; font-weight: 400; }
+.chart-range-menu button svg { width: 14px; height: 14px; flex: none; }
+.chart-range-menu button small + svg { margin-left: 0; }
+.chart-range-menu button span + svg { margin-left: auto; }
+.acc-chart-tools { display: flex; align-items: center; gap: 12px; }

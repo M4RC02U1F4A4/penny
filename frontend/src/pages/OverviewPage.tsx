@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeftRight, Plus } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
@@ -10,48 +10,24 @@ import { SearchBox } from '../components/Shell'
 import { Page } from './panels'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
-import { addMonths, endOfMonth, formatShortDay, relativeDay, shortMonth, startOfMonth, today } from '../lib/dates'
+import { addMonths, endOfMonth, formatShortDay, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { useTransactionPanel } from './panels'
 import { withFeesUnderTransfers } from './TransactionsPage'
+import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/overview.css'
 
-type Range = '1M' | '6M' | '1A' | 'all'
-
-function rangeStart(r: Range, now: string, first?: string): string {
-  switch (r) {
-    case '1M':
-      return addMonths(now, -1)
-    case '6M':
-      return addMonths(now, -6)
-    case '1A':
-      return addMonths(startOfMonth(now), -11)
-    default:
-      return first ?? addMonths(now, -12)
-  }
-}
-
-/** Five labels along the x axis of the net worth chart. */
-function axisLabels(from: string, to: string): string[] {
-  const out: string[] = []
-  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
-  for (let i = 0; i < 5; i++) {
-    const d = addMonths(from, Math.round((months * i) / 4))
-    out.push(i === 0 || i === 4 ? shortMonth(d, true) : shortMonth(d))
-  }
-  return out
-}
-
 function NetWorthCard() {
-  const [range, setRange] = useState<Range>('1A')
   const now = today()
+  const [range, setRange] = useChartRange(now)
   const accounts = useAccounts(true).data
   const first = accounts?.reduce<string | undefined>((m, a) => (!m || a.opening_date < m ? a.opening_date : m), undefined)
-  const from = rangeStart(range, now, first)
-  const points = useNetWorth({ from, to: now }).data ?? []
+  const win = chartWindow(range, now, first)
+  const points = useNetWorth({ from: win.from, to: win.to }).data ?? []
   const prevEnd = endOfMonth(addMonths(now, -1))
   const before = useNetWorth({ from: prevEnd, to: prevEnd }).data?.[0]?.value
-  const current = points[points.length - 1]?.value ?? 0
+  // The headline is always today's net worth, whatever period the chart shows.
+  const current = useNetWorth({ from: now, to: now }).data?.[0]?.value ?? 0
   const delta = before === undefined ? 0 : current - before
   const bp = before ? Math.round((delta / Math.abs(before)) * 10000) : null
   return (
@@ -69,15 +45,9 @@ function NetWorthCard() {
             </div>
           )}
         </div>
-        <div className="seg" role="group">
-          {(['1M', '6M', '1A', 'all'] as Range[]).map((r) => (
-            <button type="button" key={r} aria-pressed={r === range} onClick={() => setRange(r)}>
-              {it.overview.ranges[r]}
-            </button>
-          ))}
-        </div>
+        <ChartRangePicker value={range} onChange={setRange} now={now} first={first} />
       </div>
-      <LineChart points={points} labels={axisLabels(from, now)} />
+      <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} />
     </div>
   )
 }
