@@ -2355,7 +2355,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Load an export document into a user with no data, all or nothing */
+        /**
+         * Load an export document into a user with no data, all or nothing
+         * @description Transactions, transfers and recurring series go through the checks of
+         *     the routes that create them (a system category is not assignable, a
+         *     transfer needs two accounts, the fee rules): a row they refuse fails
+         *     the import with 422, its path (for example `series[2]`) and the code
+         *     of the check in `errors`.
+         */
         post: {
             parameters: {
                 query?: never;

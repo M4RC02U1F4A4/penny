@@ -321,6 +321,14 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			}
 		}
 		for i, sr := range doc.Series {
+			// The checks of POST /recurring: a series they refuse would fail
+			// every run.
+			in := SeriesInput{Kind: sr.Kind, AccountID: get("a", sr.AccountKey), ToAccountID: opt("a", sr.ToAccountKey),
+				FeeAccountID: opt("a", sr.FeeAccountKey), FeeCostAccountID: opt("a", sr.FeeCostAccountKey),
+				CategoryID: opt("c", sr.CategoryKey), MerchantID: opt("m", sr.MerchantKey)}
+			if err := s.checkSeries(ctx, tx, userID, &in); err != nil {
+				return wrap("series", i, err)
+			}
 			set("s", sr.Key, NewID())
 			_, err := tx.ExecContext(ctx, `INSERT INTO series (id, user_id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id,
 				description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, posts_from)

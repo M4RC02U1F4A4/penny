@@ -131,6 +131,37 @@ func TestImportOrdinaryCategoryNamedLikeSystem(t *testing.T) {
 	}
 }
 
+// Issue #68: imported series are checked like the ones POST /recurring
+// creates.
+func TestImportChecksSeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	cases := map[string]struct {
+		change map[string]any
+		code   string
+	}{
+		"system category": {map[string]any{"category_key": "gestione"}, "category_not_assignable"},
+		"same account":    {map[string]any{"kind": "transfer", "to_account_key": "corrente", "category_key": nil, "merchant_key": nil, "amount": 10000}, "transfer_same_account"},
+	}
+	for name, c := range cases {
+		doc := demoDoc(t)
+		sr := doc["series"].([]any)[0].(map[string]any)
+		if sr["account_key"] != "corrente" {
+			t.Fatalf("the demo's first series moved: %v", sr)
+		}
+		for k, v := range c.change {
+			sr[k] = v
+		}
+		p := alice.wantProblem(http.MethodPost, "/import", doc, http.StatusUnprocessableEntity, codeValidationFailed)
+		if len(p.Errors) != 1 || p.Errors[0].Field != "series[0]" || p.Errors[0].Code != c.code {
+			t.Fatalf("%s: %+v", name, p.Errors)
+		}
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM series`); n != 0 {
+		t.Fatalf("%d series stored", n)
+	}
+}
+
 func TestImportIntoNonEmptyUser(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
