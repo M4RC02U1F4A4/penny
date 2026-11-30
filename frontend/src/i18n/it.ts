@@ -533,6 +533,7 @@ export const it = {
   },
   errors: {
     network: 'Il server non risponde. Riprova tra poco.',
+    offline: 'Nessuna connessione: controlla la rete e riprova.',
     unauthorized: 'Accesso scaduto: entra di nuovo.',
     forbidden: 'Non hai i permessi per farlo.',
     validation_failed: 'Alcuni campi non vanno bene.',

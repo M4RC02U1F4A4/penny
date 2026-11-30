@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './styles/tokens.css'
@@ -21,14 +21,28 @@ const recheckSession = (e: unknown) => {
   if (e instanceof ApiError && e.status === 401) void queryClient.invalidateQueries({ queryKey: ['me'] })
 }
 
+// Without a connection a request fails at once and says so (issue #129):
+// the default networkMode, 'online', would pause it instead, leaving a blank
+// page, and would send a saved form later on its own. Nothing is queued.
+const offline = (e: unknown) => e instanceof ApiError && e.code === 'offline'
+// TanStack Query assumes it starts online: an app opened without a
+// connection would then see no change when it comes back, and ask nothing.
+onlineManager.setOnline(navigator.onLine)
+
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      networkMode: 'always',
+      // With networkMode 'always' this is off by default: on, the pages
+      // fetch again by themselves when the connection is back.
+      refetchOnReconnect: true,
       staleTime: 15_000,
       refetchOnWindowFocus: true,
-      // Asking again does not reopen a closed session.
-      retry: (n, e) => !(e instanceof ApiError && e.status === 401) && n < 3,
+      // Asking again does not reopen a closed session, nor bring the
+      // connection back: the queries ask again when it is back.
+      retry: (n, e) => !(e instanceof ApiError && e.status === 401) && !offline(e) && n < 3,
     },
+    mutations: { networkMode: 'always' },
   },
   queryCache: new QueryCache({ onError: (e, q) => q.queryKey[0] !== 'me' && recheckSession(e) }),
   mutationCache: new MutationCache({ onError: recheckSession }),

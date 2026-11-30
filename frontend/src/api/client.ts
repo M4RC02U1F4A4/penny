@@ -34,7 +34,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   try {
     res = await fetch(API + path, init)
   } catch {
-    throw new ApiError(0, 'network', 'network error')
+    // No answer at all: the device has no connection, or the server is down.
+    throw navigator.onLine ? new ApiError(0, 'network', 'network error') : new ApiError(0, 'offline', 'offline')
   }
   if (res.status === 204) return undefined as T
   const text = await res.text()

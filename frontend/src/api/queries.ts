@@ -38,7 +38,12 @@ export interface Period {
   to: string
 }
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<User>('/me'), retry: false, staleTime: 60_000 })
+// retryOnMount: false, or a /me that failed without an answer (offline, or
+// the server down) would loop: every component that reads it asks again on
+// mount, the query goes back to pending, App draws nothing and unmounts
+// them, the request fails, they mount again. It is asked again when the
+// connection comes back (issue #129).
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<User>('/me'), retry: false, retryOnMount: false, staleTime: 60_000 })
 
 /** The queries that belong to the session, not to the user's data. */
 const sessionQuery = (key: readonly unknown[]) => key[0] === 'me' || key[0] === 'auth-config'
