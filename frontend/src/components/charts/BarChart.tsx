@@ -63,7 +63,7 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
   )
 }
 
-function niceStep(raw: number): number {
+export function niceStep(raw: number): number {
   const p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))))
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p
   return 10 * p

@@ -7,9 +7,18 @@ import { it } from '../../i18n/it'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { daysBetween, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
+import { niceStep } from '../../components/charts/BarChart'
 
 /** Net worth over time: cash at the bottom, investments stacked on it, the
  * total as a line (frame 17). */
+/** About four ticks covering lo–hi, the step taken from the range so a
+ * net worth that is never positive does not draw one tick per cent
+ * (issue #24). */
+export function axisTicks(lo: number, hi: number): { step: number; min: number; max: number } {
+  const step = niceStep((hi - lo) / 4)
+  return { step, min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step }
+}
+
 function NetWorthChart({ points }: { points: Point[] }) {
   const W = 1000
   const H = 230
@@ -18,9 +27,7 @@ function NetWorthChart({ points }: { points: Point[] }) {
   if (points.length === 0) return null
   const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash ?? 0)))
   const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash ?? 0)))
-  const step = Math.pow(10, Math.floor(Math.log10(hi)))
-  const max = Math.ceil(hi / step) * step
-  const min = Math.floor(lo / step) * step
+  const { step, min, max } = axisTicks(lo, hi)
   const x = (i: number) => left + (points.length === 1 ? W - left : (i / (points.length - 1)) * (W - left))
   const y = (v: number) => 8 + ((max - v) / (max - min)) * (H - 8 - bottom)
   const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash ?? 0))(points) ?? ''
