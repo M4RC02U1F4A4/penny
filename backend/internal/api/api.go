@@ -147,7 +147,7 @@ func (a *api) handler() http.Handler {
 	h = a.csrf(h)
 	h = bodyLimit(h)
 	h = noStore(h)
-	h = securityHeaders(h)
+	h = a.securityHeaders(h)
 	h = a.logRequests(h)
 	h = a.recovered(h)
 	return h

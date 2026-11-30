@@ -66,7 +66,8 @@ docker run -d --name penny \
 - **HTTPS.** Put Penny behind a reverse proxy that terminates TLS. The
   session cookie is `Secure` by default, so the browser sends it over HTTPS
   only; set `PENNY_SECURE_COOKIES=false` only for a plain-http test on
-  localhost.
+  localhost. With secure cookies on, every response also carries
+  `Strict-Transport-Security: max-age=31536000`.
 - **Behind a proxy.** Set `PENNY_CLIENT_IP_HEADER` (for example
   `X-Forwarded-For`) so the login limits count real client addresses
   rather than the proxy's: without it every client behind the proxy shares

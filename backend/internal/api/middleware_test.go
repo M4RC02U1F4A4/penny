@@ -30,6 +30,20 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
+// Issue #83: HSTS with secure cookies, not without.
+func TestHSTSWithSecureCookies(t *testing.T) {
+	ts := newTestServer(t) // secure cookies off
+	if h := ts.browser().do(http.MethodGet, "/auth/config", nil).header.Get("Strict-Transport-Security"); h != "" {
+		t.Fatalf("HSTS without secure cookies: %q", h)
+	}
+	ts.api.cfg.SecureCookies = true
+	for _, path := range []string{"/auth/config", "/healthz", "/nothing-here"} {
+		if h := ts.browser().do(http.MethodGet, path, nil).header.Get("Strict-Transport-Security"); h != "max-age=31536000" {
+			t.Fatalf("%s: HSTS %q", path, h)
+		}
+	}
+}
+
 func TestUnknownRouteIsProblemJSON(t *testing.T) {
 	ts := newTestServer(t)
 	ts.browser().wantProblem(http.MethodGet, "/nothing-here", nil, http.StatusNotFound, codeNotFound)
