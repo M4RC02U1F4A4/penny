@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { useSummaryMonths, type Period } from '../../api/queries'
 import type { MonthSummary } from '../../api/types'
 import { it } from '../../i18n/it'
@@ -94,12 +95,14 @@ export function shownMonths(months: MonthSummary[], now: string): MonthSummary[]
 }
 
 export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {
-  const data = useSummaryMonths(period).data
+  const q = useSummaryMonths(period)
+  const data = q.data
   useEffect(() => {
     if (!data) return
     onCSV(() => monthlyCSV(shownMonths(data.months, today())))
     return () => onCSV(null)
   }, [data, onCSV])
+  if (q.isError) return <LoadError error={q.error} className="card" />
   if (!data) return null
   const s = data.summary
   const months = shownMonths(data.months, today())

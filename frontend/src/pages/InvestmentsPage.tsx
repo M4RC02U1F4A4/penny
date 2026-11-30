@@ -3,6 +3,7 @@ import { ArrowLeftRight, Scale } from 'lucide-react'
 import { useAccounts, useInvestments } from '../api/queries'
 import type { AccountReturn, YearReturn } from '../api/types'
 import { BarChart } from '../components/charts/BarChart'
+import { LoadError } from '../components/LoadError'
 import { it } from '../i18n/it'
 import { MONTHS, formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
@@ -48,9 +49,11 @@ function sinceLabel(date: string): string {
 }
 
 export function InvestmentsPage() {
-  const accounts = (useAccounts(true).data ?? []).filter((a) => a.kind === 'investment')
+  const accountsQ = useAccounts(true)
+  const accounts = (accountsQ.data ?? []).filter((a) => a.kind === 'investment')
   const visible = accounts.filter((a) => !a.archived)
-  const data = useInvestments().data
+  const returnsQ = useInvestments()
+  const data = returnsQ.data
   const [selected, setSelected] = useState<string>('')
   const current = selected || visible[0]?.id || ''
   const account = accounts.find((a) => a.id === current)
@@ -81,7 +84,9 @@ export function InvestmentsPage() {
       }
     >
       {valuing && <ValuationDialog account={current !== 'all' ? account : undefined} onClose={() => setValuing(false)} />}
-      {accounts.length === 0 ? (
+      {accountsQ.isError || returnsQ.isError ? (
+        <LoadError error={accountsQ.error ?? returnsQ.error} className="card" />
+      ) : accounts.length === 0 ? (
         <div className="card empty">{it.investments.none}</div>
       ) : (
         <>

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { Zap } from 'lucide-react'
 import { useCategories, useCategoryReport } from '../../api/queries'
 import type { Category, CategoryRow } from '../../api/types'
@@ -71,7 +72,8 @@ export function categoryCSV(t: ReturnType<typeof categoryTable>, starts: string[
 
 export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {
   const [byMonth, setByMonth] = useState(true)
-  const report = useCategoryReport(period, 'month').data
+  const reportQ = useCategoryReport(period, 'month')
+  const report = reportQ.data
   const categoryList = useCategories().data
   const rows = report ?? []
   const categories = categoryList ?? []
@@ -120,6 +122,7 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
       </tr>
     </>
   )
+  if (reportQ.isError) return <LoadError error={reportQ.error} className="card" />
   return (
     <>
       <div className="seg rep-sub" role="group">

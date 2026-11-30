@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBP, formatCents, parseEuro } from './money'
+import { formatBP, formatCents, formatMaybe, parseEuro } from './money'
 import { addMonths, formatDayHeading, formatShortDay, relativeDay } from './dates'
 import { csvAmount, toCSV } from './csv'
 
@@ -11,6 +11,8 @@ describe('money', () => {
     expect(formatCents(5)).toBe('0,05')
     expect(formatCents(0, { sign: true })).toBe('0,00')
     expect(formatCents(100000000000000)).toBe('1.000.000.000.000,00')
+    expect(formatMaybe(undefined, { currency: true })).toBe('—')
+    expect(formatMaybe(0, { currency: true })).toBe('0,00 €')
   })
   it('reads what people type', () => {
     expect(parseEuro('1.234,5')).toBe(123450)

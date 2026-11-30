@@ -6,11 +6,12 @@ import { useAccounts, useCategories, useInvestments, useNetWorth, useSeries, use
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { Icon } from '../components/Icon'
+import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
 import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
-import { formatCents } from '../lib/money'
+import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
@@ -175,7 +176,8 @@ function Valuations({ account }: { account: Account }) {
 export function AccountPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const accounts = useAccounts(true).data
+  const accountsQ = useAccounts(true)
+  const accounts = accountsQ.data
   const account = accounts?.find((a) => a.id === id)
   const categories = useCategories().data ?? []
   const series = useSeries().data ?? []
@@ -187,12 +189,18 @@ export function AccountPage() {
   const before = useNetWorth({ from: prevEnd, to: prevEnd }, id).data?.[0]?.value
   const query = useTransactions({ account: id }, 100)
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
-  const count = query.data?.pages[0]?.totals.count ?? 0
+  const count = query.data?.pages[0]?.totals.count
   const returns = useInvestments().data?.items.find((r) => r.account_id === id)
   const [dialog, setDialog] = useState<'edit' | 'value' | null>(null)
   const openTx = useTransactionPanel()
   const update = useWrite(writes.updateAccount)
 
+  if (accountsQ.isError)
+    return (
+      <Page title={it.nav.accounts}>
+        <LoadError error={accountsQ.error} className="card" />
+      </Page>
+    )
   if (!accounts) return null
   if (!account) return <Page title={it.nav.accounts}><div className="card empty">{it.errors.not_found}</div></Page>
 
@@ -296,14 +304,14 @@ export function AccountPage() {
             {invest ? (
               <>
                 <dt>{it.accountPage.paidIn}</dt>
-                <dd className="num">{formatCents(returns?.total.net_paid_in ?? 0, { currency: true })}</dd>
+                <dd className="num">{formatMaybe(returns?.total.net_paid_in, { currency: true })}</dd>
                 <dt>{it.accountPage.gain}</dt>
-                <dd className={`num ${(returns?.total.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatCents(returns?.total.gain ?? 0, { sign: true, currency: true })}</dd>
+                <dd className={`num ${(returns?.total.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatMaybe(returns?.total.gain, { sign: true, currency: true })}</dd>
               </>
             ) : (
               <>
                 <dt>{it.accountPage.movements}</dt>
-                <dd className="num">{count}</dd>
+                <dd className="num">{count ?? '—'}</dd>
                 <dt>{it.accountPage.series}</dt>
                 <dd className="num">{seriesCount}</dd>
               </>
@@ -329,7 +337,7 @@ export function AccountPage() {
             {lines.slice(0, 8).map((l) => (
               <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest onOpen={() => open(l.t)} />
             ))}
-            {lines.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+            {query.isError ? <LoadError error={query.error} /> : lines.length === 0 && !query.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
           </div>
         </div>
       ) : (
@@ -340,7 +348,7 @@ export function AccountPage() {
               {it.accountPage.openFiltered}
             </Link>
           </div>
-          {days.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+          {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
           {days.map((d) => (
             <section key={d.date} className="tx-day">
               <header>

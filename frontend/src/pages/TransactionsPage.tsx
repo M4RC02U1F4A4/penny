@@ -4,6 +4,7 @@ import { ArrowLeftRight, ArrowRight, CircleAlert, Plus, Receipt } from 'lucide-r
 import { useAccounts, useCategories, useMerchants, useTransactions, type TransactionFilter } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { PeriodPicker, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
@@ -274,7 +275,7 @@ export function TransactionsPage() {
         )}
       </div>
       <div className="card tx-list">
-        {days.length === 0 && !query.isLoading && <div className="empty">{it.tx.none}</div>}
+        {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{it.tx.none}</div>}
         {days.map((d) => (
           <section key={d.date} className="tx-day">
             <header>

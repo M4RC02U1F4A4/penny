@@ -4,6 +4,7 @@ import { ChevronRight, Merge, Plus, Search, Store } from 'lucide-react'
 import { ApiError, patch, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useTransactions, useWrite } from '../api/queries'
 import type { Merchant } from '../api/types'
+import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, it } from '../i18n/it'
@@ -111,7 +112,8 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
 }
 
 export function MerchantsPage() {
-  const merchants = useMerchants().data ?? []
+  const merchantsQ = useMerchants()
+  const merchants = merchantsQ.data ?? []
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const panel = useCustomPanel()
@@ -142,7 +144,9 @@ export function MerchantsPage() {
         <span>{it.merchants.sortByName}</span>
       </div>
       <div className="card mer-card">
-        {merchants.length === 0 ? (
+        {merchantsQ.isError ? (
+          <LoadError error={merchantsQ.error} />
+        ) : merchants.length === 0 ? (
           <div className="empty">{it.merchants.none}</div>
         ) : (
           <table className="mer-table">

@@ -4,6 +4,7 @@ import { ApiError, del, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
+import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, fieldText, formErrorText, it } from '../i18n/it'
@@ -350,7 +351,8 @@ function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }
 }
 
 export function RecurringPage() {
-  const series = useSeries().data ?? []
+  const seriesQ = useSeries()
+  const series = seriesQ.data ?? []
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const panel = useCustomPanel()
@@ -381,7 +383,7 @@ export function RecurringPage() {
           <span className="muted">{it.recurring.toConfirmHelp}</span>
         </div>
         <div className="card rc-list">
-          {pending.length === 0 && <div className="empty">{it.recurring.nothingToConfirm}</div>}
+          {seriesQ.isError ? <LoadError error={seriesQ.error} /> : pending.length === 0 && !seriesQ.isLoading && <div className="empty">{it.recurring.nothingToConfirm}</div>}
           {pending.map(({ o, s }) => (
             <ConfirmRow key={o.id} o={o} s={s} accounts={accounts} categories={categories} />
           ))}
@@ -393,7 +395,9 @@ export function RecurringPage() {
           <span className="muted">{it.recurring.counts(series.length, autoCount)}</span>
         </div>
         <div className="card rc-table-card">
-          {series.length === 0 ? (
+          {seriesQ.isError ? (
+            <LoadError error={seriesQ.error} />
+          ) : series.length === 0 ? (
             <div className="empty">{it.recurring.none}</div>
           ) : (
             <table className="rc-table">

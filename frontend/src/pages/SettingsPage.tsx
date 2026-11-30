@@ -5,6 +5,7 @@ import { Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, U
 import { ApiError, api, get, patch, post } from '../api/client'
 import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
+import { LoadError } from '../components/LoadError'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
 import { errorText, fieldText, formErrorText, it } from '../i18n/it'
@@ -297,7 +298,8 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
 }
 
 function UsersCard({ me }: { me: User }) {
-  const users = useUsers(true).data ?? []
+  const usersQ = useUsers(true)
+  const users = usersQ.data ?? []
   const reg = useRegistration(true).data
   const setReg = useWrite(writes.setRegistration)
   const [adding, setAdding] = useState(false)
@@ -313,6 +315,7 @@ function UsersCard({ me }: { me: User }) {
       }
     >
       {adding && <NewUserDialog onClose={() => setAdding(false)} />}
+      {usersQ.isError && <LoadError error={usersQ.error} />}
       {users.map((u) => (
         <UserRow key={u.id} u={u} me={me} />
       ))}
@@ -386,7 +389,8 @@ function TokenDialog({ token, onClose }: { token: Token & { token: string }; onC
 }
 
 function ApiCard() {
-  const tokens = useTokens().data ?? []
+  const tokensQ = useTokens()
+  const tokens = tokensQ.data ?? []
   const create = useWrite(writes.createToken)
   const revoke = useWrite(writes.deleteToken)
   const [adding, setAdding] = useState(false)
@@ -425,6 +429,7 @@ function ApiCard() {
           </button>
         </form>
       )}
+      {tokensQ.isError && <LoadError error={tokensQ.error} />}
       {tokens.map((t) => (
         <div className="set-row" key={t.id}>
           <KeyRound className="faint key" />

@@ -9,6 +9,7 @@ import { formatCents } from '../lib/money'
 import { savePrivate, usePrivate } from '../lib/privacy'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
+import { LoadError } from './LoadError'
 
 const AVATAR_COLORS = ['#1570ef', '#db2777', '#059669', '#7c3aed', '#d97706', '#0d9488']
 
@@ -50,7 +51,8 @@ function Group({ label, accounts }: { label: string; accounts: Account[] }) {
 export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const me = useMe().data
   const logout = useLogout()
-  const accounts = useAccounts().data ?? []
+  const accountsQ = useAccounts()
+  const accounts = accountsQ.data ?? []
   const review = useReviewCount().data ?? 0
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
@@ -82,6 +84,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
         </button>
       </div>
       <div className="accounts">
+        {accountsQ.isError && <LoadError error={accountsQ.error} />}
         <Group label={it.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} />
         <Group label={it.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} />
       </div>

@@ -6,6 +6,7 @@ import { useCategories, useCategoryReport, useSummary, useWrite, writes } from '
 import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
+import { LoadError } from '../components/LoadError'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
 import { relativeDay, today } from '../lib/dates'
@@ -236,7 +237,8 @@ function useReorder() {
 }
 
 export function CategoriesPage() {
-  const categories = useCategories().data ?? []
+  const categoriesQ = useCategories()
+  const categories = categoriesQ.data ?? []
   const now = today()
   const year = now.slice(0, 4)
   const report = useCategoryReport({ from: `${year}-01-01`, to: `${year}-12-31` }).data ?? []
@@ -334,6 +336,7 @@ export function CategoriesPage() {
       }
     >
       <div className="card cat-card">
+        {categoriesQ.isError && <LoadError error={categoriesQ.error} />}
         <table className="cat-table">
           <thead>
             <tr>

@@ -29,6 +29,11 @@ export function formatCents(cents: number, opts: FormatOptions = {}): string {
   return sign + text + (opts.currency ? ' €' : '')
 }
 
+/** An amount that may not have arrived: a dash, never a zero. */
+export function formatMaybe(cents: number | null | undefined, opts: FormatOptions = {}): string {
+  return cents === null || cents === undefined ? '—' : formatCents(cents, opts)
+}
+
 /**
  * Reads what a person types as an amount in euro: "1.234,5", "12", "-3,20",
  * "12.50", "12.5" (with no comma, a single dot followed by one or two digits

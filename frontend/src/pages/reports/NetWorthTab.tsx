@@ -1,4 +1,5 @@
 import { useEffect, type CSSProperties } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { area, line } from 'd3-shape'
 import { useAccounts, useNetWorthFull, type Period } from '../../api/queries'
 import type { Account, AccountValue, Point } from '../../api/types'
@@ -142,13 +143,15 @@ export function netWorthCSV(points: Point[]): string {
 export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void }) {
   const now = today()
   const to = period.to < now ? period.to : now
-  const data = useNetWorthFull({ from: period.from, to }).data
+  const q = useNetWorthFull({ from: period.from, to })
+  const data = q.data
   const accounts = useAccounts(true).data ?? []
   useEffect(() => {
     if (!data) return
     onCSV(() => netWorthCSV(data.items))
     return () => onCSV(null)
   }, [data, onCSV])
+  if (q.isError) return <LoadError error={q.error} className="card" />
   if (!data) return null
   const days = daysBetween(period.from, to) + 1
   const sampling = days <= 92 ? 'day' : days <= 731 ? 'week' : 'month'

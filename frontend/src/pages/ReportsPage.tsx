@@ -4,6 +4,7 @@ import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
 import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState } from '../components/period'
+import { LoadError } from '../components/LoadError'
 import { Sankey, type DrawnNode } from '../components/charts/Sankey'
 import { it } from '../i18n/it'
 import { csvAmount, csvBlob, toCSV } from '../lib/csv'
@@ -151,7 +152,8 @@ export function ReportsPage() {
   const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
   const [period, setPeriod] = usePeriodState(currentYear)
   const range = periodRange(period)
-  const data = useCashflow(range).data
+  const cashflow = useCashflow(range)
+  const data = cashflow.data
   const categories = useCategories().data ?? []
   const label = periodLabel(period)
   return (
@@ -181,7 +183,8 @@ export function ReportsPage() {
         </div>
         <span className="muted small">{tab === 'categories' ? it.reports.netOfRefunds : tab === 'networth' ? '' : it.reports.allAccounts}</span>
       </div>
-      {tab === 'cashflow' && data && <CashflowView data={data} categories={categories} label={label} />}
+      {tab === 'cashflow' &&
+        (cashflow.isError ? <LoadError error={cashflow.error} className="card" /> : data && <CashflowView data={data} categories={categories} label={label} />)}
       {tab === 'categories' && <CategoryTab period={range} onCSV={onCSV} />}
       {tab === 'monthly' && <MonthlyTab period={range} onCSV={onCSV} />}
       {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={onCSV} />}

@@ -4,6 +4,7 @@ import { ArrowLeftRight, Plus } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
 import type { Account, Category, CategoryRow, Series, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { PeriodPicker, periodLabel, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
@@ -11,7 +12,7 @@ import { Page } from './panels'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
 import { addMonths, endOfMonth, formatShortDay, relativeDay, today } from '../lib/dates'
-import { formatBP, formatCents } from '../lib/money'
+import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
 import { withFeesUnderTransfers } from './TransactionsPage'
 import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
@@ -22,20 +23,22 @@ function NetWorthCard() {
   const [range, setRange] = useChartRange(now)
   const first = useFirstOpening()
   const win = chartWindow(range, now, first)
-  const points = useNetWorth({ from: win.from, to: win.to }).data ?? []
+  const chart = useNetWorth({ from: win.from, to: win.to })
+  const points = chart.data ?? []
   const prevEnd = endOfMonth(addMonths(now, -1))
   const before = useNetWorth({ from: prevEnd, to: prevEnd }).data?.[0]?.value
   // The headline is always today's net worth, whatever period the chart shows.
-  const current = useNetWorth({ from: now, to: now }).data?.[0]?.value ?? 0
-  const delta = before === undefined ? 0 : current - before
+  const headline = useNetWorth({ from: now, to: now })
+  const current = headline.data?.[0]?.value
+  const delta = before === undefined || current === undefined ? 0 : current - before
   const bp = before ? Math.round((delta / Math.abs(before)) * 10000) : null
   return (
     <div className="card nw">
       <div className="nw-hd">
         <div>
           <div className="lbl">{it.overview.netWorth}</div>
-          <div className="big num">{formatCents(current, { currency: true })}</div>
-          {before !== undefined && (
+          <div className="big num">{formatMaybe(current, { currency: true })}</div>
+          {before !== undefined && current !== undefined && (
             <div className="nw-delta">
               <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>
                 {formatCents(delta, { sign: true, currency: true })} ({formatBP(bp, { sign: true })})
@@ -46,7 +49,11 @@ function NetWorthCard() {
         </div>
         <ChartRangePicker value={range} onChange={setRange} now={now} first={first} />
       </div>
-      <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} />
+      {chart.isError || headline.isError ? (
+        <LoadError error={chart.error ?? headline.error} />
+      ) : (
+        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} />
+      )}
     </div>
   )
 }
@@ -57,15 +64,23 @@ function monthName(date: string): string {
 
 function MonthCard() {
   const { period } = usePeriod()
-  const s = useSummary(periodRange(period)).data
+  const q = useSummary(periodRange(period))
+  const s = q.data
   const max = Math.max(s?.income ?? 0, s?.expenses ?? 0, 1)
+  if (q.isError)
+    return (
+      <div className="card month">
+        <div className="lbl">{periodLabel(period)}</div>
+        <LoadError error={q.error} />
+      </div>
+    )
   return (
     <div className="card month">
       <div className="lbl">{periodLabel(period)}</div>
       <div>
         <div className="bar-hd">
           <span>{it.overview.income}</span>
-          <span className="num up strong">{formatCents(s?.income ?? 0, { sign: true })}</span>
+          <span className="num up strong">{formatMaybe(s?.income, { sign: true })}</span>
         </div>
         <div className="track">
           <i style={{ width: `${((s?.income ?? 0) / max) * 100}%`, background: 'var(--green)' }} />
@@ -74,7 +89,7 @@ function MonthCard() {
       <div>
         <div className="bar-hd">
           <span>{it.overview.expensesNet}</span>
-          <span className="num strong ink">{formatCents(-(s?.expenses ?? 0))}</span>
+          <span className="num strong ink">{formatMaybe(s && -s.expenses)}</span>
         </div>
         <div className="track">
           <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%`, background: 'var(--p)' }} />
@@ -83,7 +98,7 @@ function MonthCard() {
       <div className="aside">
         <div className="lbl">{it.overview.putAside}</div>
         <div className="big num" style={{ fontSize: 24 }}>
-          {formatCents(s?.put_aside ?? 0, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
+          {formatMaybe(s?.put_aside, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
         </div>
         {!!s && s.invested + s.investment_fees !== 0 && (
           <div className="small muted">{it.overview.ofWhichInvested(formatCents(s.invested + s.investment_fees, { currency: true }))}</div>
@@ -109,7 +124,8 @@ export function expenseLeaves(rows: CategoryRow[], categories: Category[]) {
 
 function CategoriesCard() {
   const { period } = usePeriod()
-  const rows = useCategoryReport(periodRange(period)).data ?? []
+  const report = useCategoryReport(periodRange(period))
+  const rows = report.data ?? []
   const categories = useCategories().data ?? []
   const leaves = expenseLeaves(rows, categories).slice(0, 5)
   const max = leaves[0]?.value ?? 1
@@ -119,7 +135,7 @@ function CategoriesCard() {
         <h2>{it.overview.byCategory}</h2>
         <span className="link">{it.overview.netOfRefunds}</span>
       </div>
-      {leaves.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+      {report.isError ? <LoadError error={report.error} /> : leaves.length === 0 && !report.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
       <div className="bars">
         {leaves.map(({ row, value, category }) => (
           <div key={row.category_id} className="bar" style={{ '--c': categoryColor(category!, categories) } as CSSProperties}>
@@ -147,7 +163,8 @@ function seriesTitle(s: Series, accounts: Account[]): string {
 }
 
 function RecurringCard() {
-  const series = useSeries().data ?? []
+  const seriesQ = useSeries()
+  const series = seriesQ.data ?? []
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const rows = series
@@ -163,7 +180,7 @@ function RecurringCard() {
         <h2>{it.overview.nextRecurring}</h2>
         <Link to="/ricorrenze">{it.actions.allF}</Link>
       </div>
-      {rows.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+      {seriesQ.isError ? <LoadError error={seriesQ.error} /> : rows.length === 0 && !seriesQ.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
       <div className="list">
         {rows.map(({ s, date, pending }) => {
           const cat = categories.find((c) => c.id === s.category_id)
@@ -204,7 +221,8 @@ export function transactionTitle(t: Transaction, accounts: Account[]): string {
 }
 
 function LatestCard() {
-  const page = useTransactions({}, 4).data?.pages[0]
+  const latest = useTransactions({}, 4)
+  const page = latest.data?.pages[0]
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const open = useTransactionPanel()
@@ -215,7 +233,7 @@ function LatestCard() {
         <h2>{it.overview.latest}</h2>
         <Link to="/movimenti">{it.actions.all}</Link>
       </div>
-      {page?.items.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+      {latest.isError ? <LoadError error={latest.error} /> : page?.items.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
       <div className="list">
         {withFeesUnderTransfers(page?.items ?? []).map(({ t }) => {
           const cat = categories.find((c) => c.id === t.category_id)

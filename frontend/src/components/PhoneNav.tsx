@@ -10,6 +10,7 @@ import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
+import { LoadError } from './LoadError'
 import { avatarColor } from './Shell'
 
 export function useLogout() {
@@ -45,7 +46,8 @@ function AccountItem({ a, onGo, bp }: { a: Account; onGo: (to: string) => void; 
 /** "Altro" (frame 18b): what the bottom bar has no room for. */
 function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccount: () => void }) {
   const navigate = useNavigate()
-  const accounts = useAccounts().data ?? []
+  const accountsQ = useAccounts()
+  const accounts = accountsQ.data ?? []
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
   const me = useMe().data
@@ -99,6 +101,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
           </button>
         </div>
         <div className="sheet-card">
+          {accountsQ.isError && <LoadError error={accountsQ.error} />}
           {group(it.nav.cash, accounts.filter((a) => a.kind === 'cash'))}
           {group(it.nav.investmentsGroup, accounts.filter((a) => a.kind === 'investment'))}
         </div>
