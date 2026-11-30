@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -296,6 +297,83 @@ func TestValidateExternalIDsAndSizes(t *testing.T) {
 	check(doc, map[string]string{"accounts": "too_many"})
 }
 
+// A document brings in nothing the API would refuse: the same names,
+// colours, icons, text lengths and amounts, at the document's paths.
+func TestValidateAppliesAPIRules(t *testing.T) {
+	doc := demoDocument()
+	long := func(n int) string { return strings.Repeat("a", n) }
+	doc.Accounts[0].Name = long(61)
+	doc.Accounts[1].Color = "blu"
+	doc.Accounts[2].Icon = "Icona Grande"
+	doc.Accounts[3].Kind = "crypto"
+	doc.Categories[0].Name = ""
+	doc.Categories[1].Color = "#12345"
+	doc.Merchants[0].Name = long(61)
+	doc.Valuations[0].Value = ledger.MaxAmount + 1
+	doc.Transactions[0].Description = long(201)
+	doc.Transactions[1].Note = long(2001)
+	doc.Transactions[2].ExternalID = sp(long(201))
+	doc.Transactions[3].ExternalID = sp("")
+	doc.Transfers[0].Note = long(2001)
+	doc.Transfers[1].ExternalID = sp("")
+	doc.Transfers[2].Amount = 0
+	doc.Transfers[3].Fee = -1
+	doc.Series[0].EveryN = 1001
+	doc.Series[1].Unit = "fortnight"
+	doc.Series[2].Description = long(201)
+	doc.Series[3].Note = long(2001)
+	doc.Series[4].Kind = "loan"
+	doc.Occurrences[0].State = "upcoming"
+	doc.Occurrences[2].DueDate = doc.Occurrences[1].DueDate
+	doc.Occurrences[2].SeriesKey = doc.Occurrences[1].SeriesKey
+	want := map[string]string{
+		"accounts[0].name":            "invalid",
+		"accounts[1].color":           "invalid",
+		"accounts[2].icon":            "invalid",
+		"accounts[3].kind":            "invalid",
+		"categories[0].name":          "invalid",
+		"categories[1].color":         "invalid",
+		"merchants[0].name":           "invalid",
+		"valuations[0].value":         "out_of_range",
+		"transactions[0].description": "too_long",
+		"transactions[1].note":        "too_long",
+		"transactions[2].external_id": "invalid",
+		"transactions[3].external_id": "invalid",
+		"transfers[0].note":           "too_long",
+		"transfers[1].external_id":    "invalid",
+		"transfers[2].amount":         "invalid",
+		"transfers[3].amount":         "invalid",
+		"series[0].every_n":           "invalid",
+		"series[1].unit":              "invalid",
+		"series[2].description":       "too_long",
+		"series[3].note":              "too_long",
+		"series[4].kind":              "invalid",
+		"occurrences[0].state":        "invalid",
+		"occurrences[2].due_date":     "duplicate",
+	}
+	got := map[string]string{}
+	for _, p := range Validate(doc) {
+		got[p.Path] = p.Code
+	}
+	for path, code := range want {
+		if got[path] != code {
+			t.Errorf("%s: %q, want %q", path, got[path], code)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("got %d problems, want %d: %v", len(got), len(want), got)
+	}
+	// The limits themselves are accepted.
+	doc = demoDocument()
+	doc.Accounts[0].Name = strings.Repeat("è", 60)
+	doc.Transactions[0].Description = strings.Repeat("è", 200)
+	doc.Transactions[0].ExternalID = sp(long(200))
+	doc.Series[0].EveryN = 1000
+	if ps := Validate(doc); len(ps) > 0 {
+		t.Fatalf("%+v", ps)
+	}
+}
+
 func TestValidateSystemCategories(t *testing.T) {
 	codes := func(doc Document) map[string]string {
 		got := map[string]string{}
@@ -317,7 +395,7 @@ func TestValidateSystemCategories(t *testing.T) {
 			doc.Categories[i].ParentKey = nil
 		}
 	}
-	add(&doc, Category{Key: "commissioni", Name: "Commissioni", SystemKey: sp(LegacyKeyFees)})
+	add(&doc, Category{Key: "commissioni", Name: "Commissioni", Color: "#c026d3", Icon: "receipt", SystemKey: sp(LegacyKeyFees)})
 	if got := codes(doc); len(got) != 0 {
 		t.Fatalf("older document refused: %v", got)
 	}

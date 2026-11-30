@@ -149,7 +149,8 @@ type Problem struct {
 
 // Validate checks a document's internal consistency: the size of each
 // section, unique keys and external ids, references that exist, kinds,
-// depth of categories, amounts. It does not check names against a user:
+// depth of categories, amounts, and the API's rules on names, colours,
+// icons and the length of texts. It does not check names against a user:
 // the import does.
 func Validate(d Document) []Problem {
 	var ps []Problem
@@ -222,15 +223,39 @@ func Validate(d Document) []Problem {
 			bad(path, "unknown_key", args...)
 		}
 	}
+	// The checks of the API on what a person types: a document must not
+	// bring in what the API would refuse.
+	look := func(section string, i int, color, icon string) {
+		if !limits.ValidColor(color) {
+			bad("%s[%d].color", "invalid", section, i)
+		}
+		if !limits.ValidIcon(icon) {
+			bad("%s[%d].icon", "invalid", section, i)
+		}
+	}
+	text := func(section string, i int, field, v string, max int) {
+		if limits.TooLong(v, max) {
+			bad("%s[%d].%s", "too_long", section, i, field)
+		}
+	}
+	external := func(section string, i int, id *string) {
+		if id != nil && !limits.ValidExternalID(*id) {
+			bad("%s[%d].external_id", "invalid", section, i)
+		}
+	}
 	kind := map[string]ledger.Kind{}
 	for i, a := range d.Accounts {
 		kind[a.Key] = a.Kind
-		if !ledger.ValidSubtype(a.Kind, a.Subtype) {
+		switch {
+		case a.Kind != ledger.Cash && a.Kind != ledger.Investment:
+			bad("accounts[%d].kind", "invalid", i)
+		case !ledger.ValidSubtype(a.Kind, a.Subtype):
 			bad("accounts[%d].subtype", "invalid", i)
 		}
-		if a.Name == "" {
+		if !limits.ValidName(a.Name) {
 			bad("accounts[%d].name", "invalid", i)
 		}
+		look("accounts", i, a.Color, a.Icon)
 		if !ledger.ValidAmount(a.OpeningBalance) {
 			bad("accounts[%d].opening_balance", "out_of_range", i)
 		}
@@ -270,12 +295,13 @@ func Validate(d Document) []Problem {
 		if !ok {
 			bad("categories[%d].system_key", "invalid", i)
 		}
-		if c.Name == "" {
+		if !limits.ValidName(c.Name) {
 			bad("categories[%d].name", "invalid", i)
 		}
+		look("categories", i, c.Color, c.Icon)
 	}
 	for i, m := range d.Merchants {
-		if m.Name == "" {
+		if !limits.ValidName(m.Name) {
 			bad("merchants[%d].name", "invalid", i)
 		}
 	}
@@ -284,6 +310,9 @@ func Validate(d Document) []Problem {
 		ref(accounts, &k, "valuations[%d].account_key", i)
 		if kind[k] == ledger.Cash {
 			bad("valuations[%d].account_key", "valuation_on_cash_account", i)
+		}
+		if !ledger.ValidAmount(v.Value) {
+			bad("valuations[%d].value", "out_of_range", i)
 		}
 	}
 	for i, t := range d.Transactions {
@@ -294,6 +323,9 @@ func Validate(d Document) []Problem {
 		if t.Amount == 0 || !ledger.ValidAmount(t.Amount) {
 			bad("transactions[%d].amount", "invalid", i)
 		}
+		text("transactions", i, "description", t.Description, limits.DescriptionLength)
+		text("transactions", i, "note", t.Note, limits.NoteLength)
+		external("transactions", i, t.ExternalID)
 	}
 	for i, t := range d.Transfers {
 		from, to := t.FromAccountKey, t.ToAccountKey
@@ -308,6 +340,8 @@ func Validate(d Document) []Problem {
 		if t.Amount <= 0 || t.Fee < 0 || !ledger.ValidAmount(t.Amount) || !ledger.ValidAmount(t.Fee) {
 			bad("transfers[%d].amount", "invalid", i)
 		}
+		text("transfers", i, "note", t.Note, limits.NoteLength)
+		external("transfers", i, t.ExternalID)
 	}
 	for i, s := range d.Series {
 		k := s.AccountKey
@@ -323,7 +357,10 @@ func Validate(d Document) []Problem {
 		if s.Kind == "transfer" && s.ToAccountKey == nil {
 			bad("series[%d].to_account_key", "required", i)
 		}
-		if s.EveryN < 1 || s.EveryN > 1000 || !schedule.ValidUnit(s.Unit) {
+		if s.EveryN < 1 || s.EveryN > limits.MaxEveryN {
+			bad("series[%d].every_n", "invalid", i)
+		}
+		if !schedule.ValidUnit(s.Unit) {
 			bad("series[%d].unit", "invalid", i)
 		}
 		if (s.Kind == "transfer" && s.Amount <= 0) || s.Amount == 0 || s.Fee < 0 || !ledger.ValidAmount(s.Amount) || !ledger.ValidAmount(s.Fee) {
@@ -332,6 +369,8 @@ func Validate(d Document) []Problem {
 		if s.EndDate != nil && *s.EndDate < s.StartDate {
 			bad("series[%d].end_date", "before_start", i)
 		}
+		text("series", i, "description", s.Description, limits.DescriptionLength)
+		text("series", i, "note", s.Note, limits.NoteLength)
 	}
 	seenDue := map[string]bool{}
 	for i, o := range d.Occurrences {

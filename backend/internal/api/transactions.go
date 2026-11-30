@@ -5,23 +5,20 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
 const (
-	maxDescription = 200
-	maxNote        = 2000
-	maxExternalID  = 200
-	maxBatch       = 1000
-	defaultLimit   = 50
-	maxLimit       = 200
+	maxBatch     = 1000
+	defaultLimit = 50
+	maxLimit     = 200
 )
 
 func checkText(name, v string, max int) []FieldError {
-	if utf8.RuneCountInString(v) > max {
+	if limits.TooLong(v, max) {
 		return []FieldError{field(name, "too_long")}
 	}
 	return nil
@@ -63,10 +60,10 @@ func (b *transactionBody) check(create bool) []FieldError {
 	if b.Description != nil {
 		t := strings.TrimSpace(*b.Description)
 		b.Description = &t
-		fs = append(fs, checkText("description", t, maxDescription)...)
+		fs = append(fs, checkText("description", t, limits.DescriptionLength)...)
 	}
 	if b.Note != nil {
-		fs = append(fs, checkText("note", *b.Note, maxNote)...)
+		fs = append(fs, checkText("note", *b.Note, limits.NoteLength)...)
 	}
 	if b.Merchant != nil {
 		t := strings.TrimSpace(*b.Merchant)
@@ -74,16 +71,16 @@ func (b *transactionBody) check(create bool) []FieldError {
 		switch {
 		case b.MerchantID.Set:
 			fs = append(fs, field("merchant", "exclusive_with_merchant_id"))
-		case !validName(t):
+		case !limits.ValidName(t):
 			fs = append(fs, field("merchant", "invalid"))
 		}
 	}
 	return append(fs, checkExternalID(b.ExternalID.Value)...)
 }
 
-// checkExternalID: an external id is absent, or 1 to maxExternalID bytes.
+// checkExternalID: an external id is absent, or valid.
 func checkExternalID(id *string) []FieldError {
-	if id != nil && (*id == "" || len(*id) > maxExternalID) {
+	if id != nil && !limits.ValidExternalID(*id) {
 		return []FieldError{field("external_id", "invalid")}
 	}
 	return nil
@@ -352,7 +349,7 @@ func (b transferBody) apply(in store.TransferInput) (store.TransferInput, error)
 		fs = append(fs, field("fee", "negative"))
 	}
 	fs = append(fs, checkAmount("fee", in.Fee)...)
-	fs = append(fs, checkText("note", in.Note, maxNote)...)
+	fs = append(fs, checkText("note", in.Note, limits.NoteLength)...)
 	fs = append(fs, checkExternalID(in.ExternalID)...)
 	if len(fs) > 0 {
 		return in, invalid(fs...)

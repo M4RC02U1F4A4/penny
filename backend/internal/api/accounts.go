@@ -2,28 +2,16 @@ package api
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
-var (
-	colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	iconPattern  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
-)
-
-const maxName = 60
-
-// validName is a name of an account, category, merchant or token: not
-// empty, at most maxName characters.
-func validName(name string) bool { return name != "" && utf8.RuneCountInString(name) <= maxName }
-
 func checkName(name string) []FieldError {
-	if !validName(name) {
+	if !limits.ValidName(name) {
 		return []FieldError{field("name", "invalid")}
 	}
 	return nil
@@ -31,10 +19,10 @@ func checkName(name string) []FieldError {
 
 func checkLook(color, icon string) []FieldError {
 	var fs []FieldError
-	if !colorPattern.MatchString(color) {
+	if !limits.ValidColor(color) {
 		fs = append(fs, field("color", "invalid"))
 	}
-	if !iconPattern.MatchString(icon) {
+	if !limits.ValidIcon(icon) {
 		fs = append(fs, field("icon", "invalid"))
 	}
 	return fs

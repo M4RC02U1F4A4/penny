@@ -5,11 +5,10 @@ import (
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
-
-const maxEveryN = 1000
 
 // seriesBody is a new series or a PATCH of one.
 type seriesBody struct {
@@ -134,9 +133,9 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	}
 	fs = append(fs, checkAmount("amount", in.Amount)...)
 	fs = append(fs, checkAmount("fee", in.Fee)...)
-	fs = append(fs, checkText("description", in.Description, maxDescription)...)
-	fs = append(fs, checkText("note", in.Note, maxNote)...)
-	if in.EveryN < 1 || in.EveryN > maxEveryN {
+	fs = append(fs, checkText("description", in.Description, limits.DescriptionLength)...)
+	fs = append(fs, checkText("note", in.Note, limits.NoteLength)...)
+	if in.EveryN < 1 || in.EveryN > limits.MaxEveryN {
 		fs = append(fs, field("every_n", "invalid"))
 	}
 	if !schedule.ValidUnit(in.Unit) {
@@ -145,7 +144,7 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	if in.EndDate != nil && *in.EndDate < in.StartDate {
 		fs = append(fs, field("end_date", "before_start"))
 	}
-	if in.MerchantName != nil && !validName(*in.MerchantName) {
+	if in.MerchantName != nil && !limits.ValidName(*in.MerchantName) {
 		fs = append(fs, field("merchant", "invalid"))
 	}
 	if len(fs) > 0 {

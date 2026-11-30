@@ -1,8 +1,15 @@
 // Package limits is how much one user may have, and how much one export
 // document may carry: generous bounds, far above what a person keeps by
 // hand, that keep every list, report and import of a user within a
-// reasonable amount of work and memory.
+// reasonable amount of work and memory. It also holds the shape of the
+// values both the API and the import accept: the length of a text, the
+// form of a colour or an icon.
 package limits
+
+import (
+	"regexp"
+	"unicode/utf8"
+)
 
 // Rows one user may have, and one export document (which is one user's
 // data) may carry. Categories count the system ones.
@@ -23,3 +30,36 @@ const (
 	Transfers    = 100_000
 	Occurrences  = 200_000
 )
+
+// Lengths of texts: names, descriptions and notes in characters, external
+// ids in bytes.
+const (
+	NameLength        = 60
+	DescriptionLength = 200
+	NoteLength        = 2000
+	ExternalIDLength  = 200
+)
+
+// MaxEveryN is the longest interval of a recurring series, in its units.
+const MaxEveryN = 1000
+
+var (
+	colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	iconPattern  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+)
+
+// ValidName is a name of an account, category, merchant or token: not
+// empty, at most NameLength characters.
+func ValidName(s string) bool { return s != "" && utf8.RuneCountInString(s) <= NameLength }
+
+// TooLong reports a text of more than max characters.
+func TooLong(s string, max int) bool { return utf8.RuneCountInString(s) > max }
+
+// ValidExternalID is an external id of 1 to ExternalIDLength bytes.
+func ValidExternalID(s string) bool { return s != "" && len(s) <= ExternalIDLength }
+
+// ValidColor is a colour as #rrggbb.
+func ValidColor(s string) bool { return colorPattern.MatchString(s) }
+
+// ValidIcon is an icon name: lowercase letters, digits and dashes.
+func ValidIcon(s string) bool { return iconPattern.MatchString(s) }
