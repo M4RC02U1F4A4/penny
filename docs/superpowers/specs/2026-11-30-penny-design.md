@@ -448,9 +448,9 @@ To check while reading; each stands until the maintainer says otherwise.
 14. **"Messo da parte" = income − expenses**, of which the invested part is
     shown beside it.
 15. **SQLite only**, Postgres-friendly SQL, no Postgres target.
-16. **The Sure converter** writes a Penny export document, lives in the
-    repository, generic and tested on invented data, last part of the first
-    version.
+16. ~~**The Sure converter**~~ — dropped by the maintainer (2026-11-30): the
+    move from Sure is done once, live, at the migration (see "Moving from
+    Sure").
 17. **"Spese di gestione" also appear among the expenses**, in their own
     system category, so the cash flow balances and they show in the
     Sankey. Only transfer fees go there: an investment account's own fees,
@@ -471,14 +471,12 @@ To check while reading; each stands until the maintainer says otherwise.
 
 ## Moving from Sure
 
-The maintainer's existing history comes from Sure, once. A converter reads
-Sure's export and writes a **Penny export document**, which `POST /import`
-loads into an empty user: no extra API is needed, and transfers, opening
-balances, valuations and recurring series all travel in that one format.
-It lives in this repository as `cmd/penny-from-sure`, is generic, and is
-tested only on an invented Sure export (rule zero). It runs on the
-maintainer's machine against their own file; the file and its output never
-enter the repository. It is the last part of the first version.
+The maintainer's existing history comes from Sure, once. There is no
+converter in this repository (maintainer, 2026-11-30): the move is done
+live at the migration, outside the repository, through the public API
+(`POST /import` of a Penny export document into an empty user, or the
+ordinary endpoints). Sure's export and anything derived from it never
+enter the repository (rule zero).
 
 ## Left to the builder
 

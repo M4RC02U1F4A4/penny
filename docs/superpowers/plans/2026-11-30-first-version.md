@@ -989,6 +989,10 @@ from oggi-non-posso)
 
 ## Part 10 — Converter from Sure
 
+**Dropped by the maintainer (2026-11-30):** the move from Sure is done live
+at the migration, through the public API. The converter written for this
+part was removed; the task below stays as the record of what was planned.
+
 ### Task 35: `penny-from-sure`
 
 **Files:** Create `backend/internal/sure/` (reader, mapping, tests),
