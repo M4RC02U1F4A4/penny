@@ -27,15 +27,21 @@ export function chartRangeLabel(r: ChartRange): string {
   return r.startsWith('y') ? it.chartRange.year(r.slice(1)) : it.chartRange.labels[r]!
 }
 
-/** Five labels along the axis: days for a short range, months otherwise. */
+/** The first of the month that starts nearest to a date. */
+function nearestMonthStart(date: string): string {
+  const start = startOfMonth(date)
+  const next = addMonths(start, 1)
+  return daysBetween(start, date) <= daysBetween(date, next) ? start : next
+}
+
+/** Five labels along the axis, at 0, 25, 50, 75 and 100% of its days: days
+ * for a short range; otherwise the ends' months, and between them the month
+ * that starts nearest to each quarter. */
 export function axisLabels(from: string, to: string): string[] {
   const days = daysBetween(from, to)
-  if (days <= 62) return [0, 1, 2, 3, 4].map((i) => formatDayMonth(addDays(from, Math.round((days * i) / 4))))
-  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
-  return [0, 1, 2, 3, 4].map((i) => {
-    const d = addMonths(from, Math.round((months * i) / 4))
-    return i === 0 || i === 4 ? shortMonth(d, true) : shortMonth(d)
-  })
+  const at = (i: number) => addDays(from, Math.round((days * i) / 4))
+  if (days <= 62) return [0, 1, 2, 3, 4].map((i) => formatDayMonth(at(i)))
+  return [0, 1, 2, 3, 4].map((i) => (i === 0 || i === 4 ? shortMonth(at(i), true) : shortMonth(nearestMonthStart(at(i)))))
 }
 
 function load(now: string): ChartRange {
