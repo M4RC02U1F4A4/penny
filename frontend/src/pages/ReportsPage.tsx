@@ -3,12 +3,11 @@ import { Download } from 'lucide-react'
 import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
-import { PeriodPicker, periodLabel, periodRange, type PeriodValue } from '../components/period'
+import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState } from '../components/period'
 import { Sankey, type DrawnNode } from '../components/charts/Sankey'
 import { it } from '../i18n/it'
 import { csvAmount, csvBlob, toCSV } from '../lib/csv'
 import { downloadFile } from '../lib/download'
-import { today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { Page } from './panels'
 import { usePhone } from '../lib/usePhone'
@@ -150,7 +149,7 @@ export function ReportsPage() {
   // cleared when it changes or goes, so the button never saves another's.
   const [csv, setCSV] = useState<(() => string) | null>(null)
   const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
-  const [period, setPeriod] = useState<PeriodValue>({ kind: 'year', value: today().slice(0, 4) })
+  const [period, setPeriod] = usePeriodState(currentYear)
   const range = periodRange(period)
   const data = useCashflow(range).data
   const categories = useCategories().data ?? []

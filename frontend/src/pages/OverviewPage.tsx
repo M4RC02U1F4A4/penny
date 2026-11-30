@@ -1,7 +1,7 @@
 import { type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeftRight, Plus } from 'lucide-react'
-import { useAccounts, useCategories, useCategoryReport, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
+import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
 import type { Account, Category, CategoryRow, Series, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { Money } from '../components/Money'
@@ -20,8 +20,7 @@ import '../styles/overview.css'
 function NetWorthCard() {
   const now = today()
   const [range, setRange] = useChartRange(now)
-  const accounts = useAccounts(true).data
-  const first = accounts?.reduce<string | undefined>((m, a) => (!m || a.opening_date < m ? a.opening_date : m), undefined)
+  const first = useFirstOpening()
   const win = chartWindow(range, now, first)
   const points = useNetWorth({ from: win.from, to: win.to }).data ?? []
   const prevEnd = endOfMonth(addMonths(now, -1))

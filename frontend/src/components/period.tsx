@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Calendar, ChevronDown } from 'lucide-react'
-import { MONTHS, endOfMonth, today } from '../lib/dates'
+import { useFirstOpening } from '../api/queries'
+import { MONTHS, addMonths, endOfMonth, today } from '../lib/dates'
 
 /** A month ("2026-11") or a year ("2026"). */
 export type PeriodValue = { kind: 'month' | 'year'; value: string }
@@ -17,21 +18,45 @@ export function periodLabel(p: PeriodValue): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${y}`
 }
 
-const Ctx = createContext<{ period: PeriodValue; setPeriod: (p: PeriodValue) => void } | null>(null)
+export const currentMonth = (): PeriodValue => ({ kind: 'month', value: today().slice(0, 7) })
+export const currentYear = (): PeriodValue => ({ kind: 'year', value: today().slice(0, 4) })
 
+/** The period shown: the one picked, or the current one (null), which
+ * follows today, so a page left open rolls over with the month or year. */
+export function followToday(chosen: PeriodValue | null, current: PeriodValue): PeriodValue {
+  return chosen ?? current
+}
+
+/** What to keep of a pick: null when it is the current period. */
+export function keepPick(p: PeriodValue, current: PeriodValue): PeriodValue | null {
+  return p.kind === current.kind && p.value === current.value ? null : p
+}
+
+/** A period of a page of its own, the current one by default. */
+export function usePeriodState(current: () => PeriodValue): [PeriodValue, (p: PeriodValue) => void] {
+  const [chosen, setChosen] = useState<PeriodValue | null>(null)
+  return [followToday(chosen, current()), (p) => setChosen(keepPick(p, current()))]
+}
+
+const Ctx = createContext<{ chosen: PeriodValue | null; setChosen: (p: PeriodValue | null) => void } | null>(null)
+
+/** The period shared by Panoramica and Movimenti: the current month by
+ * default. */
 export function PeriodProvider({ children }: { children: ReactNode }) {
-  const [period, setPeriod] = useState<PeriodValue>({ kind: 'month', value: today().slice(0, 7) })
-  return <Ctx.Provider value={{ period, setPeriod }}>{children}</Ctx.Provider>
+  const [chosen, setChosen] = useState<PeriodValue | null>(null)
+  return <Ctx.Provider value={{ chosen, setChosen }}>{children}</Ctx.Provider>
 }
 
 export function usePeriod() {
   const c = useContext(Ctx)
   if (!c) throw new Error('usePeriod outside PeriodProvider')
-  return c
+  // Read at each render of the page, so the current month follows today.
+  return { period: followToday(c.chosen, currentMonth()), setPeriod: (p: PeriodValue) => c.setChosen(keepPick(p, currentMonth())) }
 }
 
-/** The "Novembre 2026" button: months of this and last year, and years. */
-export function PeriodPicker({ value, onChange, years = 4 }: { value: PeriodValue; onChange: (p: PeriodValue) => void; years?: number }) {
+/** The "Novembre 2026" button: months of this and last year, and every year
+ * from the first account's on. */
+export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange: (p: PeriodValue) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -44,15 +69,9 @@ export function PeriodPicker({ value, onChange, years = 4 }: { value: PeriodValu
   }, [open])
   const now = today()
   const y = Number(now.slice(0, 4))
-  const m = Number(now.slice(5, 7))
-  const months: PeriodValue[] = []
-  for (let i = 0; i < 18; i++) {
-    const total = y * 12 + (m - 1) - i
-    const yy = Math.floor(total / 12)
-    const mm = (total % 12) + 1
-    months.push({ kind: 'month', value: `${yy}-${String(mm).padStart(2, '0')}` })
-  }
-  const yearList: PeriodValue[] = Array.from({ length: years }, (_, i) => ({ kind: 'year', value: String(y - i) }))
+  const first = Math.min(y, Number((useFirstOpening() ?? now).slice(0, 4)))
+  const months: PeriodValue[] = Array.from({ length: 18 }, (_, i) => ({ kind: 'month', value: addMonths(now, -i).slice(0, 7) }))
+  const yearList: PeriodValue[] = Array.from({ length: y - first + 1 }, (_, i) => ({ kind: 'year', value: String(y - i) }))
   const pick = (p: PeriodValue) => {
     onChange(p)
     setOpen(false)

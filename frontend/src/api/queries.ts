@@ -54,6 +54,11 @@ export const useAuthConfig = () =>
 export const useAccounts = (archived = false) =>
   useQuery({ queryKey: ['accounts', archived], queryFn: () => get<{ items: Account[] }>('/accounts' + qs({ archived })).then((r) => r.items) })
 
+/** The opening date of the oldest account, archived ones included. */
+export function useFirstOpening(): string | undefined {
+  return useAccounts(true).data?.reduce<string | undefined>((m, a) => (!m || a.opening_date < m ? a.opening_date : m), undefined)
+}
+
 export const useCategories = () =>
   useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items) })
 
