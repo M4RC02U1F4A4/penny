@@ -171,7 +171,30 @@ can only point at its owner's account, category and merchant.
 - **Transaction**: account, date, signed amount, description, optional
   category, optional merchant, optional note, `needs_review` flag,
   optional `external_id`, `capital_flow` flag, optional
-  `fee_cost_account_id`.
+  `fee_cost_account_id`, optional cashback.
+- **Cashback** (issue #110, maintainer's choices): an expense of a cash
+  account can carry a cashback, a percentage (`cashback_bp`, basis points)
+  and the account it goes to (`cashback_account_id`, any account, the same
+  one included). The server keeps one linked transaction for it, like the
+  legs of a transfer: |expense| × percentage rounded half up to the cent
+  (none when it rounds to 0), the expense's date, category Cashback,
+  description "Cashback", on that account, a capital flow when the
+  account is an investment (so it is income and money paid in, never
+  gain). It follows its expense (amount, date, percentage, account), goes
+  when the expense goes or loses its cashback, and is read-only on its
+  own (`cashback_read_only`). The panel shows a "Cashback" switch on an
+  expense of a cash account, with percentage, account and the computed
+  amount; it proposes the percentage and account of the last expense
+  with cashback of the same paying account (list filter `cashback=true`).
+  The lists nest the cashback under its expense when both are there, and
+  clicking it opens the expense. The export keeps the two fields on the
+  expense and leaves the linked transaction out; import makes it again.
+- **The category field** of the movement and series panels is searched by
+  typing (issue #111): the menu filters categories by name, ignoring case
+  and accents; a parent that matches brings its subcategories, a
+  subcategory that matches shows its parent beside it. Arrows and Enter
+  pick, Escape closes; with nothing typed it lists everything, parents
+  before their subcategories.
 - `fee_cost_account_id` (issue #107) names the investment whose
   management cost a transaction of a cash account is: a deposit's yearly
   fee or a stamp duty charged on the current account without any
@@ -250,8 +273,9 @@ can only point at its owner's account, category and merchant.
   "automatica" badge. Their name and place are fixed: they cannot be
   renamed, deleted, moved to another parent or given subcategories of
   one's own; colour, icon and order can change. They carry a stable key (`system_key`), so the server finds
-  them by key, never by name. Two of them, both assigned by the server
-  only and never picked by hand, so they always mean exactly that:
+  them by key, never by name. Three of them; the first two are assigned by
+  the server only and never picked by hand, so they always mean exactly
+  that:
   - **Investimenti** (`investments`): the top category of the money that
     goes into investments. It takes no subcategory but the next one.
   - **Spese di gestione** (`investment_fees`), under Investimenti: the
@@ -260,6 +284,12 @@ can only point at its owner's account, category and merchant.
     #107). The movement panel offers it on a cash account, where choosing
     it asks "Di quale investimento"; the API takes the cost account, not
     the category.
+  - **Cashback** (`cashback`), top level, issue #110: the category of the
+    cashback kept for an expense. Unlike the two above it can also be
+    picked by hand, for a lump-sum cashback not tied to one expense. An
+    installation older than it keeps the ordinary top-level category the
+    user named "Cashback" (case aside), which becomes the system one with
+    its movements; an export from before it imports the same way.
 
   "Commissioni" (`fees`) was a third one until issue #15. An existing
   installation loses it when it upgrades: deleted if unused, otherwise
@@ -528,7 +558,9 @@ To check while reading; each stands until the maintainer says otherwise.
 18. **Which system categories, and how strict**: "Investimenti" with
     "Spese di gestione" under it, both server only, never picked by hand
     (issue #15; "Commissioni" dropped); Spese di gestione is chosen in the
-    panel only as a management cost of a named investment (issue #107). Name and place fixed; colour, icon
+    panel only as a management cost of a named investment (issue #107).
+    Cashback (issue #110) is the third, top level, assignable by hand too.
+    Name and place fixed; colour, icon
     and order editable; no other subcategories. The system categories
     themselves were the maintainer's request.
 

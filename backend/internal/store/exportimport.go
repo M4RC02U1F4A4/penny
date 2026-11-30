@@ -92,7 +92,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		}
 		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
 
-		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL ORDER BY t.date, t.id`, userID)
+		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL AND t.cashback_of IS NULL ORDER BY t.date, t.id`, userID)
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,8 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 			doc.Transactions = append(doc.Transactions, exportdoc.Transaction{Key: transactions.add(t.ID), AccountKey: accounts.must(t.AccountID),
 				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
 				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID,
-				CapitalFlow: t.CapitalFlow, FeeCostAccountKey: accounts.of(t.FeeCostAccountID)})
+				CapitalFlow: t.CapitalFlow, FeeCostAccountKey: accounts.of(t.FeeCostAccountID),
+				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID)})
 		}
 
 		trs, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
@@ -255,6 +256,21 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				}
 				continue
 			}
+			// A top-level category named like a system category that adopts
+			// one (Cashback, in a document from before it was a system
+			// category) is that system category, as on upgrade.
+			if adopted := adoptedBy(c.Name); adopted != "" && c.ParentKey == nil {
+				sysID, err := categoryBySystemKey(ctx, tx, userID, adopted)
+				if err != nil {
+					return wrap("categories", i, err)
+				}
+				set("c", c.Key, sysID)
+				if _, err := tx.ExecContext(ctx, `UPDATE categories SET color = $1, icon = $2, sort_order = $3 WHERE id = $4`,
+					c.Color, c.Icon, c.SortOrder, sysID); err != nil {
+					return err
+				}
+				continue
+			}
 			set("c", c.Key, NewID())
 			name := c.Name
 			if systemNames[key(name)] {
@@ -285,7 +301,8 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			review := t.NeedsReview
 			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: get("a", t.AccountKey), Date: t.Date, Amount: t.Amount,
 				Description: t.Description, CategoryID: opt("c", t.CategoryKey), MerchantID: opt("m", t.MerchantKey), Note: t.Note,
-				NeedsReview: &review, ExternalID: t.ExternalID, CapitalFlow: t.CapitalFlow, FeeCostAccountID: opt("a", t.FeeCostAccountKey)})
+				NeedsReview: &review, ExternalID: t.ExternalID, CapitalFlow: t.CapitalFlow, FeeCostAccountID: opt("a", t.FeeCostAccountKey),
+				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey)})
 			if err := wrap("transactions", i, err); err != nil {
 				return err
 			}

@@ -38,6 +38,8 @@ type transactionBody struct {
 	ExternalID  optional[string] `json:"external_id"`
 	CapitalFlow *bool            `json:"capital_flow"`
 	FeeCost     optional[string] `json:"fee_cost_account_id"`
+	CashbackBP  optional[int]    `json:"cashback_bp"`
+	CashbackTo  optional[string] `json:"cashback_account_id"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -77,6 +79,9 @@ func (b *transactionBody) check(create bool) []FieldError {
 			fs = append(fs, field("merchant", "invalid"))
 		}
 	}
+	if v := b.CashbackBP.Value; v != nil && (*v < 1 || *v > store.MaxCashbackBP) {
+		fs = append(fs, field("cashback_bp", "invalid"))
+	}
 	return append(fs, checkExternalID(b.ExternalID.Value)...)
 }
 
@@ -94,6 +99,7 @@ func (b *transactionBody) input() store.TransactionInput {
 		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
+		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value,
 	}
 	if b.Description != nil {
 		in.Description = *b.Description
@@ -189,6 +195,7 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		MerchantSet: b.MerchantID.Set, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		Note: b.Note, NeedsReview: b.NeedsReview, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
+		CashbackSet: b.CashbackBP.Set, CashbackBP: b.CashbackBP.Value, CashbackAccountSet: b.CashbackTo.Set, CashbackAccountID: b.CashbackTo.Value,
 	})
 	if err != nil {
 		return err
@@ -243,13 +250,18 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller
 	}
 	f.From = dateParam(r, "from", &fs)
 	f.To = dateParam(r, "to", &fs)
-	switch q.Get("needs_review") {
-	case "":
-	case "true", "false":
-		v := q.Get("needs_review") == "true"
-		f.NeedsReview = &v
-	default:
-		fs = append(fs, field("needs_review", "invalid"))
+	for _, flag := range []struct {
+		name string
+		dst  **bool
+	}{{"needs_review", &f.NeedsReview}, {"cashback", &f.Cashback}} {
+		switch q.Get(flag.name) {
+		case "":
+		case "true", "false":
+			v := q.Get(flag.name) == "true"
+			*flag.dst = &v
+		default:
+			fs = append(fs, field(flag.name, "invalid"))
+		}
 	}
 	switch f.Kind {
 	case "", store.KindExpense, store.KindIncome, store.KindTransfer:

@@ -99,7 +99,10 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   }
   const cat = categories.find((c) => c.id === t.category_id)
   const title = t.merchant_name || t.description || it.tx.uncategorised
-  const sub = invest
+  // A cashback (issue #110): under its expense when that is here too.
+  const sub = t.cashback_of
+    ? [invest ? formatDayMonth(t.date, year) : null, nested ? it.tx.cashbackOfAbove : it.tx.cashbackOfExpense].filter(Boolean).join(' · ')
+    : invest
     ? [
         formatDayMonth(t.date, year),
         t.capital_flow
@@ -114,7 +117,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
       ? t.description || t.note
       : t.note
   return (
-    <button type="button" className="tx acc-tx" onClick={onOpen}>
+    <button type="button" className={`tx acc-tx ${t.cashback_of && nested ? 'fee nested' : ''}`} onClick={onOpen}>
       {cat ? (
         <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
       ) : (

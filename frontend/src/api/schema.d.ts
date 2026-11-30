@@ -1498,6 +1498,8 @@ export interface paths {
                     from?: string;
                     to?: string;
                     needs_review?: boolean;
+                    /** @description true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not */
+                    cashback?: boolean;
                     kind?: "expense" | "income" | "transfer";
                     /** @description text in description, merchant or note */
                     q?: string;
@@ -2739,7 +2741,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -2870,10 +2872,10 @@ export interface components {
             icon: string;
             parent_id: string | null;
             /**
-             * @description Investimenti and its subcategory Spese di gestione: assigned by the server only (Spese di gestione to the fee of a transfer with an investment and to a transaction with fee_cost_account_id), never through category_id, and no other subcategory goes under them
+             * @description Investimenti and its subcategory Spese di gestione: assigned by the server only (Spese di gestione to the fee of a transfer with an investment and to a transaction with fee_cost_account_id), never through category_id, and no other subcategory goes under them. Cashback: the category of the cashback the server keeps for an expense, and assignable by hand too
              * @enum {string|null}
              */
-            system_key: "investments" | "investment_fees" | null;
+            system_key: "investments" | "investment_fees" | "cashback" | null;
             sort_order: number;
             transaction_count: number;
             /** Format: date */
@@ -2915,6 +2917,14 @@ export interface components {
             capital_flow: boolean;
             /** @description the investment whose management cost this transaction of a cash account is: not an expense, part of investment_fees and of that account's fees; the category is then Spese di gestione */
             fee_cost_account_id: string | null;
+            /** @description the cashback of this expense, in basis points (150 = 1,5 %) */
+            cashback_bp: number | null;
+            /** @description the account the cashback of this expense goes to */
+            cashback_account_id: string | null;
+            /** @description the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded half up to the cent (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment */
+            cashback_transaction_id: string | null;
+            /** @description on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense */
+            cashback_of: string | null;
             transfer_id: string | null;
             /** @enum {string|null} */
             leg: "out" | "in" | "fee" | null;
@@ -2944,6 +2954,10 @@ export interface components {
             capital_flow?: boolean;
             /** @description an investment account: the transaction (of a cash account, fee_cost_on_investment_account otherwise) is its management cost (fee_cost_not_investment when it is not an investment). The server sets the category to Spese di gestione; another category_id is category_not_assignable. Null clears it and, without a new category_id, the category too */
             fee_cost_account_id?: string | null;
+            /** @description a cashback on this expense, in basis points, with cashback_account_id (cashback_account_required otherwise). Only on an expense of a cash account (cashback_not_expense). Null takes it off, and its transaction with it */
+            cashback_bp?: number | null;
+            /** @description the account the cashback goes to: any account of the user, the same one included */
+            cashback_account_id?: string | null;
         };
         Transfer: {
             id: string;
@@ -3134,8 +3148,11 @@ export interface components {
                 color?: string;
                 icon?: string;
                 parent_key?: string | null;
-                /** @enum {string|null} */
-                system_key?: "investments" | "investment_fees" | "fees" | null;
+                /**
+                 * @description a top-level ordinary category named Cashback, from a document older than the system one, comes in as the system Cashback
+                 * @enum {string|null}
+                 */
+                system_key?: "investments" | "investment_fees" | "cashback" | "fees" | null;
                 sort_order?: number;
             }[];
             merchants: {
@@ -3164,6 +3181,10 @@ export interface components {
                 capital_flow?: boolean;
                 /** @description left out when null; the investment whose management cost the transaction is */
                 fee_cost_account_key?: string;
+                /** @description left out when null; the transaction kept for the cashback is not in the document, import makes it */
+                cashback_bp?: number;
+                /** @description left out when null */
+                cashback_account_key?: string;
             }[];
             transfers: {
                 key: string;
@@ -3441,6 +3462,10 @@ export interface components {
                  *       "external_id": null,
                  *       "capital_flow": false,
                  *       "fee_cost_account_id": null,
+                 *       "cashback_bp": null,
+                 *       "cashback_account_id": null,
+                 *       "cashback_transaction_id": null,
+                 *       "cashback_of": null,
                  *       "transfer_id": null,
                  *       "leg": null,
                  *       "kind": "expense",

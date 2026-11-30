@@ -97,6 +97,11 @@ type Transaction struct {
 	// FeeCostAccountKey makes the transaction the management cost of that
 	// investment; left out when null, like CapitalFlow.
 	FeeCostAccountKey *string `json:"fee_cost_account_key,omitempty"`
+	// CashbackBP and CashbackAccountKey give the expense a cashback; the
+	// transaction kept for it is not in the document, import makes it.
+	// Left out when null.
+	CashbackBP         *int    `json:"cashback_bp,omitempty"`
+	CashbackAccountKey *string `json:"cashback_account_key,omitempty"`
 }
 
 type Transfer struct {
@@ -290,7 +295,7 @@ func Validate(d Document) []Problem {
 		switch key := system[c.Key]; key {
 		case "":
 			ok = parentSystem == ""
-		case ledger.KeyInvestments, LegacyKeyFees:
+		case ledger.KeyInvestments, ledger.KeyCashback, LegacyKeyFees:
 			ok = c.ParentKey == nil
 		case ledger.KeyInvestmentFees:
 			ok = c.ParentKey == nil || parentSystem == ledger.KeyInvestments
@@ -325,6 +330,11 @@ func Validate(d Document) []Problem {
 		ref(accounts, &k, "transactions[%d].account_key", i)
 		ref(categories, t.CategoryKey, "transactions[%d].category_key", i)
 		ref(merchants, t.MerchantKey, "transactions[%d].merchant_key", i)
+		ref(accounts, t.FeeCostAccountKey, "transactions[%d].fee_cost_account_key", i)
+		ref(accounts, t.CashbackAccountKey, "transactions[%d].cashback_account_key", i)
+		if t.CashbackBP != nil && (*t.CashbackBP < 1 || *t.CashbackBP > 10000) {
+			bad("transactions[%d].cashback_bp", "invalid", i)
+		}
 		if t.Amount == 0 || !ledger.ValidAmount(t.Amount) {
 			bad("transactions[%d].amount", "invalid", i)
 		}

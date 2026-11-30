@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useLocation } from 'react-router'
 import { TopBar } from '../components/Shell'
 import type { Transaction } from '../api/types'
+import { get } from '../api/client'
 import { TransactionPanel, type Preset } from './TransactionPanel'
 
 type PanelState = { kind: 'transaction'; tx: Transaction | null; preset?: Preset } | { kind: 'custom'; node: ReactNode } | null
@@ -25,10 +26,17 @@ function usePanelCtx() {
 }
 
 /** Opens the transaction panel: an existing transaction (or transfer leg),
- * or a new one (null), possibly preset. */
+ * or a new one (null), possibly preset. A cashback opens its expense: it
+ * changes only there (issue #110). */
 export function useTransactionPanel() {
   const { set } = usePanelCtx()
-  return (tx: Transaction | null, preset?: Preset) => set({ kind: 'transaction', tx, preset })
+  return (tx: Transaction | null, preset?: Preset) => {
+    if (tx?.cashback_of) {
+      void get<Transaction>(`/transactions/${tx.cashback_of}`).then((e) => set({ kind: 'transaction', tx: e }))
+      return
+    }
+    set({ kind: 'transaction', tx, preset })
+  }
 }
 
 export function useCustomPanel() {

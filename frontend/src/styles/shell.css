@@ -87,6 +87,14 @@
 .combo-menu button:hover, .combo-menu button[aria-selected='true'] { background: var(--inset); }
 .combo-menu svg { width: 14px; height: 14px; color: var(--s); }
 .combo-menu small { margin-left: auto; color: var(--t); font-size: 11px; }
+.cat-combo > .dot { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.cat-combo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.cat-combo .input.with-dot { padding-left: 30px; }
+.cat-menu { max-height: 280px; overflow-y: auto; }
+.cat-menu button { flex: none; }
+.cat-menu button.child { padding-left: 26px; }
+.cat-menu mark { background: none; color: inherit; font-weight: 600; }
+.cat-none { padding: 8px; color: var(--t); font-size: 13px; }
 .input.big-amount { height: 54px; font-size: 22px; font-weight: 600; }
 .panel-hint { font-size: 12px; color: var(--t); max-width: 180px; line-height: 1.4; }
 .seg.wide svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }

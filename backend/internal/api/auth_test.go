@@ -296,7 +296,10 @@ func TestNewUserHasSystemCategories(t *testing.T) {
 	if investments.Name != "Investimenti" || investments.ParentID != nil || fees.Name != "Spese di gestione" || fees.ParentID == nil || *fees.ParentID != investments.ID {
 		t.Fatalf("system categories: %+v %+v", investments, fees)
 	}
-	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 2 {
+	if cb := alice.systemCategory("cashback"); cb.Name != "Cashback" || cb.ParentID != nil {
+		t.Fatalf("cashback: %+v", cb)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 3 {
 		t.Fatalf("%d categories", n)
 	}
 }

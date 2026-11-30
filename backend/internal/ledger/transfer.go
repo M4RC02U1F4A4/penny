@@ -8,13 +8,19 @@ const (
 	To
 )
 
-// System category keys: Investimenti and its subcategory Spese di gestione.
-// The store creates the categories and finds them by these keys, never by
-// name.
+// System category keys: Investimenti and its subcategory Spese di gestione,
+// and Cashback (issue #110). The store creates the categories and finds
+// them by these keys, never by name.
 const (
 	KeyInvestments    = "investments"
 	KeyInvestmentFees = "investment_fees"
+	KeyCashback       = "cashback"
 )
+
+// Assignable says whether a system category can also be picked by hand:
+// Cashback can (a lump-sum cashback not tied to an expense), the others are
+// assigned by the server only.
+func Assignable(key string) bool { return key == KeyCashback }
 
 // FeeCost says whose cost a transfer fee is, from the kinds of the two
 // accounts (design, "Transfers"):

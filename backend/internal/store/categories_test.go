@@ -63,8 +63,45 @@ func TestSystemCategoriesUpgrade(t *testing.T) {
 			t.Fatalf("%s: %+v %+v", u, inv, fees)
 		}
 	}
-	if n := len(must(s.ListCategories(ctx, "alice"))); n != 3 {
+	if n := len(must(s.ListCategories(ctx, "alice"))); n != 4 { // and Cashback
 		t.Fatalf("alice has %d categories", n)
+	}
+}
+
+// TestCashbackAdopted: an installation older than issue #110 keeps the
+// top-level category the user named Cashback, which becomes the system one
+// with its movements; a Cashback that is a subcategory stays as it is, and
+// the system one gets " (automatica)".
+func TestCashbackAdopted(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	for _, u := range []string{"alice", "bob"} {
+		rawUser(t, s, u)
+	}
+	mustExec(t, s, `INSERT INTO categories (id, user_id, name, name_key, color, icon) VALUES
+		('alice-cb', 'alice', 'cashback', 'cashback', '#123456', 'gift'),
+		('bob-altro', 'bob', 'Entrate varie', 'entrate varie', '#123456', 'tag')`)
+	mustExec(t, s, `INSERT INTO categories (id, user_id, name, name_key, color, icon, parent_id) VALUES
+		('bob-cb', 'bob', 'Cashback', 'cashback', '#123456', 'gift', 'bob-altro')`)
+	rawAccount(t, s, "alice-card", "alice")
+	mustExec(t, s, `INSERT INTO transactions (id, user_id, account_id, date, amount, category_id, created_at, updated_at)
+		VALUES ('t1', 'alice', 'alice-card', '2026-11-30', 500, 'alice-cb', 'x', 'x')`)
+	if err := ensureAllSystemCategories(ctx, s.db); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureAllSystemCategories(ctx, s.db); err != nil { // idempotent
+		t.Fatal(err)
+	}
+	c := must(s.GetCategory(ctx, "alice", "alice-cb"))
+	if c.SystemKey == nil || *c.SystemKey != ledger.KeyCashback || c.Name != "cashback" || c.Color != "#123456" || c.TransactionCount != 1 {
+		t.Fatalf("alice: %+v", c)
+	}
+	if b := must(s.GetCategory(ctx, "bob", "bob-cb")); b.SystemKey != nil {
+		t.Fatalf("bob's subcategory adopted: %+v", b)
+	}
+	id := must(categoryBySystemKey(ctx, s.db, "bob", ledger.KeyCashback))
+	if b := must(s.GetCategory(ctx, "bob", id)); b.Name != "Cashback (automatica)" || b.ParentID != nil {
+		t.Fatalf("bob: %+v", b)
 	}
 }
 

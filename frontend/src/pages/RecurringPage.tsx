@@ -12,7 +12,8 @@ import { accountName } from '../lib/accounts'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
-import { AccountSelect, CategorySelect } from './TransactionPanel'
+import { AccountSelect } from './TransactionPanel'
+import { CategoryInput } from '../components/CategoryInput'
 import { Page, useCustomPanel } from './panels'
 import '../styles/recurring.css'
 
@@ -279,7 +280,7 @@ function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }
             <div className="row2">
               <div className="field">
                 <label htmlFor="s-cat">{it.form.category}</label>
-                <CategorySelect id="s-cat" value={category} onChange={setCategory} categories={categories} />
+                <CategoryInput id="s-cat" value={category} onChange={setCategory} categories={categories} />
                 {slot('category_id')}
               </div>
               <div className="field">

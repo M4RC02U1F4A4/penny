@@ -721,6 +721,7 @@ paths:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: needs_review, in: query, schema: { type: boolean } }
+        - { name: cashback, in: query, schema: { type: boolean }, description: "true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not" }
         - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
         - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note" }
         - { $ref: "#/components/parameters/limit" }
@@ -1447,7 +1448,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Transaction" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, capital_flow: false, fee_cost_account_id: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, capital_flow: false, fee_cost_account_id: null, cashback_bp: null, cashback_account_id: null, cashback_transaction_id: null, cashback_of: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
     Transfer:
       description: A transfer
       content:
@@ -1503,6 +1504,9 @@ components:
             - capital_flow_on_cash_account
             - fee_cost_on_investment_account
             - fee_cost_not_investment
+            - cashback_not_expense
+            - cashback_account_required
+            - cashback_read_only
             - valuation_date_taken
             - category_depth_exceeded
             - system_category_locked
@@ -1664,7 +1668,7 @@ components:
         color: { type: string }
         icon: { type: string }
         parent_id: { type: [string, "null"] }
-        system_key: { type: [string, "null"], enum: [investments, investment_fees, null], description: "Investimenti and its subcategory Spese di gestione: assigned by the server only (Spese di gestione to the fee of a transfer with an investment and to a transaction with fee_cost_account_id), never through category_id, and no other subcategory goes under them" }
+        system_key: { type: [string, "null"], enum: [investments, investment_fees, cashback, null], description: "Investimenti and its subcategory Spese di gestione: assigned by the server only (Spese di gestione to the fee of a transfer with an investment and to a transaction with fee_cost_account_id), never through category_id, and no other subcategory goes under them. Cashback: the category of the cashback the server keeps for an expense, and assignable by hand too" }
         sort_order: { type: integer }
         transaction_count: { type: integer }
         last_used: { type: [string, "null"], format: date }
@@ -1692,7 +1696,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, transfer_id, leg, kind, created_at, updated_at]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -1711,6 +1715,12 @@ components:
         fee_cost_account_id:
           type: [string, "null"]
           description: "the investment whose management cost this transaction of a cash account is: not an expense, part of investment_fees and of that account's fees; the category is then Spese di gestione"
+        cashback_bp: { type: [integer, "null"], description: "the cashback of this expense, in basis points (150 = 1,5 %)" }
+        cashback_account_id: { type: [string, "null"], description: "the account the cashback of this expense goes to" }
+        cashback_transaction_id:
+          type: [string, "null"]
+          description: "the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded half up to the cent (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment"
+        cashback_of: { type: [string, "null"], description: "on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense" }
         transfer_id: { type: [string, "null"] }
         leg: { type: [string, "null"], enum: [out, in, fee, null] }
         kind: { type: string, enum: [expense, income, transfer] }
@@ -1737,6 +1747,12 @@ components:
         fee_cost_account_id:
           type: [string, "null"]
           description: "an investment account: the transaction (of a cash account, fee_cost_on_investment_account otherwise) is its management cost (fee_cost_not_investment when it is not an investment). The server sets the category to Spese di gestione; another category_id is category_not_assignable. Null clears it and, without a new category_id, the category too"
+        cashback_bp:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 10000
+          description: "a cashback on this expense, in basis points, with cashback_account_id (cashback_account_required otherwise). Only on an expense of a cash account (cashback_not_expense). Null takes it off, and its transaction with it"
+        cashback_account_id: { type: [string, "null"], description: "the account the cashback goes to: any account of the user, the same one included" }
     Transfer:
       type: object
       required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]
@@ -1900,7 +1916,7 @@ components:
               color: { type: string }
               icon: { type: string }
               parent_key: { type: [string, "null"] }
-              system_key: { type: [string, "null"], enum: [investments, investment_fees, fees, null] }
+              system_key: { type: [string, "null"], enum: [investments, investment_fees, cashback, fees, null], description: "a top-level ordinary category named Cashback, from a document older than the system one, comes in as the system Cashback" }
               sort_order: { type: integer }
         merchants:
           type: array
@@ -1937,6 +1953,8 @@ components:
               external_id: { type: [string, "null"] }
               capital_flow: { type: boolean, description: "left out when false; absent reads as false" }
               fee_cost_account_key: { type: string, description: "left out when null; the investment whose management cost the transaction is" }
+              cashback_bp: { type: integer, minimum: 1, maximum: 10000, description: "left out when null; the transaction kept for the cashback is not in the document, import makes it" }
+              cashback_account_key: { type: string, description: "left out when null" }
         transfers:
           type: array
           items:

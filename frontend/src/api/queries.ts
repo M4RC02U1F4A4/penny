@@ -89,6 +89,7 @@ export interface TransactionFilter {
   needs_review?: boolean
   kind?: string
   q?: string
+  cashback?: boolean
 }
 
 /** A filtered list of movements, by pages; enabled false sends nothing. */

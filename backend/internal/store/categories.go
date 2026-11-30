@@ -10,14 +10,45 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
-// systemCategories are created with every user: Investimenti, and Spese di
-// gestione under it, found by their system key (package ledger), never by
-// name. Their names are fixed data of the product (the design
-// names them), not interface text: they travel in exports like any category
-// name. Both are assigned by the server only.
-var systemCategories = []struct{ key, name, color, icon, parent string }{
-	{ledger.KeyInvestments, "Investimenti", "#0d9488", "trending-up", ""},
-	{ledger.KeyInvestmentFees, "Spese di gestione", "#b45309", "settings", ledger.KeyInvestments},
+// systemCategories are created with every user: Investimenti, Spese di
+// gestione under it, and Cashback, found by their system key (package
+// ledger), never by name. Their names are fixed data of the product (the
+// design names them), not interface text: they travel in exports like any
+// category name. Investimenti and Spese di gestione are assigned by the
+// server only; Cashback can be picked by hand too (ledger.Assignable).
+// adopt: an installation older than the system category may have an
+// ordinary top-level category with its name, which becomes the system one,
+// movements and all.
+var systemCategories = []struct {
+	key, name, color, icon, parent string
+	adopt                          bool
+}{
+	{ledger.KeyInvestments, "Investimenti", "#0d9488", "trending-up", "", false},
+	{ledger.KeyInvestmentFees, "Spese di gestione", "#b45309", "settings", ledger.KeyInvestments, false},
+	{ledger.KeyCashback, "Cashback", "#10a861", "percent", "", true},
+}
+
+// adoptedBy is the key of the system category that adopts an ordinary
+// category with this name, or "".
+func adoptedBy(name string) string {
+	for _, c := range systemCategories {
+		if c.adopt && key(c.name) == key(name) {
+			return c.key
+		}
+	}
+	return ""
+}
+
+// adoptable finds the ordinary top-level category named like the system
+// category c, when c adopts one.
+func adoptable(ctx context.Context, q querier, userID, name string) (string, error) {
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT id FROM categories WHERE user_id = $1 AND name_key = $2 AND system_key IS NULL AND parent_id IS NULL`,
+		userID, key(name)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
 }
 
 // ensureSystemCategories gives a user the system categories they miss and
@@ -29,6 +60,11 @@ func ensureSystemCategories(ctx context.Context, tx *sql.Tx, userID string) erro
 	ids := map[string]string{}
 	for i, c := range systemCategories {
 		id, err := categoryBySystemKey(ctx, tx, userID, c.key)
+		if errors.Is(err, ErrNotFound) && c.adopt {
+			if id, err = adoptable(ctx, tx, userID, c.name); err == nil {
+				_, err = tx.ExecContext(ctx, `UPDATE categories SET system_key = $1 WHERE id = $2 AND user_id = $3`, c.key, id, userID)
+			}
+		}
 		if errors.Is(err, ErrNotFound) {
 			name := c.name
 			var taken int

@@ -118,8 +118,8 @@ func TestDeleteCategoryMovesTransactions(t *testing.T) {
 	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE category_id = $1`, altro.ID); n != 3 {
 		t.Fatalf("moved %d", n)
 	}
-	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 3 {
-		t.Fatalf("categories left %d (2 system + Altro)", n)
+	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 4 {
+		t.Fatalf("categories left %d (3 system + Altro)", n)
 	}
 }
 

@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useAccounts, useCategories, useMerchants, useWrite, writes } from '../api/queries'
-import type { Account, Category, Transaction } from '../api/types'
+import { useAccounts, useCategories, useMerchants, useTransactions, useWrite, writes } from '../api/queries'
+import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
+import { CategoryInput } from '../components/CategoryInput'
 import { MerchantInput } from '../components/MerchantInput'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
@@ -16,6 +17,19 @@ export interface Preset {
   kind?: Kind
   account?: string
   to?: string
+}
+
+/** "1,5" (per cent) as basis points, 1 to 10000; null when it is not one. */
+export function parsePercent(text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'))
+  if (!text.trim() || !Number.isFinite(n)) return null
+  const bp = Math.round(n * 100)
+  return bp >= 1 && bp <= 10000 ? bp : null
+}
+
+/** Basis points as the percentage typed in the field: 150 → "1,5". */
+export function percentText(bp: number): string {
+  return (bp / 100).toLocaleString('it-IT', { maximumFractionDigits: 2, useGrouping: false })
 }
 
 function amountText(cents: number): string {
@@ -45,52 +59,6 @@ export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
             {a.name}
           </option>
         ))}
-    </select>
-  )
-}
-
-/** Categories grouped under their parents; the system ones (assigned by the
- * server only) are left out, except Spese di gestione with withFees: on a
- * movement of a cash account it makes the movement the management cost of
- * an investment, and the server keeps that category. */
-export function CategorySelect({ id, value, onChange, categories, withFees }: {
-  id: string
-  value: string
-  onChange: (v: string) => void
-  categories: Category[]
-  withFees?: boolean
-}) {
-  const pickable = categories.filter((c) => !c.system_key)
-  const tops = pickable.filter((c) => !c.parent_id)
-  const fees = withFees ? categories.find((c) => c.system_key === 'investment_fees') : undefined
-  const feesParent = categories.find((c) => c.id === fees?.parent_id)
-  return (
-    <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{it.form.noCategory}</option>
-      {fees && (
-        <optgroup label={feesParent?.name ?? fees.name}>
-          <option value={fees.id}>{fees.name}</option>
-        </optgroup>
-      )}
-      {tops.map((p) => {
-        const kids = pickable.filter((c) => c.parent_id === p.id)
-        if (kids.length === 0)
-          return (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          )
-        return (
-          <optgroup key={p.id} label={p.name}>
-            <option value={p.id}>{p.name}</option>
-            {kids.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </optgroup>
-        )
-      })}
     </select>
   )
 }
@@ -125,6 +93,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [note, setNote] = useState(tr?.note ?? tx?.note ?? '')
   const [capital, setCapital] = useState(tx?.capital_flow ?? false)
   const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
+  const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
+  const [cashbackPct, setCashbackPct] = useState(tx?.cashback_bp != null ? percentText(tx.cashback_bp) : '')
+  const [cashbackTo, setCashbackTo] = useState(tx?.cashback_account_id ?? '')
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
@@ -145,6 +116,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
     const feesCat = categories.find((c) => c.system_key === 'investment_fees')
     if (kind !== 'transfer' && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
+    const withCashback = kind === 'expense' && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
+    const bp = parsePercent(cashbackPct)
+    if (withCashback && bp === null) bad.cashbackPct = fieldText('invalid')
+    if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
     if (!date) bad.date = fieldText('required')
     setLocal(bad)
     if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
@@ -178,6 +153,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       needs_review: false,
       capital_flow: invest && capital,
       fee_cost_account_id: isCost ? feeCost || null : null,
+      cashback_bp: withCashback ? bp : null,
+      cashback_account_id: withCashback ? cashbackTo : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
@@ -201,11 +178,24 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const cashAccount = fromAcc?.kind === 'cash'
   const isCost = cashAccount && cat?.system_key === 'investment_fees'
   const investments = accounts.filter((a) => a.kind === 'investment')
+  // Cashback (issue #110): on an expense of a cash account; the last
+  // expense with a cashback of the same account gives its defaults.
+  const canCashback = kind === 'expense' && cashAccount && !tr
+  const lastCashback = useTransactions({ account, cashback: true }, 1, canCashback && !!account).data?.pages[0]?.items[0]
+  const cashbackBP = parsePercent(cashbackPct)
+  const cents = parseEuro(amount)
+  const cashbackCents = cashbackBP !== null && cents ? Math.floor((Math.abs(cents) * cashbackBP + 5000) / 10000) : null
+  const cashbackDest = allAccounts.find((a) => a.id === cashbackTo)
+  const toggleCashback = (on: boolean) => {
+    setCashbackOn(on)
+    if (on && !cashbackPct && lastCashback?.cashback_bp) setCashbackPct(percentText(lastCashback.cashback_bp))
+    if (on && !cashbackTo) setCashbackTo(lastCashback?.cashback_account_id ?? account)
+  }
   // The fields with a place for their error on this form.
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
@@ -334,7 +324,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>
             <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
-              <CategorySelect
+              <CategoryInput
                 id="tp-cat"
                 value={category}
                 onChange={(v) => {
@@ -350,6 +340,39 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 <AccountSelect id="tp-costof" value={feeCost} onChange={setFeeCost} accounts={investments} all={allAccounts} />
                 <small className="muted field-help">{it.form.costOfHelp}</small>
               </Field>
+            )}
+            {canCashback && (
+              <>
+                <label className="toggle-row">
+                  <input type="checkbox" role="switch" className="switch" checked={cashbackOn} onChange={(e) => toggleCashback(e.target.checked)} />
+                  <span>
+                    <b>{it.form.cashback}</b>
+                    <small className="muted">{it.form.cashbackHelp}</small>
+                  </span>
+                </label>
+                {cashbackOn && (
+                  <div className="cashback-box">
+                    <div className="row2">
+                      <Field label={it.form.cashbackPct} htmlFor="tp-cbpct" error={fieldErr('cashback_bp') ?? local.cashbackPct}>
+                        <span className="pct-input">
+                          <input id="tp-cbpct" className="input num" inputMode="decimal" value={cashbackPct} onChange={(e) => setCashbackPct(e.target.value)}
+                            placeholder="1,0" />
+                          <span className="muted">%</span>
+                        </span>
+                      </Field>
+                      <Field label={it.form.cashbackTo} htmlFor="tp-cbto" error={fieldErr('cashback_account_id') ?? local.cashbackTo}>
+                        <AccountSelect id="tp-cbto" value={cashbackTo} onChange={setCashbackTo} accounts={accounts} all={allAccounts} />
+                      </Field>
+                    </div>
+                    {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (
+                      <p className="cashback-result">
+                        {it.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {it.form.cashbackOn(cashbackDest.name)}
+                        {cashbackDest.kind === 'investment' && <span className="tag capital">{it.tx.capitalIn}</span>}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
             )}
             <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
               <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />

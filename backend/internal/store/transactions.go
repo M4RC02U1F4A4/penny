@@ -40,11 +40,18 @@ type Transaction struct {
 	// transaction of a cash account is; its category is then always
 	// Spese di gestione.
 	FeeCostAccountID *string `json:"fee_cost_account_id"`
-	TransferID       *string `json:"transfer_id"`
-	Leg              *string `json:"leg"`
-	Kind             string  `json:"kind"`
-	CreatedAt        string  `json:"created_at"`
-	UpdatedAt        string  `json:"updated_at"`
+	// CashbackBP and CashbackAccountID are the cashback of an expense
+	// (issue #110), CashbackTransactionID the transaction the server keeps
+	// for it; CashbackOf, on that transaction, is its expense.
+	CashbackBP            *int    `json:"cashback_bp"`
+	CashbackAccountID     *string `json:"cashback_account_id"`
+	CashbackTransactionID *string `json:"cashback_transaction_id"`
+	CashbackOf            *string `json:"cashback_of"`
+	TransferID            *string `json:"transfer_id"`
+	Leg                   *string `json:"leg"`
+	Kind                  string  `json:"kind"`
+	CreatedAt             string  `json:"created_at"`
+	UpdatedAt             string  `json:"updated_at"`
 	// Transfer is the whole transfer, on its legs and on the one item that
 	// stands for it in a collapsed list.
 	Transfer *Transfer `json:"transfer,omitempty"`
@@ -67,18 +74,23 @@ type TransactionInput struct {
 	// FeeCostAccountID makes the transaction a management cost of that
 	// investment (see Transaction).
 	FeeCostAccountID *string
+	// CashbackBP with CashbackAccountID gives the expense a cashback.
+	CashbackBP        *int
+	CashbackAccountID *string
 }
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
-	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.transfer_id, t.leg, t.created_at, t.updated_at
+	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.cashback_bp, t.cashback_account_id,
+	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.transfer_id, t.leg, t.created_at, t.updated_at
 	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
 
 func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
-	var cat, mer, merName, ext, cost, tr, leg sql.NullString
+	var cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, tr, leg sql.NullString
+	var cbBP sql.NullInt64
 	var review, capital int
 	err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
-		&t.Note, &review, &ext, &capital, &cost, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
+		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
@@ -88,6 +100,11 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	t.CategoryID, t.MerchantID, t.MerchantName = strPtr(cat), strPtr(mer), strPtr(merName)
 	t.ExternalID, t.TransferID, t.Leg, t.FeeCostAccountID = strPtr(ext), strPtr(tr), strPtr(leg), strPtr(cost)
 	t.NeedsReview, t.CapitalFlow = review == 1, capital == 1
+	if cbBP.Valid {
+		bp := int(cbBP.Int64)
+		t.CashbackBP = &bp
+	}
+	t.CashbackAccountID, t.CashbackTransactionID, t.CashbackOf = strPtr(cbAccount), strPtr(cbTx), strPtr(cbOf)
 	switch {
 	case t.TransferID != nil:
 		t.Kind = KindTransfer
@@ -109,7 +126,7 @@ func checkAssignable(ctx context.Context, q querier, userID, categoryID, fieldNa
 	if err != nil {
 		return err
 	}
-	if c.SystemKey != nil {
+	if c.SystemKey != nil && !ledger.Assignable(*c.SystemKey) {
 		return invalid(fieldName, "category_not_assignable", "this category is assigned by the server only")
 	}
 	return nil
@@ -199,6 +216,13 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 			return "", err
 		}
 	}
+	if in.CashbackBP != nil {
+		if err := checkCashback(ctx, tx, userID, in.AccountID, in.Amount, in.CashbackAccountID); err != nil {
+			return "", err
+		}
+	} else {
+		in.CashbackAccountID = nil
+	}
 	merchant := in.MerchantID
 	if merchant != nil {
 		if err := checkMerchant(ctx, tx, userID, *merchant); err != nil {
@@ -218,11 +242,17 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	id := NewID()
 	now := s.stamp()
 	_, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
-		note, needs_review, external_id, capital_flow, fee_cost_account_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)`,
+		note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)`,
 		id, userID, in.AccountID, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID,
-		b2i(in.CapitalFlow), in.FeeCostAccountID, now)
-	return id, duplicateExternal(err, "transactions")
+		b2i(in.CapitalFlow), in.FeeCostAccountID, in.CashbackBP, in.CashbackAccountID, now)
+	if err != nil {
+		return "", duplicateExternal(err, "transactions")
+	}
+	if in.CashbackBP == nil {
+		return id, nil
+	}
+	return id, s.syncCashback(ctx, tx, userID, id)
 }
 
 // CreateTransaction adds a transaction.
@@ -324,6 +354,11 @@ type TransactionPatch struct {
 	CapitalFlow  *bool
 	FeeCostSet   bool
 	FeeCostID    *string
+	// CashbackSet with a nil CashbackBP takes the cashback off.
+	CashbackSet        bool
+	CashbackBP         *int
+	CashbackAccountSet bool
+	CashbackAccountID  *string
 }
 
 func errLegReadOnly() error {
@@ -340,6 +375,9 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		}
 		if cur.TransferID != nil {
 			return errLegReadOnly()
+		}
+		if cur.CashbackOf != nil {
+			return errCashbackReadOnly()
 		}
 		if p.AccountID != nil {
 			if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
@@ -409,18 +447,32 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if p.CapitalFlow != nil {
 			cur.CapitalFlow = *p.CapitalFlow
 		}
+		if p.CashbackSet {
+			cur.CashbackBP = p.CashbackBP
+		}
+		if p.CashbackAccountSet {
+			cur.CashbackAccountID = p.CashbackAccountID
+		}
+		if cur.CashbackBP == nil {
+			cur.CashbackAccountID = nil
+		} else if err := checkCashback(ctx, tx, userID, cur.AccountID, cur.Amount, cur.CashbackAccountID); err != nil {
+			return err
+		}
 		if cur.CapitalFlow && (p.CapitalFlow != nil || p.AccountID != nil) {
 			if err := checkCapitalFlow(ctx, tx, userID, cur.AccountID); err != nil {
 				return err
 			}
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
-			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, capital_flow = $10, fee_cost_account_id = $11, updated_at = $12
-			WHERE id = $13 AND user_id = $14`,
+			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, capital_flow = $10, fee_cost_account_id = $11, cashback_bp = $12,
+			cashback_account_id = $13, updated_at = $14 WHERE id = $15 AND user_id = $16`,
 			cur.AccountID, cur.Date, cur.Amount, cur.Description, cur.CategoryID, cur.MerchantID, cur.Note, b2i(cur.NeedsReview),
-			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, s.stamp(), id, userID)
+			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, cur.CashbackBP, cur.CashbackAccountID, s.stamp(), id, userID)
 		if err != nil {
 			return duplicateExternal(err, "transactions")
+		}
+		if err := s.syncCashback(ctx, tx, userID, id); err != nil {
+			return err
 		}
 		t, err = getTransaction(ctx, tx, userID, id)
 		return err
@@ -439,7 +491,13 @@ func (s *Store) DeleteTransaction(ctx context.Context, userID, id string) error 
 		if cur.TransferID != nil {
 			return errLegReadOnly()
 		}
+		if cur.CashbackOf != nil {
+			return errCashbackReadOnly()
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`, userID, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND cashback_of = $2`, userID, id); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, id, userID)
@@ -456,6 +514,8 @@ type TransactionFilter struct {
 	NeedsReview *bool
 	Kind        string
 	Q           string
+	// Cashback selects the expenses that carry a cashback (true) or not.
+	Cashback *bool
 }
 
 // Totals sums a whole filter, not one page. Income and expenses are what
@@ -522,6 +582,13 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	}
 	if f.NeedsReview != nil {
 		conds = append(conds, "t.needs_review = "+arg(b2i(*f.NeedsReview)))
+	}
+	switch {
+	case f.Cashback == nil:
+	case *f.Cashback:
+		conds = append(conds, "t.cashback_bp IS NOT NULL")
+	default:
+		conds = append(conds, "t.cashback_bp IS NULL")
 	}
 	switch f.Kind {
 	case KindExpense:

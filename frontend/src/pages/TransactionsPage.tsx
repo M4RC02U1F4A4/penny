@@ -14,6 +14,7 @@ import { formatDayHeading, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
+import { percentText } from './TransactionPanel'
 import '../styles/transactions.css'
 
 function Chip({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
@@ -33,7 +34,8 @@ function Chip({ label, value, onChange, options }: { label: string; value: strin
 
 
 /** A row of a transaction list: a fee leg comes right after its transfer's
- * row, nested under it, when that row is in the same list. */
+ * row, and a cashback right after its expense (issue #110), nested under
+ * it, when that row is in the same list. */
 export interface ListRow {
   t: Transaction
   nested: boolean
@@ -41,10 +43,12 @@ export interface ListRow {
 
 export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
   const fees = items.filter((t) => t.leg === 'fee' && items.some((o) => o.transfer_id === t.transfer_id && o.leg !== 'fee'))
+  const cashbacks = items.filter((t) => t.cashback_of && items.some((o) => o.id === t.cashback_of))
   const out: ListRow[] = []
   for (const t of items) {
-    if (fees.includes(t)) continue
+    if (fees.includes(t) || cashbacks.includes(t)) continue
     out.push({ t, nested: false })
+    for (const c of cashbacks) if (c.cashback_of === t.id) out.push({ t: c, nested: true })
     const next = items[items.indexOf(t) + 1]
     const lastOfTransfer = t.transfer_id && t.leg !== 'fee' && !(next && next.transfer_id === t.transfer_id && next.leg !== 'fee')
     if (lastOfTransfer) for (const f of fees) if (f.transfer_id === t.transfer_id) out.push({ t: f, nested: true })
@@ -86,6 +90,46 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
       <span className="tx-acc muted">{where}</span>
       <span className="tx-amt strong">
         <Money cents={t.amount} tone="income" />
+      </span>
+    </button>
+  )
+}
+
+/** The cashback of an expense as a row of its own: on the account it goes
+ * to, as income or capital paid in. Clicking it opens the expense. */
+function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: {
+  t: Transaction
+  of?: Transaction
+  accounts: Account[]
+  categories: Category[]
+  selected: boolean
+  onOpen: () => void
+  nested: boolean
+}) {
+  const cat = categories.find((c) => c.id === t.category_id)
+  const where = accountName(accounts, t.account_id)
+  const share = of?.cashback_bp != null ? it.tx.cashbackShare(percentText(of.cashback_bp)) : it.tx.cashbackOfExpense
+  return (
+    <button type="button" className={`tx fee ${nested ? 'nested' : ''} ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
+      {cat ? (
+        <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
+      ) : (
+        <span className="ic" style={{ '--c': '#10a861' } as CSSProperties}>
+          <Receipt />
+        </span>
+      )}
+      <span className="tx-main">
+        <b>
+          <span className="tx-title">{it.form.cashback}</span>
+          {t.capital_flow && <span className="tag capital">{it.tx.capitalIn}</span>}
+        </b>
+        <small className="d-only">{[share, where].join(' · ')}</small>
+        <small className="m-only">{[cat?.name ?? it.form.cashback, where].join(' · ')}</small>
+      </span>
+      <span className="tx-cat">{cat && <CategoryPill category={cat} all={categories} />}</span>
+      <span className="tx-acc muted">{where}</span>
+      <span className="tx-amt strong">
+        <Money cents={t.amount} sign tone="income" />
       </span>
     </button>
   )
@@ -284,7 +328,18 @@ export function TransactionsPage() {
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
             {withFeesUnderTransfers(d.items).map(({ t, nested }) =>
-              t.leg === 'fee' ? (
+              t.cashback_of ? (
+                <CashbackRow
+                  key={t.id}
+                  t={t}
+                  of={d.items.find((o) => o.id === t.cashback_of)}
+                  accounts={accounts}
+                  categories={categories}
+                  selected={openId === t.cashback_of}
+                  onOpen={() => open(t)}
+                  nested={nested}
+                />
+              ) : t.leg === 'fee' ? (
                 <FeeRow
                   key={t.id}
                   t={t}
