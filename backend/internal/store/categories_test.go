@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
 // TestSystemCategoriesUpgrade brings two users of an installation older than
@@ -50,10 +52,10 @@ func TestSystemCategoriesUpgrade(t *testing.T) {
 		}
 		var inv, fees *Category
 		for i, c := range list {
-			if c.SystemKey != nil && *c.SystemKey == SystemInvestments {
+			if c.SystemKey != nil && *c.SystemKey == ledger.KeyInvestments {
 				inv = &list[i]
 			}
-			if c.SystemKey != nil && *c.SystemKey == SystemInvestmentFees {
+			if c.SystemKey != nil && *c.SystemKey == ledger.KeyInvestmentFees {
 				fees = &list[i]
 			}
 		}

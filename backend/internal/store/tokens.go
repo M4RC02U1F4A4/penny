@@ -38,9 +38,7 @@ func scanToken(row interface{ Scan(...any) error }) (Token, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Token{}, ErrNotFound
 	}
-	if last.Valid {
-		t.LastUsedAt = &last.String
-	}
+	t.LastUsedAt = strPtr(last)
 	return t, err
 }
 
@@ -93,23 +91,16 @@ func (s *Store) DeleteToken(ctx context.Context, userID, id string) error {
 // TokenUser returns the active user owning a token and the token, and notes
 // its use.
 func (s *Store) TokenUser(ctx context.Context, hash string) (User, Token, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash,
-			t.id, t.name, t.scope, t.hint, t.created_at, t.last_used_at
-		FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1`, hash)
-	var u User
 	var t Token
-	var disabled int
-	var lastLogin, lastUsed sql.NullString
-	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &lastLogin, &u.PasswordHash,
+	var lastUsed sql.NullString
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+`, t.id, t.name, t.scope, t.hint, t.created_at, t.last_used_at
+		FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1`, hash),
 		&t.ID, &t.Name, &t.Scope, &t.Hint, &t.CreatedAt, &lastUsed)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && disabled == 1) {
-		return User{}, Token{}, ErrNotFound
+	if err == nil && u.Disabled {
+		err = ErrNotFound
 	}
 	if err != nil {
 		return User{}, Token{}, err
-	}
-	if lastLogin.Valid {
-		u.LastLoginAt = &lastLogin.String
 	}
 	now := s.now().UTC()
 	if lastUsed.Valid {

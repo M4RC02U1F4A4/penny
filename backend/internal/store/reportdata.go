@@ -28,9 +28,7 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			var c report.Category
 			var parent sql.NullString
 			err := row.Scan(&c.ID, &parent)
-			if parent.Valid {
-				c.ParentID = &parent.String
-			}
+			c.ParentID = strPtr(parent)
 			return c, err
 		}, `SELECT id, parent_id FROM categories WHERE user_id = $1`, userID)
 		if err != nil {
@@ -41,14 +39,7 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			var t report.Txn
 			var cat, tr sql.NullString
 			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg)
-			if cat.Valid {
-				c := cat.String
-				t.CategoryID = &c
-			}
-			if tr.Valid {
-				x := tr.String
-				t.TransferID = &x
-			}
+			t.CategoryID, t.TransferID = strPtr(cat), strPtr(tr)
 			return t, err
 		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, '')
 			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
@@ -60,10 +51,7 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			var t report.Transfer
 			var cost sql.NullString
 			err := row.Scan(&t.ID, &t.From, &t.To, &t.Date, &t.Amount, &t.Fee, &cost)
-			if cost.Valid {
-				c := cost.String
-				t.FeeCostAccount = &c
-			}
+			t.FeeCostAccount = strPtr(cost)
 			return t, err
 		}, `SELECT id, from_account_id, to_account_id, date, amount, fee, fee_cost_account_id
 			FROM transfers WHERE user_id = $1 AND date <= $2`, userID, to)

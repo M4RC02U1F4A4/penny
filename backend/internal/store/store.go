@@ -206,6 +206,15 @@ func isUnique(err error, column string) bool {
 	return strings.Contains(m, "UNIQUE constraint failed") && strings.Contains(m, column)
 }
 
+// strPtr is a nullable text column as a pointer: nil for NULL.
+func strPtr(n sql.NullString) *string {
+	if !n.Valid {
+		return nil
+	}
+	s := n.String
+	return &s
+}
+
 func b2i(b bool) int {
 	if b {
 		return 1

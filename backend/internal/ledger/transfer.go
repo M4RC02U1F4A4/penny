@@ -8,8 +8,9 @@ const (
 	To
 )
 
-// System category keys, as the store knows them: Investimenti and its
-// subcategory Spese di gestione.
+// System category keys: Investimenti and its subcategory Spese di gestione.
+// The store creates the categories and finds them by these keys, never by
+// name.
 const (
 	KeyInvestments    = "investments"
 	KeyInvestmentFees = "investment_fees"

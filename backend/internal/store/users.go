@@ -36,13 +36,16 @@ type NewUser struct {
 	Role         string
 }
 
-const userColumns = `id, username, display_name, email, role, disabled, created_at, last_login_at, password_hash`
+// userColumns are read from the users table under the alias u.
+const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash`
 
-func scanUser(row interface{ Scan(...any) error }) (User, error) {
+// scanUser reads userColumns, then into more the columns that follow them
+// in a join.
+func scanUser(row scanner, more ...any) (User, error) {
 	var u User
 	var disabled int
 	var last sql.NullString
-	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash)
+	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash}, more...)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -50,9 +53,7 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 		return User{}, err
 	}
 	u.Disabled = disabled == 1
-	if last.Valid {
-		u.LastLoginAt = &last.String
-	}
+	u.LastLoginAt = strPtr(last)
 	return u, nil
 }
 
@@ -158,22 +159,22 @@ func (s *Store) createUser(ctx context.Context, tx *sql.Tx, in NewUser) (User, e
 	if err := ensureSystemCategories(ctx, tx, id); err != nil {
 		return User{}, err
 	}
-	return scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+	return scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE id = $1`, id))
 }
 
 // UserByID returns a user.
 func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
-	return scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+	return scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE id = $1`, id))
 }
 
 // UserByUsername returns a user by username, case-insensitively.
 func (s *Store) UserByUsername(ctx context.Context, username string) (User, error) {
-	return scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE username_key = $1`, key(username)))
+	return scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE username_key = $1`, key(username)))
 }
 
 // ListUsers returns every user, oldest first. It carries no data of theirs.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY created_at, id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users u ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +205,7 @@ type UserPatch struct {
 func (s *Store) UpdateUser(ctx context.Context, id string, p UserPatch) (User, error) {
 	var u User
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		cur, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+		cur, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE id = $1`, id))
 		if err != nil {
 			return err
 		}
@@ -259,7 +260,7 @@ func ensureAnotherAdmin(ctx context.Context, q querier, id string) error {
 // DeleteUser deletes a user and everything they own.
 func (s *Store) DeleteUser(ctx context.Context, id string) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
-		cur, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+		cur, err := scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE id = $1`, id))
 		if err != nil {
 			return err
 		}
@@ -297,7 +298,7 @@ func (s *Store) CreateSession(ctx context.Context, userID, hash string, ttl time
 
 // SessionUser returns the active user of a live session.
 func (s *Store) SessionUser(ctx context.Context, hash string) (User, error) {
-	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash
+	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+`
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2`, hash, s.stamp()))
 	if err != nil {

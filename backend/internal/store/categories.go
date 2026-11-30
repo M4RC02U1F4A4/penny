@@ -6,23 +6,18 @@ import (
 	"errors"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
-// System category keys: the server finds these categories by key, never by
-// name.
-const (
-	SystemInvestments    = "investments"
-	SystemInvestmentFees = "investment_fees"
-)
-
 // systemCategories are created with every user: Investimenti, and Spese di
-// gestione under it. Their names are fixed data of the product (the design
+// gestione under it, found by their system key (package ledger), never by
+// name. Their names are fixed data of the product (the design
 // names them), not interface text: they travel in exports like any category
 // name. Both are assigned by the server only.
 var systemCategories = []struct{ key, name, color, icon, parent string }{
-	{SystemInvestments, "Investimenti", "#0d9488", "trending-up", ""},
-	{SystemInvestmentFees, "Spese di gestione", "#b45309", "settings", SystemInvestments},
+	{ledger.KeyInvestments, "Investimenti", "#0d9488", "trending-up", ""},
+	{ledger.KeyInvestmentFees, "Spese di gestione", "#b45309", "settings", ledger.KeyInvestments},
 }
 
 // ensureSystemCategories gives a user the system categories they miss and
@@ -135,12 +130,7 @@ func scanCategory(row interface{ Scan(...any) error }) (Category, error) {
 	if err != nil {
 		return Category{}, err
 	}
-	if parent.Valid {
-		c.ParentID = &parent.String
-	}
-	if system.Valid {
-		c.SystemKey = &system.String
-	}
+	c.ParentID, c.SystemKey = strPtr(parent), strPtr(system)
 	if last.Valid {
 		d, err := civil.Parse(last.String)
 		if err != nil {

@@ -72,15 +72,8 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	if err != nil {
 		return Transaction{}, err
 	}
-	ptr := func(n sql.NullString) *string {
-		if !n.Valid {
-			return nil
-		}
-		s := n.String
-		return &s
-	}
-	t.CategoryID, t.MerchantID, t.MerchantName = ptr(cat), ptr(mer), ptr(merName)
-	t.ExternalID, t.TransferID, t.Leg = ptr(ext), ptr(tr), ptr(leg)
+	t.CategoryID, t.MerchantID, t.MerchantName = strPtr(cat), strPtr(mer), strPtr(merName)
+	t.ExternalID, t.TransferID, t.Leg = strPtr(ext), strPtr(tr), strPtr(leg)
 	t.NeedsReview = review == 1
 	switch {
 	case t.TransferID != nil:
@@ -461,6 +454,29 @@ func DecodeCursor(c string) (civil.Date, string, error) {
 	return d, id, err
 }
 
+// afterCursor is the condition of the rows after cursor in a list ordered
+// by date and id, newest first. prefix qualifies the two columns ("t." or
+// ""); arg adds an argument to the query and returns its placeholder.
+func afterCursor(cursor, prefix string, arg func(any) string) (string, error) {
+	d, id, err := DecodeCursor(cursor)
+	if err != nil {
+		return "", invalid("cursor", "invalid", "the cursor is not one this API gave")
+	}
+	pd := arg(d)
+	return "(" + prefix + "date < " + pd + " OR (" + prefix + "date = " + pd + " AND " + prefix + "id < " + arg(id) + "))", nil
+}
+
+// cutPage trims rows read with a LIMIT of limit+1 to one page, and returns
+// the cursor of the next page when there is one.
+func cutPage[T any](items []T, limit int, key func(T) (civil.Date, string)) ([]T, *string) {
+	if len(items) <= limit {
+		return items, nil
+	}
+	items = items[:limit]
+	c := EncodeCursor(key(items[limit-1]))
+	return items, &c
+}
+
 // ListTransactions returns a page of the filter, newest first.
 func (s *Store) ListTransactions(ctx context.Context, userID string, f TransactionFilter, limit int, cursor string) (TransactionPage, error) {
 	page := TransactionPage{Items: []Transaction{}}
@@ -474,38 +490,22 @@ func (s *Store) ListTransactions(ctx context.Context, userID string, f Transacti
 		if err != nil {
 			return err
 		}
+		arg := func(v any) string {
+			args = append(args, v)
+			return fmt.Sprintf("$%d", len(args))
+		}
 		if cursor != "" {
-			d, id, err := DecodeCursor(cursor)
-			if err != nil {
-				return invalid("cursor", "invalid", "the cursor is not one this API gave")
-			}
-			n := len(args)
-			where += fmt.Sprintf(" AND (t.date < $%d OR (t.date = $%d AND t.id < $%d))", n+1, n+1, n+2)
-			args = append(args, d, id)
-		}
-		args = append(args, limit+1)
-		rows, err := tx.QueryContext(ctx, transactionSelect+` WHERE `+where+
-			fmt.Sprintf(` ORDER BY t.date DESC, t.id DESC LIMIT $%d`, len(args)), args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			t, err := scanTransaction(rows)
+			cond, err := afterCursor(cursor, "t.", arg)
 			if err != nil {
 				return err
 			}
-			page.Items = append(page.Items, t)
+			where += " AND " + cond
 		}
-		if err := rows.Err(); err != nil {
+		items, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE `+where+` ORDER BY t.date DESC, t.id DESC LIMIT `+arg(limit+1), args...)
+		if err != nil {
 			return err
 		}
-		if len(page.Items) > limit {
-			page.Items = page.Items[:limit]
-			last := page.Items[limit-1]
-			c := EncodeCursor(last.Date, last.ID)
-			page.NextCursor = &c
-		}
+		page.Items, page.NextCursor = cutPage(items, limit, func(t Transaction) (civil.Date, string) { return t.Date, t.ID })
 		return attachTransfers(ctx, tx, userID, page.Items)
 	})
 	return page, err

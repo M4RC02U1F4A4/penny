@@ -60,14 +60,7 @@ func scanTransfer(row interface{ Scan(...any) error }) (Transfer, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transfer{}, ErrNotFound
 	}
-	ptr := func(n sql.NullString) *string {
-		if !n.Valid {
-			return nil
-		}
-		s := n.String
-		return &s
-	}
-	t.FeeAccountID, t.FeeCostAccountID, t.FeeCategoryID, t.ExternalID = ptr(feeAcc), ptr(feeCost), ptr(feeCat), ptr(ext)
+	t.FeeAccountID, t.FeeCostAccountID, t.FeeCategoryID, t.ExternalID = strPtr(feeAcc), strPtr(feeCost), strPtr(feeCat), strPtr(ext)
 	t.LegIDs = []string{}
 	return t, err
 }
@@ -359,25 +352,18 @@ func (s *Store) ListTransfers(ctx context.Context, userID, accountID string, fro
 			conds = append(conds, "date <= "+arg(*to))
 		}
 		if cursor != "" {
-			d, id, err := DecodeCursor(cursor)
+			cond, err := afterCursor(cursor, "", arg)
 			if err != nil {
-				return invalid("cursor", "invalid", "the cursor is not one this API gave")
+				return err
 			}
-			pd := arg(d)
-			conds = append(conds, "(date < "+pd+" OR (date = "+pd+" AND id < "+arg(id)+"))")
+			conds = append(conds, cond)
 		}
 		items, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE `+strings.Join(conds, " AND ")+
 			` ORDER BY date DESC, id DESC LIMIT `+arg(limit+1), args...)
 		if err != nil {
 			return err
 		}
-		page.Items = items
-		if len(page.Items) > limit {
-			page.Items = page.Items[:limit]
-			last := page.Items[limit-1]
-			c := EncodeCursor(last.Date, last.ID)
-			page.NextCursor = &c
-		}
+		page.Items, page.NextCursor = cutPage(items, limit, func(t Transfer) (civil.Date, string) { return t.Date, t.ID })
 		return attachLegIDs(ctx, tx, userID, page.Items)
 	})
 	return page, err

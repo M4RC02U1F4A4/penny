@@ -124,13 +124,6 @@ func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	if err != nil {
 		return Series{}, err
 	}
-	ptr := func(n sql.NullString) *string {
-		if !n.Valid {
-			return nil
-		}
-		v := n.String
-		return &v
-	}
 	date := func(n sql.NullString) (*civil.Date, error) {
 		if !n.Valid {
 			return nil, nil
@@ -138,7 +131,7 @@ func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 		d, err := civil.Parse(n.String)
 		return &d, err
 	}
-	s.ToAccountID, s.FeeAccountID, s.FeeCostAccountID, s.CategoryID, s.MerchantID = ptr(to), ptr(feeAcc), ptr(feeCost), ptr(cat), ptr(mer)
+	s.ToAccountID, s.FeeAccountID, s.FeeCostAccountID, s.CategoryID, s.MerchantID = strPtr(to), strPtr(feeAcc), strPtr(feeCost), strPtr(cat), strPtr(mer)
 	if s.EndDate, err = date(end); err != nil {
 		return Series{}, err
 	}
@@ -194,12 +187,7 @@ func scanOccurrence(row interface{ Scan(...any) error }) (Occurrence, error) {
 		return Occurrence{}, err
 	}
 	o.ID = &id
-	if tr.Valid {
-		o.TransactionID = &tr.String
-	}
-	if tf.Valid {
-		o.TransferID = &tf.String
-	}
+	o.TransactionID, o.TransferID = strPtr(tr), strPtr(tf)
 	return o, nil
 }
 
