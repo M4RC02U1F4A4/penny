@@ -172,11 +172,34 @@ func getAccount(ctx context.Context, q querier, userID, id string) (Account, err
 	return scanAccount(q.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE id = $1 AND user_id = $2`, id, userID))
 }
 
+// accountNameTaken refuses a name another account of the user already has,
+// whatever the case or the spaces around it, as for categories and
+// merchants. It is checked here rather than by an index so that an
+// installation that already holds two such names still starts.
+func accountNameTaken(ctx context.Context, q querier, userID, name, exceptID string) error {
+	names, err := queryAll(ctx, q, func(rows scanner) (string, error) {
+		var n string
+		return n, rows.Scan(&n)
+	}, `SELECT name FROM accounts WHERE user_id = $1 AND id <> $2`, userID, exceptID)
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		if key(n) == key(name) {
+			return conflict("name_taken", "an account with this name exists")
+		}
+	}
+	return nil
+}
+
 // CreateAccount adds an account.
 func (s *Store) CreateAccount(ctx context.Context, userID string, in AccountInput, on civil.Date) (Account, error) {
 	id := NewID()
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if err := belowLimit(ctx, tx, userID, "accounts", limits.Accounts); err != nil {
+			return err
+		}
+		if err := accountNameTaken(ctx, tx, userID, in.Name, ""); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, opening_balance, archived, sort_order, created_at)
@@ -214,6 +237,11 @@ func (s *Store) UpdateAccount(ctx context.Context, userID, id string, merge func
 			}
 			if used != "" {
 				return invalid("kind", "account_kind_locked", "the kind of an account in use cannot change")
+			}
+		}
+		if key(in.Name) != key(cur.Name) {
+			if err := accountNameTaken(ctx, tx, userID, in.Name, id); err != nil {
+				return err
 			}
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE accounts SET name = $1, kind = $2, subtype = $3, color = $4, icon = $5, opening_date = $6,

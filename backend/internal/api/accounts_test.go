@@ -123,3 +123,18 @@ func TestAccountValidation(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// Issue #103: account names are unique whatever the case, like categories.
+func TestAccountNameTakenWhateverTheCase(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.wantProblem(http.MethodPost, "/accounts", map[string]any{"name": " conto CORRENTE ", "kind": "cash", "subtype": "current"}, http.StatusConflict, "name_taken")
+	other := alice.account("Contanti", "cash", "cash", 0)
+	alice.wantProblem(http.MethodPatch, "/accounts/"+other.ID, map[string]any{"name": "CONTO CORRENTE"}, http.StatusConflict, "name_taken")
+	// Changing only the case of its own name is fine.
+	alice.must(http.MethodPatch, "/accounts/"+acc.ID, map[string]any{"name": "Conto Corrente"}, http.StatusOK, nil)
+	// Bob has his own names.
+	bob := ts.register("bob")
+	bob.account("conto corrente", "cash", "current", 0)
+}

@@ -194,6 +194,9 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 		}
 
 		for i, a := range doc.Accounts {
+			if err := wrap("accounts", i, accountNameTaken(ctx, tx, userID, a.Name, "")); err != nil {
+				return err
+			}
 			set("a", a.Key, NewID())
 			_, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, opening_balance, archived, sort_order, created_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, get("a", a.Key), userID, a.Name, a.Kind, a.Subtype, a.Color, a.Icon,
