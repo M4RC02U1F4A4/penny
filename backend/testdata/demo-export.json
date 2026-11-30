@@ -222,12 +222,12 @@
    "sort_order": 11
   },
   {
-   "key": "commissioni",
-   "name": "Commissioni",
-   "color": "#c026d3",
-   "icon": "receipt",
+   "key": "investimenti",
+   "name": "Investimenti",
+   "color": "#0d9488",
+   "icon": "trending-up",
    "parent_key": null,
-   "system_key": "fees",
+   "system_key": "investments",
    "sort_order": 1000
   },
   {
@@ -235,7 +235,7 @@
    "name": "Spese di gestione",
    "color": "#b45309",
    "icon": "settings",
-   "parent_key": null,
+   "parent_key": "investimenti",
    "system_key": "investment_fees",
    "sort_order": 1001
   }

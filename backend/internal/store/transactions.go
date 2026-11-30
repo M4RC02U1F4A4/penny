@@ -103,7 +103,7 @@ func checkAssignable(ctx context.Context, q querier, userID, categoryID, fieldNa
 	if err != nil {
 		return err
 	}
-	if c.SystemKey != nil && *c.SystemKey == SystemInvestmentFees {
+	if c.SystemKey != nil {
 		return invalid(fieldName, "category_not_assignable", "this category is assigned by the server only")
 	}
 	return nil

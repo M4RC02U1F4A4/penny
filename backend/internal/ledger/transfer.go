@@ -16,9 +16,10 @@ var (
 	ErrFeeCostNotChangable = errors.New("fee_cost_not_changeable")
 )
 
-// System category keys, as the store knows them.
+// System category keys, as the store knows them: Investimenti and its
+// subcategory Spese di gestione.
 const (
-	KeyFees           = "fees"
+	KeyInvestments    = "investments"
 	KeyInvestmentFees = "investment_fees"
 )
 
@@ -27,12 +28,13 @@ const (
 //
 //   - an investment and a cash account, either way: a management cost of
 //     the investment, in the system category investment_fees;
-//   - two cash accounts: an ordinary expense, no cost account, in the
-//     system category fees unless the transfer names another;
+//   - two cash accounts: an ordinary expense, no cost account and no
+//     system category: the transfer names its category, or none;
 //   - two investments: a management cost of the receiving one, or of the
 //     side override names (the only case it can be changed).
 //
-// cost is nil when the fee is nobody's management cost.
+// cost is nil, and systemKey empty, when the fee is nobody's management
+// cost.
 func FeeCost(from, to Kind, override *Side) (cost *Side, systemKey string, err error) {
 	side := func(s Side) *Side { return &s }
 	switch {
@@ -40,7 +42,7 @@ func FeeCost(from, to Kind, override *Side) (cost *Side, systemKey string, err e
 		if override != nil {
 			return nil, "", ErrFeeCostNotChangable
 		}
-		return nil, KeyFees, nil
+		return nil, "", nil
 	case from == Investment && to == Investment:
 		if override != nil {
 			return side(*override), KeyInvestmentFees, nil

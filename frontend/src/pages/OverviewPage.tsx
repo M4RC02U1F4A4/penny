@@ -115,7 +115,9 @@ function MonthCard() {
         <div className="big num" style={{ fontSize: 24 }}>
           {formatCents(s?.put_aside ?? 0, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
         </div>
-        {!!s?.invested && <div className="small muted">{it.overview.ofWhichInvested(formatCents(s.invested, { currency: true }))}</div>}
+        {!!s && s.invested + s.investment_fees !== 0 && (
+          <div className="small muted">{it.overview.ofWhichInvested(formatCents(s.invested + s.investment_fees, { currency: true }))}</div>
+        )}
       </div>
     </div>
   )

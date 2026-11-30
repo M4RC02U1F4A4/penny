@@ -86,8 +86,8 @@ func demoDocument() Document {
 		cat("tech", "Tech", "#ec4899", "laptop", nil, 9),
 		cat("trasporti", "Trasporti", "#0ea5e9", "train-front", nil, 10),
 		cat("viaggi", "Viaggi", "#8b5cf6", "plane", nil, 11),
-		{Key: "commissioni", Name: "Commissioni", Color: "#c026d3", Icon: "receipt", SystemKey: sp("fees"), SortOrder: 1000},
-		{Key: "gestione", Name: "Spese di gestione", Color: "#b45309", Icon: "settings", SystemKey: sp("investment_fees"), SortOrder: 1001},
+		{Key: "investimenti", Name: "Investimenti", Color: "#0d9488", Icon: "trending-up", SystemKey: sp("investments"), SortOrder: 1000},
+		{Key: "gestione", Name: "Spese di gestione", Color: "#b45309", Icon: "settings", ParentKey: sp("investimenti"), SystemKey: sp("investment_fees"), SortOrder: 1001},
 	}
 	for _, m := range [][2]string{
 		{"supermercato", "Supermercato"}, {"forno", "Pizzeria Il Forno"}, {"distributore", "Distributore"},
@@ -257,6 +257,46 @@ func TestValidateCatchesProblems(t *testing.T) {
 	for path, code := range want {
 		if got[path] != code {
 			t.Errorf("%s: %q, want %q (all: %v)", path, got[path], code, got)
+		}
+	}
+}
+
+func TestValidateSystemCategories(t *testing.T) {
+	codes := func(doc Document) map[string]string {
+		got := map[string]string{}
+		for _, p := range Validate(doc) {
+			got[p.Path] = p.Code
+		}
+		return got
+	}
+	add := func(doc *Document, c Category) string {
+		doc.Categories = append(doc.Categories, c)
+		return fmt.Sprintf("categories[%d].system_key", len(doc.Categories)-1)
+	}
+
+	// A document older than issue #15: Commissioni with the system key
+	// fees, Spese di gestione at the top. Both accepted.
+	doc := demoDocument()
+	for i := range doc.Categories {
+		if doc.Categories[i].Key == "gestione" {
+			doc.Categories[i].ParentKey = nil
+		}
+	}
+	add(&doc, Category{Key: "commissioni", Name: "Commissioni", SystemKey: sp(LegacyKeyFees)})
+	if got := codes(doc); len(got) != 0 {
+		t.Fatalf("older document refused: %v", got)
+	}
+
+	// Nothing of one's own under Investimenti, no unknown key, no system
+	// category under an ordinary one.
+	doc = demoDocument()
+	under := add(&doc, Category{Key: "azioni", Name: "Azioni", ParentKey: sp("investimenti")})
+	unknown := add(&doc, Category{Key: "x", Name: "X", SystemKey: sp("taxes")})
+	moved := add(&doc, Category{Key: "y", Name: "Y", ParentKey: sp("cibo"), SystemKey: sp("investment_fees")})
+	got := codes(doc)
+	for _, path := range []string{under, unknown, moved} {
+		if got[path] != "invalid" {
+			t.Errorf("%s: %q (all: %v)", path, got[path], got)
 		}
 	}
 }

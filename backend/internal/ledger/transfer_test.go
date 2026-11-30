@@ -15,7 +15,7 @@ func TestFeeCost(t *testing.T) {
 		key       string
 		wantError error
 	}{
-		{"cash to cash", Cash, Cash, nil, nil, KeyFees, nil},
+		{"cash to cash", Cash, Cash, nil, nil, "", nil},
 		{"cash to cash with override", Cash, Cash, &from, nil, "", ErrFeeCostNotChangable},
 		{"cash to investment", Cash, Investment, nil, &to, KeyInvestmentFees, nil},
 		{"investment to cash", Investment, Cash, nil, &from, KeyInvestmentFees, nil},

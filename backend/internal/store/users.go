@@ -155,7 +155,7 @@ func (s *Store) createUser(ctx context.Context, tx *sql.Tx, in NewUser) (User, e
 	if err != nil {
 		return User{}, err
 	}
-	if err := insertSystemCategories(ctx, tx, id); err != nil {
+	if err := ensureSystemCategories(ctx, tx, id); err != nil {
 		return User{}, err
 	}
 	return scanUser(tx.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))

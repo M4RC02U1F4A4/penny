@@ -218,24 +218,25 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 		}
 		if in.FeeCategoryID != nil && in.FeeCategoryCarried {
 			c, err := getCategory(ctx, tx, userID, *in.FeeCategoryID)
-			if err != nil || c.SystemKey != nil || systemKey == ledger.KeyInvestmentFees {
+			if err != nil || c.SystemKey != nil || systemKey != "" {
 				in.FeeCategoryID = nil
 			}
 		}
-		if in.FeeCategoryID != nil {
-			if systemKey == ledger.KeyInvestmentFees {
+		switch {
+		case systemKey != "":
+			if in.FeeCategoryID != nil {
 				return invalid("fee_category_id", "category_not_assignable", "the fee of a transfer with an investment is always Spese di gestione")
 			}
-			if err := checkAssignable(ctx, tx, userID, *in.FeeCategoryID, "fee_category_id"); err != nil {
-				return err
-			}
-			feeCategory = in.FeeCategoryID
-		} else {
 			cat, err := categoryBySystemKey(ctx, tx, userID, systemKey)
 			if err != nil {
 				return err
 			}
 			feeCategory = &cat
+		case in.FeeCategoryID != nil:
+			if err := checkAssignable(ctx, tx, userID, *in.FeeCategoryID, "fee_category_id"); err != nil {
+				return err
+			}
+			feeCategory = in.FeeCategoryID
 		}
 	}
 

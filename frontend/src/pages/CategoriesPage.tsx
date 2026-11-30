@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { GripVertical, Plus, Search, Trash2, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useCategories, useCategoryReport, useWrite, writes } from '../api/queries'
+import { useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
 import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
@@ -145,7 +145,7 @@ function CategoryPanel({ category, all, counts, onClose, parentFor }: {
             <select id="c-move" className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
               <option value="">{it.categories.moveTo(count)} {it.categories.moveToNone.toLowerCase()}</option>
               {all
-                .filter((c) => c.id !== category.id && c.parent_id !== category.id && c.system_key !== 'investment_fees')
+                .filter((c) => c.id !== category.id && c.parent_id !== category.id && !c.system_key)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {it.categories.moveTo(count)} {c.parent_id ? `${all.find((p) => p.id === c.parent_id)?.name} › ` : ''}
@@ -203,7 +203,14 @@ export function CategoriesPage() {
     for (let i = 0; i < ids.length; i++) await writes.updateCategory({ id: ids[i]!, sort_order: i })
   })
 
-  const net = (id: string) => report.find((r) => r.category_id === id)?.net
+  // Management costs are not expenses, so the category report leaves them
+  // out: Investimenti and Spese di gestione show the year's from the summary.
+  const fees = useSummary({ from: `${year}-01-01`, to: `${year}-12-31` }).data?.investment_fees
+  const net = (id: string) => {
+    const key = categories.find((c) => c.id === id)?.system_key
+    if (key) return fees ? -fees : undefined
+    return report.find((r) => r.category_id === id)?.net
+  }
   const counts: Record<string, number> = {}
   for (const c of categories) {
     counts[c.id] = c.transaction_count + categories.filter((k) => k.parent_id === c.id).reduce((s, k) => s + k.transaction_count, 0)

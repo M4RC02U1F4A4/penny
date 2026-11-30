@@ -200,7 +200,8 @@ func TestCannotUseInvestmentFees(t *testing.T) {
 	fees := alice.systemCategory("investment_fees")
 	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100, "category_id": fees.ID},
 		http.StatusUnprocessableEntity, "category_not_assignable")
-	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100, "category_id": alice.systemCategory("fees").ID})
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100,
+		"category_id": alice.systemCategory("investments").ID}, http.StatusUnprocessableEntity, "category_not_assignable")
 }
 
 func TestPatchTransaction(t *testing.T) {

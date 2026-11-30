@@ -72,20 +72,50 @@ func (d Data) kinds() map[string]ledger.Kind {
 	return k
 }
 
-// counts reports whether a transaction is income or expense: a
-// non-transfer transaction on a cash account, or any fee leg. Transactions
-// on investment accounts are part of their return, never income or expense.
-func counts(t Txn, kinds map[string]ledger.Kind) bool {
-	if t.TransferID != nil {
-		return t.Leg == "fee"
+// managementCosts is the set of transfers whose fee is the management cost
+// of an investment (it has a cost account).
+func (d Data) managementCosts() map[string]bool {
+	m := map[string]bool{}
+	for _, tr := range d.Transfers {
+		if tr.Fee > 0 && tr.FeeCostAccount != nil {
+			m[tr.ID] = true
+		}
 	}
-	return kinds[t.AccountID] == ledger.Cash
+	return m
+}
+
+// counter says whether a transaction is income or expense: a non-transfer
+// transaction on a cash account, or the fee leg of a transfer between two
+// cash accounts. Transactions on investment accounts are part of their
+// return, and management costs (the fees of transfers with an investment)
+// go with the money invested: neither is income or expense.
+func (d Data) counter() func(Txn) bool {
+	kinds, mgmt := d.kinds(), d.managementCosts()
+	return func(t Txn) bool {
+		if t.TransferID != nil {
+			return t.Leg == "fee" && !mgmt[*t.TransferID]
+		}
+		return kinds[t.AccountID] == ledger.Cash
+	}
+}
+
+// investmentFees is the management costs of the period, as a positive
+// amount, whichever account paid them.
+func investmentFees(d Data, p Period) int64 {
+	mgmt := d.managementCosts()
+	var total int64
+	for _, t := range d.Transactions {
+		if t.TransferID != nil && t.Leg == "fee" && p.has(t.Date) && mgmt[*t.TransferID] {
+			total -= t.Amount
+		}
+	}
+	return total
 }
 
 // invested is the money moved from cash accounts into investments in the
 // period, minus what came back, minus the fees investment accounts paid
-// (that money left as an expense, not as savings). Transfer amounts only:
-// fees paid by cash accounts are expenses, not investment.
+// (that money went to management costs, not into the investment). Transfer
+// amounts only: fees paid by cash accounts are management costs too.
 func invested(d Data, p Period, kinds map[string]ledger.Kind) int64 {
 	var total int64
 	for _, t := range d.Transactions {

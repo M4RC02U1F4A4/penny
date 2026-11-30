@@ -1516,9 +1516,10 @@ export interface paths {
          * Move money between two accounts, with an optional fee, as one operation
          * @description Whose cost the fee is follows from the accounts: with an investment
          *     involved it is that investment's management cost ("Spese di
-         *     gestione"), between two cash accounts an expense (category "Commissioni"
-         *     unless fee_category_id names another), between two investments the
-         *     receiving one's unless fee_cost_account_id names the other.
+         *     gestione", under "Investimenti"), between two cash accounts an expense
+         *     in the category fee_category_id names, or uncategorised, between two
+         *     investments the receiving one's unless fee_cost_account_id names the
+         *     other.
          *     fee_account_id is who pays it, the from account by default.
          */
         post: {
@@ -1984,10 +1985,11 @@ export interface paths {
                          *         "income": 286000,
                          *         "expenses": 174235,
                          *         "invested": 60000,
+                         *         "investment_fees": 295,
                          *         "put_aside": 111765,
-                         *         "left_over": 51765,
+                         *         "left_over": 51470,
                          *         "put_aside_bp": 3908,
-                         *         "left_over_bp": 1810
+                         *         "left_over_bp": 1800
                          *       }
                          *     }
                          */
@@ -2123,7 +2125,7 @@ export interface paths {
                             nodes?: {
                                 id: string;
                                 /** @enum {string} */
-                                kind: "income_leaf" | "from_savings" | "from_investments" | "income_total" | "expense_group" | "invested" | "left_over" | "expense_leaf";
+                                kind: "income_leaf" | "from_savings" | "from_investments" | "income_total" | "expense_group" | "investments" | "invested" | "investment_fees" | "left_over" | "expense_leaf";
                                 /** @enum {string} */
                                 leaf?: "category" | "other_of_parent" | "uncategorised";
                                 category_id: string | null;
@@ -2475,10 +2477,10 @@ export interface components {
             icon: string;
             parent_id: string | null;
             /**
-             * @description investment_fees is assigned by the server only
+             * @description Investimenti and its subcategory Spese di gestione: assigned by the server only, never picked by hand, and no other subcategory goes under them
              * @enum {string|null}
              */
-            system_key: "investment_fees" | "fees" | null;
+            system_key: "investments" | "investment_fees" | null;
             sort_order: number;
             transaction_count: number;
             /** Format: date */
@@ -2668,10 +2670,19 @@ export interface components {
             amount?: number;
             fee?: number;
         };
+        /**
+         * @description Income and expenses are net of refunds. Management costs of
+         *     investments (the fees of transfers with an investment) are not
+         *     expenses: put_aside = income − expenses, left_over = put_aside −
+         *     invested − investment_fees.
+         */
         Summary: {
             income: number;
             expenses: number;
+            /** @description moved from cash accounts to investments, minus what came back and the fees investment accounts paid */
             invested: number;
+            /** @description management costs of investments, whichever account paid them */
+            investment_fees: number;
             put_aside: number;
             left_over: number;
             put_aside_bp: number | null;
@@ -2680,8 +2691,9 @@ export interface components {
         /**
          * @description Version 1. Rows refer to each other by key (unique within a section),
          *     never by internal id. Transfer legs travel as their transfer; system
-         *     categories carry system_key and are matched, not created. Money in
-         *     cents, dates YYYY-MM-DD.
+         *     categories carry system_key and are matched, not created (the system
+         *     key fees of older documents comes in as an ordinary category). Money
+         *     in cents, dates YYYY-MM-DD.
          */
         ExportDocument: {
             /** @constant */
@@ -2711,7 +2723,7 @@ export interface components {
                 icon?: string;
                 parent_key?: string | null;
                 /** @enum {string|null} */
-                system_key?: "fees" | "investment_fees" | null;
+                system_key?: "investments" | "investment_fees" | "fees" | null;
                 sort_order?: number;
             }[];
             merchants: {

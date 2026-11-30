@@ -58,11 +58,11 @@ func (t tree) leafOf(categoryID *string) Leaf {
 
 // Leaves nets every leaf over the period.
 func Leaves(d Data, p Period) map[Leaf]int64 {
-	kinds := d.kinds()
+	counts := d.counter()
 	t := newTree(d.Categories)
 	out := map[Leaf]int64{}
 	for _, tx := range d.Transactions {
-		if p.has(tx.Date) && counts(tx, kinds) {
+		if p.has(tx.Date) && counts(tx) {
 			out[t.leafOf(tx.CategoryID)] += tx.Amount
 		}
 	}
@@ -71,15 +71,18 @@ func Leaves(d Data, p Period) map[Leaf]int64 {
 
 // Summary is the money of a period. A leaf with a positive net is income,
 // one with a negative net is an expense of that size: refunds lower their
-// expense instead of showing as income.
+// expense instead of showing as income. Management costs are not expenses:
+// with the money invested they are what went into investments, so left over
+// is put aside − invested − investment fees.
 type Summary struct {
-	Income     int64 `json:"income"`
-	Expenses   int64 `json:"expenses"`
-	Invested   int64 `json:"invested"`
-	PutAside   int64 `json:"put_aside"`
-	LeftOver   int64 `json:"left_over"`
-	PutAsideBP *int  `json:"put_aside_bp"`
-	LeftOverBP *int  `json:"left_over_bp"`
+	Income         int64 `json:"income"`
+	Expenses       int64 `json:"expenses"`
+	Invested       int64 `json:"invested"`
+	InvestmentFees int64 `json:"investment_fees"`
+	PutAside       int64 `json:"put_aside"`
+	LeftOver       int64 `json:"left_over"`
+	PutAsideBP     *int  `json:"put_aside_bp"`
+	LeftOverBP     *int  `json:"left_over_bp"`
 }
 
 // Summarise computes the summary of a period.
@@ -93,8 +96,9 @@ func Summarise(d Data, p Period) Summary {
 		}
 	}
 	s.Invested = invested(d, p, d.kinds())
+	s.InvestmentFees = investmentFees(d, p)
 	s.PutAside = s.Income - s.Expenses
-	s.LeftOver = s.PutAside - s.Invested
+	s.LeftOver = s.PutAside - s.Invested - s.InvestmentFees
 	s.PutAsideBP = ratioBP(s.PutAside, s.Income)
 	s.LeftOverBP = ratioBP(s.LeftOver, s.Income)
 	return s
@@ -147,7 +151,7 @@ func bucketStarts(p Period, by string) []civil.Date {
 // year when by says so. Rows: parents before their children, then the
 // uncategorised.
 func Categories(d Data, p Period, by string) []CategoryRow {
-	kinds := d.kinds()
+	counts := d.counter()
 	t := newTree(d.Categories)
 	starts := bucketStarts(p, by)
 	index := map[civil.Date]int{}
@@ -185,7 +189,7 @@ func Categories(d Data, p Period, by string) []CategoryRow {
 		}
 	}
 	for _, tx := range d.Transactions {
-		if !p.has(tx.Date) || !counts(tx, kinds) {
+		if !p.has(tx.Date) || !counts(tx) {
 			continue
 		}
 		id := ""

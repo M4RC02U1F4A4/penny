@@ -32,7 +32,7 @@ export interface TransactionPage extends Page<Transaction> {
 
 export interface SankeyNode {
   id: string
-  kind: 'income_leaf' | 'from_savings' | 'from_investments' | 'income_total' | 'expense_group' | 'invested' | 'left_over' | 'expense_leaf'
+  kind: 'income_leaf' | 'from_savings' | 'from_investments' | 'income_total' | 'expense_group' | 'investments' | 'invested' | 'investment_fees' | 'left_over' | 'expense_leaf'
   leaf?: 'category' | 'other_of_parent' | 'uncategorised'
   category_id: string | null
   parent_id: string | null

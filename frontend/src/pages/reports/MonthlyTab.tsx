@@ -7,15 +7,19 @@ import { formatBP, formatCents } from '../../lib/money'
 
 const COLORS = { income: 'var(--green)', expenses: 'var(--p)', invested: '#0d9488', left: 'var(--blue)' }
 
-/** Grouped bars per month (income, expenses, invested) and a line of what was
- * left on the accounts (frame 16). */
+/** What went into investments in a month: the money invested and the
+ * management costs. */
+const intoInvestments = (m: MonthSummary) => m.summary.invested + m.summary.investment_fees
+
+/** Grouped bars per month (income, expenses, investments) and a line of what
+ * was left on the accounts (frame 16). */
 function MonthlyChart({ months }: { months: MonthSummary[] }) {
   const W = 1000
   const H = 220
   const left = 44
   const top = 10
   const bottom = 24
-  const values = months.flatMap((m) => [m.summary.income, m.summary.expenses, Math.abs(m.summary.invested), m.summary.left_over])
+  const values = months.flatMap((m) => [m.summary.income, m.summary.expenses, Math.abs(intoInvestments(m)), m.summary.left_over])
   const hi = Math.max(1, ...values)
   const lo = Math.min(0, ...months.map((m) => m.summary.left_over))
   const step = Math.pow(10, Math.floor(Math.log10(hi))) * (hi / Math.pow(10, Math.floor(Math.log10(hi))) > 5 ? 2 : 1)
@@ -42,7 +46,7 @@ function MonthlyChart({ months }: { months: MonthSummary[] }) {
         const bars: [number, string][] = [
           [m.summary.income, COLORS.income],
           [m.summary.expenses, COLORS.expenses],
-          [Math.max(0, m.summary.invested), COLORS.invested],
+          [Math.max(0, intoInvestments(m)), COLORS.invested],
         ]
         return (
           <g key={m.start}>
@@ -74,6 +78,7 @@ export function monthlyCSV(months: MonthSummary[]): string {
     row(it.reports.rowExpenses, (m) => -m.summary.expenses),
     row(it.reports.rowPutAside, (m) => m.summary.put_aside),
     row(it.reports.rowInvested, (m) => m.summary.invested),
+    row(it.reports.rowInvestmentFees, (m) => m.summary.investment_fees),
     row(it.reports.rowLeftOver, (m) => m.summary.left_over),
   ])
 }
@@ -110,6 +115,7 @@ export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: () 
         <div className="card">
           <div className="lbl">{it.reports.invested}</div>
           <div className="big num teal">{formatCents(s.invested, { currency: true })}</div>
+          {s.investment_fees > 0 && <div className="small muted num">{it.reports.plusInvestmentFees(formatCents(s.investment_fees, { currency: true }))}</div>}
         </div>
         <div className="card">
           <div className="lbl">{it.reports.leftOver}</div>
@@ -146,6 +152,7 @@ export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: () 
             {line(it.reports.rowExpenses, (m) => -m.summary.expenses, -s.expenses, 'strong-first')}
             {line(it.reports.rowPutAside, (m) => m.summary.put_aside, s.put_aside, 'strong-first')}
             {line(it.reports.rowInvested, (m) => m.summary.invested, s.invested, 'child')}
+            {line(it.reports.rowInvestmentFees, (m) => m.summary.investment_fees, s.investment_fees, 'child')}
             {line(it.reports.rowLeftOver, (m) => m.summary.left_over, s.left_over, 'strong-first')}
           </tbody>
         </table>

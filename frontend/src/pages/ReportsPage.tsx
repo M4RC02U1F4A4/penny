@@ -21,11 +21,19 @@ type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth'
 /** The name and colour of a node of the cash flow. */
 export function describeNode(n: SankeyNode, categories: Category[]): { label: string; color: string } {
   const cat = categories.find((c) => c.id === n.category_id)
+  const system = (key: string, fallback: string) => {
+    const c = categories.find((c) => c.system_key === key)
+    return c ? categoryColor(c, categories) : fallback
+  }
   switch (n.kind) {
     case 'income_total':
       return { label: it.reports.nodes.income_total, color: '#0f9d58' }
+    case 'investments':
+      return { label: it.reports.nodes.investments, color: system('investments', '#0d9488') }
     case 'invested':
       return { label: it.reports.nodes.invested, color: '#0d9488' }
+    case 'investment_fees':
+      return { label: it.reports.nodes.investment_fees, color: system('investment_fees', '#b45309') }
     case 'left_over':
       return { label: it.reports.nodes.left_over, color: '#10a861' }
     case 'from_savings':
@@ -54,7 +62,7 @@ export function foldSmallGroups(nodes: DrawnNode[], links: SankeyLink[], share =
   const leaves = new Set(links.filter((l) => small.has(l.source)).map((l) => l.target))
   const other: DrawnNode = { id: 'group:small', kind: 'expense_group', category_id: null, parent_id: null, column: 3, value, label: it.reports.nodes.smallGroups, color: '#9e9e9e' }
   const kept = nodes.filter((n) => !small.has(n.id) && !leaves.has(n.id))
-  const at = kept.findIndex((n) => n.kind === 'invested' || n.kind === 'left_over')
+  const at = kept.findIndex((n) => n.column === 3 && n.kind !== 'expense_group')
   kept.splice(at < 0 ? kept.length : at, 0, other)
   const keptLinks = links.filter((l) => !small.has(l.target) && !small.has(l.source))
   keptLinks.push({ source: 'total', target: other.id, value })
@@ -94,6 +102,7 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
         <div className="card">
           <div className="lbl">{it.reports.invested}</div>
           <div className="big num teal">{formatCents(s.invested, { currency: true })}</div>
+          {s.investment_fees > 0 && <div className="small muted num">{it.reports.plusInvestmentFees(formatCents(s.investment_fees, { currency: true }))}</div>}
         </div>
         <div className="card">
           <div className="lbl">{it.reports.leftOver}</div>

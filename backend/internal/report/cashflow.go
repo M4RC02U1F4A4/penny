@@ -10,7 +10,9 @@ const (
 	NodeFromInvestments = "from_investments"
 	NodeIncomeTotal     = "income_total"
 	NodeExpenseGroup    = "expense_group"
+	NodeInvestments     = "investments"
 	NodeInvested        = "invested"
+	NodeInvestmentFees  = "investment_fees"
 	NodeLeftOver        = "left_over"
 	NodeExpenseLeaf     = "expense_leaf"
 )
@@ -62,8 +64,9 @@ func ptr(s string) *string {
 
 // Cashflow builds the four columns of the design: income leaves (and the
 // money taken from savings or from investments when the period needs it),
-// the income total, expense groups with invested and left over, and the
-// expense leaves of groups that have more than one. Every leaf is netted
+// the income total, expense groups with Investimenti and left over, and the
+// expense leaves of groups that have more than one (for Investimenti: the
+// money invested and the management costs). Every leaf is netted
 // first, so every node balances.
 func Cashflow(d Data, p Period) Sankey {
 	leaves := Leaves(d, p)
@@ -161,9 +164,19 @@ func Cashflow(d Data, p Period) Sankey {
 			s.Links = append(s.Links, Link{id, lid, l.net})
 		}
 	}
-	if sum.Invested > 0 {
-		s.Nodes = append(s.Nodes, Node{ID: "invested", Kind: NodeInvested, Column: 3, Value: sum.Invested})
-		s.Links = append(s.Links, Link{total.ID, "invested", sum.Invested})
+	// Investimenti: the money invested and the management costs, split in
+	// column 4 when there are both, like an expense group with two leaves.
+	if inv := max(sum.Invested, 0) + sum.InvestmentFees; inv > 0 {
+		s.Nodes = append(s.Nodes, Node{ID: "investments", Kind: NodeInvestments, Column: 3, Value: inv})
+		s.Links = append(s.Links, Link{total.ID, "investments", inv})
+		if sum.Invested > 0 && sum.InvestmentFees > 0 {
+			s.Nodes = append(s.Nodes,
+				Node{ID: "invested", Kind: NodeInvested, Column: 4, Value: sum.Invested},
+				Node{ID: "investment_fees", Kind: NodeInvestmentFees, Column: 4, Value: sum.InvestmentFees})
+			s.Links = append(s.Links,
+				Link{"investments", "invested", sum.Invested},
+				Link{"investments", "investment_fees", sum.InvestmentFees})
+		}
 	}
 	if sum.LeftOver > 0 {
 		s.Nodes = append(s.Nodes, Node{ID: "left_over", Kind: NodeLeftOver, Column: 3, Value: sum.LeftOver})

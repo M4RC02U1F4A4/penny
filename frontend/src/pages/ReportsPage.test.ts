@@ -26,6 +26,23 @@ describe('foldSmallGroups', () => {
     expect(out).toBe(1000)
     expect(f.links.some((l) => l.target === 'out:x')).toBe(false)
   })
+  it('puts the folded groups before Investimenti', () => {
+    const nodes = [
+      node('total', 'income_total', 1000, 2), node('group:big', 'expense_group', 500, 3),
+      node('group:s1', 'expense_group', 10, 3), node('group:s2', 'expense_group', 15, 3),
+      node('investments', 'investments', 300, 3), node('invested', 'invested', 280, 4), node('investment_fees', 'investment_fees', 20, 4),
+      node('left_over', 'left_over', 175, 3),
+    ]
+    const links: SankeyLink[] = [
+      { source: 'total', target: 'group:big', value: 500 }, { source: 'total', target: 'group:s1', value: 10 },
+      { source: 'total', target: 'group:s2', value: 15 }, { source: 'total', target: 'investments', value: 300 },
+      { source: 'investments', target: 'invested', value: 280 }, { source: 'investments', target: 'investment_fees', value: 20 },
+      { source: 'total', target: 'left_over', value: 175 },
+    ]
+    const f = foldSmallGroups(nodes, links)
+    expect(f.nodes.map((n) => n.id)).toEqual(['total', 'group:big', 'group:small', 'investments', 'invested', 'investment_fees', 'left_over'])
+    expect(f.links.filter((l) => l.source === 'investments')).toHaveLength(2)
+  })
   it('leaves a single small group alone', () => {
     const nodes = [node('total', 'income_total', 1000, 2), node('group:s1', 'expense_group', 10, 3)]
     expect(foldSmallGroups(nodes, []).nodes).toHaveLength(2)

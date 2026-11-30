@@ -24,7 +24,8 @@ func TestReportsEndToEnd(t *testing.T) {
 
 	var sum struct{ Summary report.Summary }
 	alice.must(http.MethodGet, "/reports/summary", nil, http.StatusOK, &sum)
-	if s := sum.Summary; s.Income != 286000 || s.Expenses != 10557 || s.Invested != 40000 || s.LeftOver != 235443 {
+	if s := sum.Summary; s.Income != 286000 || s.Expenses != 10262 || s.Invested != 40000 || s.InvestmentFees != 295 ||
+		s.PutAside != 275738 || s.LeftOver != 235443 {
 		t.Fatalf("%+v", s)
 	}
 
@@ -33,13 +34,16 @@ func TestReportsEndToEnd(t *testing.T) {
 		Links []report.Link
 	}
 	alice.must(http.MethodGet, "/reports/cashflow?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &flow)
-	if len(flow.Nodes) != 8 { // stipendio, total, cibo, spese di gestione, invested, left over, spesa, ristoranti
+	// stipendio, total, cibo, investimenti, left over, spesa, ristoranti,
+	// invested, spese di gestione
+	if len(flow.Nodes) != 9 {
 		t.Fatalf("%+v", flow.Nodes)
 	}
 
 	var cats struct{ Items []report.CategoryRow }
 	alice.must(http.MethodGet, "/reports/categories?by=month&from=2026-10-01&to=2026-11-30", nil, http.StatusOK, &cats)
-	if len(cats.Items) != 5 || len(cats.Items[0].Buckets) != 2 {
+	// stipendio, cibo, spesa, ristoranti: management costs are not expenses
+	if len(cats.Items) != 4 || len(cats.Items[0].Buckets) != 2 {
 		t.Fatalf("%+v", cats.Items)
 	}
 

@@ -29,7 +29,8 @@ func newBook() *book {
 	}
 	b.Categories = []Category{
 		{ID: "cibo"}, {ID: "spesa", ParentID: s("cibo")}, {ID: "ristoranti", ParentID: s("cibo")},
-		{ID: "abbonamenti"}, {ID: "stipendio"}, {ID: "commissioni"}, {ID: "gestione"},
+		{ID: "abbonamenti"}, {ID: "stipendio"}, {ID: "banca"},
+		{ID: "investimenti"}, {ID: "gestione", ParentID: s("investimenti")},
 	}
 	return b
 }
@@ -120,15 +121,25 @@ func TestInvestmentAccountTransactionsExcluded(t *testing.T) {
 	}
 }
 
-func TestFeeLegsAreExpenses(t *testing.T) {
+// A fee between two cash accounts is an expense in its category; a
+// management cost (a fee with an investment) is not an expense: it goes
+// with the money invested.
+func TestManagementCostsAreNotExpenses(t *testing.T) {
 	b := newBook()
 	b.transfer("corrente", "titoli", "2026-11-27", 40000, 295, "corrente", "titoli", "gestione")
-	b.transfer("corrente", "carta", "2026-11-28", 5000, 150, "corrente", "", "commissioni")
+	b.transfer("corrente", "carta", "2026-11-28", 5000, 150, "corrente", "", "banca")
+	b.transfer("corrente", "carta", "2026-11-29", 5000, 100, "corrente", "", "")
 	rows := Categories(b.Data, november, "")
-	if rowOf(rows, "gestione").Net != -295 || rowOf(rows, "commissioni").Net != -150 {
+	if len(rows) != 2 || rowOf(rows, "banca").Net != -150 || rowOf(rows, "").Net != -100 {
 		t.Fatalf("%+v", rows)
 	}
-	if sum := Summarise(b.Data, november); sum.Expenses != 445 || sum.Invested != 40000 {
+	for l := range Leaves(b.Data, november) {
+		if l.Parent == "investimenti" {
+			t.Fatalf("management cost among the leaves: %+v", l)
+		}
+	}
+	sum := Summarise(b.Data, november)
+	if sum.Expenses != 250 || sum.Invested != 40000 || sum.InvestmentFees != 295 || sum.PutAside != -250 || sum.LeftOver != -250-40000-295 {
 		t.Fatalf("%+v", sum)
 	}
 }
@@ -147,7 +158,7 @@ func TestFeePaidByInvestmentReducesInvested(t *testing.T) {
 	b := newBook()
 	b.transfer("corrente", "pensione", "2026-11-15", 10000, 200, "pensione", "pensione", "gestione")
 	sum := Summarise(b.Data, november)
-	if sum.Invested != 9800 || sum.Expenses != 200 || sum.LeftOver != -10000 {
+	if sum.Invested != 9800 || sum.Expenses != 0 || sum.InvestmentFees != 200 || sum.LeftOver != -10000 {
 		t.Fatalf("%+v", sum)
 	}
 }
@@ -172,10 +183,10 @@ func TestSummaryAddsUp(t *testing.T) {
 	b.tx("corrente", "2026-11-10", -6412, "spesa")
 	b.transfer("corrente", "titoli", "2026-11-27", 60000, 295, "corrente", "titoli", "gestione")
 	sum := Summarise(b.Data, november)
-	if sum.Income-sum.Expenses-sum.Invested != sum.LeftOver || sum.PutAside != sum.Income-sum.Expenses {
+	if sum.Income-sum.Expenses-sum.Invested-sum.InvestmentFees != sum.LeftOver || sum.PutAside != sum.Income-sum.Expenses {
 		t.Fatalf("%+v", sum)
 	}
-	if *sum.PutAsideBP != 9765 { // (286000 − 6707) / 286000
+	if *sum.PutAsideBP != 9776 { // (286000 − 6412) / 286000
 		t.Fatalf("put aside %d", *sum.PutAsideBP)
 	}
 }
@@ -272,11 +283,46 @@ func TestNetWithdrawalBecomesFromInvestments(t *testing.T) {
 	}
 }
 
+func TestInvestmentsBranch(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-27", 100000, "stipendio")
+	b.tx("corrente", "2026-11-05", -20000, "spesa")
+	b.transfer("corrente", "titoli", "2026-11-20", 30000, 500, "corrente", "titoli", "gestione")
+	sk := Cashflow(b.Data, november)
+	inv, versato, fees := nodeBy(sk, "investments"), nodeBy(sk, "invested"), nodeBy(sk, "investment_fees")
+	if inv == nil || inv.Value != 30500 || inv.Column != 3 || inv.Kind != NodeInvestments {
+		t.Fatalf("investments %+v", sk.Nodes)
+	}
+	if versato == nil || versato.Value != 30000 || versato.Column != 4 || fees == nil || fees.Value != 500 || fees.Column != 4 {
+		t.Fatalf("children %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "left_over"); n == nil || n.Value != 100000-20000-30500 {
+		t.Fatalf("left over %+v", sk.Nodes)
+	}
+	if nodeBy(sk, "group:investimenti") != nil {
+		t.Fatal("management costs among the expense groups")
+	}
+
+	// Only management costs, with a net withdrawal: Investimenti carries
+	// the fees alone, without column 4.
+	b = newBook()
+	b.tx("corrente", "2026-11-27", 100000, "stipendio")
+	b.transfer("titoli", "corrente", "2026-11-20", 50000, 300, "corrente", "titoli", "gestione")
+	sk = Cashflow(b.Data, november)
+	if n := nodeBy(sk, "investments"); n == nil || n.Value != 300 || nodeBy(sk, "invested") != nil || nodeBy(sk, "investment_fees") != nil {
+		t.Fatalf("fees only %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "from_investments"); n == nil || n.Value != 50000 {
+		t.Fatalf("withdrawal %+v", sk.Nodes)
+	}
+}
+
 // TestEveryNodeBalances builds seeded random invented ledgers and checks
 // that, for every node, what comes in equals what goes out, with every link
 // positive.
 func TestEveryNodeBalances(t *testing.T) {
-	cats := []string{"", "cibo", "spesa", "ristoranti", "abbonamenti", "stipendio", "commissioni"}
+	cats := []string{"", "cibo", "spesa", "ristoranti", "abbonamenti", "stipendio", "banca"}
+	kind := map[string]ledger.Kind{"corrente": ledger.Cash, "carta": ledger.Cash, "titoli": ledger.Investment, "pensione": ledger.Investment}
 	accounts := []string{"corrente", "carta", "titoli", "pensione"}
 	for seed := range 200 {
 		r := rand.New(rand.NewPCG(uint64(seed), 7))
@@ -298,7 +344,15 @@ func TestEveryNodeBalances(t *testing.T) {
 				if r.IntN(2) == 0 {
 					payer = to
 				}
-				b.transfer(from, to, day, int64(1+r.IntN(80000)), fee, payer, "", "gestione")
+				// whose cost the fee is, as the store decides it
+				cost, feeCategory := "", cats[r.IntN(len(cats))]
+				if side, key, _ := ledger.FeeCost(kind[from], kind[to], nil); key != "" {
+					cost, feeCategory = to, "gestione"
+					if *side == ledger.From {
+						cost = from
+					}
+				}
+				b.transfer(from, to, day, int64(1+r.IntN(80000)), fee, payer, cost, feeCategory)
 			}
 		}
 		sk := Cashflow(b.Data, november)

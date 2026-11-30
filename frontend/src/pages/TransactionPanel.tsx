@@ -45,9 +45,10 @@ export function AccountSelect({ id, value, onChange, accounts, exclude }: {
   )
 }
 
-/** Categories grouped under their parents; the server-only one is left out. */
+/** Categories grouped under their parents; the system ones (assigned by the
+ * server only) are left out. */
 export function CategorySelect({ id, value, onChange, categories }: { id: string; value: string; onChange: (v: string) => void; categories: Category[] }) {
-  const pickable = categories.filter((c) => c.system_key !== 'investment_fees')
+  const pickable = categories.filter((c) => !c.system_key)
   const tops = pickable.filter((c) => !c.parent_id)
   return (
     <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>

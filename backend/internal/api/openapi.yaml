@@ -663,9 +663,10 @@ paths:
       description: |
         Whose cost the fee is follows from the accounts: with an investment
         involved it is that investment's management cost ("Spese di
-        gestione"), between two cash accounts an expense (category "Commissioni"
-        unless fee_category_id names another), between two investments the
-        receiving one's unless fee_cost_account_id names the other.
+        gestione", under "Investimenti"), between two cash accounts an expense
+        in the category fee_category_id names, or uncategorised, between two
+        investments the receiving one's unless fee_cost_account_id names the
+        other.
         fee_account_id is who pays it, the from account by default.
       requestBody:
         required: true
@@ -856,7 +857,7 @@ paths:
                       properties:
                         start: { type: string, format: date }
                         summary: { $ref: "#/components/schemas/Summary" }
-              example: { from: "2026-11-01", to: "2026-11-30", summary: { income: 286000, expenses: 174235, invested: 60000, put_aside: 111765, left_over: 51765, put_aside_bp: 3908, left_over_bp: 1810 } }
+              example: { from: "2026-11-01", to: "2026-11-30", summary: { income: 286000, expenses: 174235, invested: 60000, investment_fees: 295, put_aside: 111765, left_over: 51470, put_aside_bp: 3908, left_over_bp: 1800 } }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/categories:
     get:
@@ -923,7 +924,7 @@ paths:
                       required: [id, kind, column, value, category_id, parent_id]
                       properties:
                         id: { type: string }
-                        kind: { type: string, enum: [income_leaf, from_savings, from_investments, income_total, expense_group, invested, left_over, expense_leaf] }
+                        kind: { type: string, enum: [income_leaf, from_savings, from_investments, income_total, expense_group, investments, invested, investment_fees, left_over, expense_leaf] }
                         leaf: { type: string, enum: [category, other_of_parent, uncategorised] }
                         category_id: { type: [string, "null"] }
                         parent_id: { type: [string, "null"] }
@@ -1283,7 +1284,7 @@ components:
         color: { type: string }
         icon: { type: string }
         parent_id: { type: [string, "null"] }
-        system_key: { type: [string, "null"], enum: [investment_fees, fees, null], description: "investment_fees is assigned by the server only" }
+        system_key: { type: [string, "null"], enum: [investments, investment_fees, null], description: "Investimenti and its subcategory Spese di gestione: assigned by the server only, never picked by hand, and no other subcategory goes under them" }
         sort_order: { type: integer }
         transaction_count: { type: integer }
         last_used: { type: [string, "null"], format: date }
@@ -1445,11 +1446,17 @@ components:
         fee: { type: integer, minimum: 0 }
     Summary:
       type: object
-      required: [income, expenses, invested, put_aside, left_over, put_aside_bp, left_over_bp]
+      description: |
+        Income and expenses are net of refunds. Management costs of
+        investments (the fees of transfers with an investment) are not
+        expenses: put_aside = income − expenses, left_over = put_aside −
+        invested − investment_fees.
+      required: [income, expenses, invested, investment_fees, put_aside, left_over, put_aside_bp, left_over_bp]
       properties:
         income: { type: integer }
         expenses: { type: integer }
-        invested: { type: integer }
+        invested: { type: integer, description: "moved from cash accounts to investments, minus what came back and the fees investment accounts paid" }
+        investment_fees: { type: integer, description: "management costs of investments, whichever account paid them" }
         put_aside: { type: integer }
         left_over: { type: integer }
         put_aside_bp: { type: [integer, "null"] }
@@ -1459,8 +1466,9 @@ components:
       description: |
         Version 1. Rows refer to each other by key (unique within a section),
         never by internal id. Transfer legs travel as their transfer; system
-        categories carry system_key and are matched, not created. Money in
-        cents, dates YYYY-MM-DD.
+        categories carry system_key and are matched, not created (the system
+        key fees of older documents comes in as an ordinary category). Money
+        in cents, dates YYYY-MM-DD.
       required: [format, version, accounts, categories, merchants, valuations, transactions, transfers, series, occurrences]
       properties:
         format: { type: string, const: penny }
@@ -1493,7 +1501,7 @@ components:
               color: { type: string }
               icon: { type: string }
               parent_key: { type: [string, "null"] }
-              system_key: { type: [string, "null"], enum: [fees, investment_fees, null] }
+              system_key: { type: [string, "null"], enum: [investments, investment_fees, fees, null] }
               sort_order: { type: integer }
         merchants:
           type: array

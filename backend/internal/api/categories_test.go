@@ -86,9 +86,17 @@ func TestSystemCategoryLocked(t *testing.T) {
 	alice.wantProblem(http.MethodPatch, path, map[string]any{"parent_id": cibo.ID}, http.StatusConflict, "system_category_locked")
 	alice.wantProblem(http.MethodPost, path+"/delete", map[string]any{"move_to": nil}, http.StatusConflict, "system_category_locked")
 	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "Sotto", "parent_id": fees.ID}, http.StatusConflict, "system_category_locked")
+	// Spese di gestione stays under Investimenti, which takes no other
+	// subcategory and cannot go under another category.
+	investments := alice.systemCategory("investments")
+	alice.wantProblem(http.MethodPatch, path, map[string]any{"parent_id": nil}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "Sotto", "parent_id": investments.ID}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPatch, "/categories/"+cibo.ID, map[string]any{"parent_id": investments.ID}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPatch, "/categories/"+investments.ID, map[string]any{"parent_id": cibo.ID}, http.StatusConflict, "system_category_locked")
+	alice.wantProblem(http.MethodPost, "/categories/"+investments.ID+"/delete", map[string]any{"move_to": nil}, http.StatusConflict, "system_category_locked")
 	var got store.Category
 	alice.must(http.MethodPatch, path, map[string]any{"color": "#123456", "icon": "coins", "sort_order": 3}, http.StatusOK, &got)
-	if got.Color != "#123456" || got.Name != "Spese di gestione" {
+	if got.Color != "#123456" || got.Name != "Spese di gestione" || got.ParentID == nil || *got.ParentID != investments.ID {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -121,8 +129,10 @@ func TestDeleteCategoryToNone(t *testing.T) {
 	acc := alice.account("Conto corrente", "cash", "current", 0)
 	svago := alice.category("Svago", "")
 	ts.rawCategorised(alice.user.ID, acc.ID, svago.ID, "", -2240)
-	alice.wantProblem(http.MethodPost, "/categories/"+svago.ID+"/delete",
-		map[string]any{"move_to": alice.systemCategory("investment_fees").ID}, http.StatusUnprocessableEntity, "category_not_assignable")
+	for _, key := range []string{"investments", "investment_fees"} {
+		alice.wantProblem(http.MethodPost, "/categories/"+svago.ID+"/delete",
+			map[string]any{"move_to": alice.systemCategory(key).ID}, http.StatusUnprocessableEntity, "category_not_assignable")
+	}
 	alice.must(http.MethodPost, "/categories/"+svago.ID+"/delete", map[string]any{"move_to": nil}, http.StatusNoContent, nil)
 	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE category_id IS NULL AND needs_review = 0`); n != 1 {
 		t.Fatalf("uncategorised %d", n)
@@ -150,7 +160,7 @@ func TestCategoryNameTaken(t *testing.T) {
 	alice := ts.register("alice")
 	alice.category("Spesa", "")
 	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "spesa"}, http.StatusConflict, "name_taken")
-	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "commissioni"}, http.StatusConflict, "name_taken")
+	alice.wantProblem(http.MethodPost, "/categories", map[string]any{"name": "investimenti"}, http.StatusConflict, "name_taken")
 }
 
 func TestCategoryCounts(t *testing.T) {

@@ -108,7 +108,7 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 
 /* Nascondi gli importi: every amount on screen is blurred, what one types
    in a form is not. */
-html.private :is(.num, .big, .sankey-value, .bar-value, .axis, .refund, .month .small, .card.fees .small, .info-rows b, .phone-chips .tag, .chips .tag, .tx-totals, .linechart-marks) {
+html.private :is(.num, .big, .sankey-value, .bar-value, .axis, .refund, .month .small, .aside .small, .card.fees .small, .info-rows b, .phone-chips .tag, .chips .tag, .tx-totals, .linechart-marks) {
   filter: blur(7px);
   user-select: none;
 }

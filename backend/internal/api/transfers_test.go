@@ -47,7 +47,7 @@ func TestTransferFeeRules(t *testing.T) {
 	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
 	pension := alice.account("Fondo pensione", "investment", "pension", 0)
 	invFees := alice.systemCategory("investment_fees").ID
-	fees := alice.systemCategory("fees").ID
+	banca := alice.category("Banca", "")
 
 	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
 	legs := ts.legs(tr.ID)
@@ -60,8 +60,16 @@ func TestTransferFeeRules(t *testing.T) {
 	}
 
 	tr = alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000, "fee": 150})
-	if l := ts.legs(tr.ID); *l[2].category != fees || tr.FeeCostAccountID != nil {
+	if l := ts.legs(tr.ID); l[2].category != nil || tr.FeeCategoryID != nil || tr.FeeCostAccountID != nil {
 		t.Fatalf("cash to cash: %+v", l)
+	}
+	tr = alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000, "fee": 150, "fee_category_id": banca.ID})
+	if l := ts.legs(tr.ID); *l[2].category != banca.ID {
+		t.Fatalf("cash to cash, chosen category: %+v", l)
+	}
+	for _, key := range []string{"investments", "investment_fees"} {
+		alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27",
+			"amount": 5000, "fee": 150, "fee_category_id": alice.systemCategory(key).ID}, http.StatusUnprocessableEntity, "category_not_assignable")
 	}
 	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27",
 		"amount": 5000, "fee": 150, "fee_cost_account_id": cash.ID}, http.StatusUnprocessableEntity, "fee_cost_not_changeable")

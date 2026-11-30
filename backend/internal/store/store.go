@@ -82,6 +82,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)
 	}
+	if err := ensureAllSystemCategories(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("system categories %s: %w", path, err)
+	}
 	return &Store{db: db, now: time.Now}, nil
 }
 

@@ -202,8 +202,11 @@ func TestDeleteMeNeedsPassword(t *testing.T) {
 func TestNewUserHasSystemCategories(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
-	var n int
-	if err := ts.store.DB().QueryRow(`SELECT COUNT(*) FROM categories WHERE user_id = $1 AND system_key IN ('fees', 'investment_fees')`, alice.user.ID).Scan(&n); err != nil || n != 2 {
-		t.Fatalf("system categories: %d %v", n, err)
+	investments, fees := alice.systemCategory("investments"), alice.systemCategory("investment_fees")
+	if investments.Name != "Investimenti" || investments.ParentID != nil || fees.Name != "Spese di gestione" || fees.ParentID == nil || *fees.ParentID != investments.ID {
+		t.Fatalf("system categories: %+v %+v", investments, fees)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 2 {
+		t.Fatalf("%d categories", n)
 	}
 }

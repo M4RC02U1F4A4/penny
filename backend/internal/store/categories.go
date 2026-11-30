@@ -11,27 +11,87 @@ import (
 // System category keys: the server finds these categories by key, never by
 // name.
 const (
+	SystemInvestments    = "investments"
 	SystemInvestmentFees = "investment_fees"
-	SystemFees           = "fees"
 )
 
-// systemCategories are created with every user. Their names are fixed data
-// of the product (the design names them), not interface text: they travel
-// in exports like any category name.
-var systemCategories = []struct{ key, name, color, icon string }{
-	{SystemFees, "Commissioni", "#c026d3", "receipt"},
-	{SystemInvestmentFees, "Spese di gestione", "#b45309", "settings"},
+// systemCategories are created with every user: Investimenti, and Spese di
+// gestione under it. Their names are fixed data of the product (the design
+// names them), not interface text: they travel in exports like any category
+// name. Both are assigned by the server only.
+var systemCategories = []struct{ key, name, color, icon, parent string }{
+	{SystemInvestments, "Investimenti", "#0d9488", "trending-up", ""},
+	{SystemInvestmentFees, "Spese di gestione", "#b45309", "settings", SystemInvestments},
 }
 
-func insertSystemCategories(ctx context.Context, tx *sql.Tx, userID string) error {
+// ensureSystemCategories gives a user the system categories they miss and
+// puts each under its parent. It runs at sign-up and, for every user, when
+// the store opens, so an installation older than a system category gets it.
+// A missing one whose name the user already took gets the name followed by
+// " (automatica)".
+func ensureSystemCategories(ctx context.Context, tx *sql.Tx, userID string) error {
+	ids := map[string]string{}
 	for i, c := range systemCategories {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO categories (id, user_id, name, name_key, color, icon, system_key, sort_order)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			NewID(), userID, c.name, key(c.name), c.color, c.icon, c.key, 1000+i); err != nil {
+		id, err := categoryBySystemKey(ctx, tx, userID, c.key)
+		if errors.Is(err, ErrNotFound) {
+			name := c.name
+			var taken int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories WHERE user_id = $1 AND name_key = $2`, userID, key(name)).Scan(&taken); err != nil {
+				return err
+			}
+			if taken > 0 {
+				name += " (automatica)"
+			}
+			id = NewID()
+			_, err = tx.ExecContext(ctx, `INSERT INTO categories (id, user_id, name, name_key, color, icon, system_key, sort_order)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, id, userID, name, key(name), c.color, c.icon, c.key, 1000+i)
+		}
+		if err != nil {
+			return err
+		}
+		ids[c.key] = id
+		var parent *string
+		if c.parent != "" {
+			p := ids[c.parent]
+			parent = &p
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE categories SET parent_id = $1 WHERE id = $2 AND user_id = $3`, parent, id, userID); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ensureAllSystemCategories runs ensureSystemCategories for every user.
+func ensureAllSystemCategories(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM users`)
+	if err != nil {
+		return err
+	}
+	var users []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		users = append(users, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, u := range users {
+		if err := ensureSystemCategories(ctx, tx, u); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Category is a category with its use.
@@ -208,17 +268,18 @@ func (s *Store) CreateCategory(ctx context.Context, userID string, in CategoryIn
 }
 
 // UpdateCategory replaces the editable fields of a category. A system
-// category keeps its name and stays at the top.
+// category keeps its name and its place.
 func (s *Store) UpdateCategory(ctx context.Context, userID, id string, in CategoryInput) (Category, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		cur, err := getCategory(ctx, tx, userID, id)
 		if err != nil {
 			return err
 		}
-		if cur.SystemKey != nil && (in.Name != cur.Name || in.ParentID != nil) {
-			return errSystemLocked()
-		}
-		if err := checkParent(ctx, tx, userID, id, in.ParentID); err != nil {
+		if cur.SystemKey != nil {
+			if in.Name != cur.Name || !sameID(in.ParentID, cur.ParentID) {
+				return errSystemLocked()
+			}
+		} else if err := checkParent(ctx, tx, userID, id, in.ParentID); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE categories SET name = $1, name_key = $2, color = $3, icon = $4, parent_id = $5, sort_order = $6
@@ -251,7 +312,7 @@ func (s *Store) DeleteCategory(ctx context.Context, userID, id string, moveTo *s
 			if target.ID == id || (target.ParentID != nil && *target.ParentID == id) {
 				return invalid("move_to", "invalid", "the target is deleted with the category")
 			}
-			if target.SystemKey != nil && *target.SystemKey == SystemInvestmentFees {
+			if target.SystemKey != nil {
 				return invalid("move_to", "category_not_assignable", "this category is assigned by the server only")
 			}
 		}
@@ -287,4 +348,11 @@ func (s *Store) DeleteCategory(ctx context.Context, userID, id string, moveTo *s
 		_, err = tx.ExecContext(ctx, `DELETE FROM categories WHERE user_id = $1 AND id = $2`, ids...)
 		return err
 	})
+}
+
+func sameID(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

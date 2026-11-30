@@ -195,9 +195,11 @@ can only point at its owner's account, category and merchant.
     cash account by default. It is **never subtracted from the
     investment's return** and never counted as money invested: the
     investment page shows it in a "Spese di gestione" box of its own, for
-    the year and in total;
-  - between two cash accounts it is an ordinary **expense**, in the system
-    category "Commissioni" unless the transfer names another one;
+    the year and in total. It is not an expense either: reports put it
+    with the money that went into investments (issue #15);
+  - between two cash accounts it is an ordinary **expense**, in the
+    category the transfer names, or uncategorised (the system category
+    "Commissioni" was dropped by the maintainer, issue #15);
   - between two investment accounts it is a management cost of the
     **receiving** account by default; only in this case the transfer panel
     shows a "Commissione a carico di" field to move it to the other one.
@@ -214,16 +216,20 @@ can only point at its owner's account, category and merchant.
   category or none); its subcategories go with the same choice.
 - **System categories** (maintainer's request): every user has them from
   the start, they are listed with the others and marked with an
-  "automatica" badge. Their name is fixed: they cannot be renamed, deleted,
-  moved under a parent or given subcategories; colour, icon and position
-  can change. They carry a stable key (`system_key`), so the server finds
-  them by key, never by name. Two of them:
-  - **Spese di gestione** (`investment_fees`): the fees of transfers to and
-    from investments. Only the server assigns it; it cannot be picked by
-    hand, so it always means exactly that.
-  - **Commissioni** (`fees`): the default category of a fee between two
-    cash accounts. It can also be picked by hand (bank charges and the
-    like).
+  "automatica" badge. Their name and place are fixed: they cannot be
+  renamed, deleted, moved to another parent or given subcategories of
+  one's own; colour, icon and order can change. They carry a stable key (`system_key`), so the server finds
+  them by key, never by name. Two of them, both assigned by the server
+  only and never picked by hand, so they always mean exactly that:
+  - **Investimenti** (`investments`): the top category of the money that
+    goes into investments. It takes no subcategory but the next one.
+  - **Spese di gestione** (`investment_fees`), under Investimenti: the
+    fees of transfers to and from investments.
+
+  "Commissioni" (`fees`) was a third one until issue #15. An existing
+  installation loses it when it upgrades: deleted if unused, otherwise
+  kept as an ordinary category with what it holds. An export that still
+  has it imports it as an ordinary category.
 - **Merchant**: name, unique per user. Created on the fly when a
   transaction names one that does not exist. Merging two merchants moves
   the transactions.
@@ -256,10 +262,11 @@ all the caller's accounts, archived ones included (see Accounts), unless
 filtered.
 
 - **Income and expenses**: non-transfer transactions on **cash accounts**,
-  plus every fee leg, grouped by category. A fee between two cash accounts
-  goes in its category ("Commissioni" by default); a management cost of an
-  investment goes in the system category **"Spese di gestione"**, so it is
-  visible among the expenses and the cash flow balances. Transactions on investment accounts (dividends,
+  plus the fee legs of transfers between two cash accounts, grouped by
+  category. A management cost of an investment ("Spese di gestione") is
+  **not an expense** (maintainer's choice, issue #15): it stays out of the
+  expenses, the expenses by category and the monthly trend, and goes with
+  the money invested. Transactions on investment accounts (dividends,
   the account's own fees, taxes withheld) are never income or expense:
   they are part of that account's return. A category's **net** is the sum of its signed
   amounts; a parent's net includes its children's. A category with a
@@ -267,11 +274,15 @@ filtered.
   income. A refund therefore lowers its expense instead of appearing as
   income. Uncategorised transactions form their own group.
 - **Invested**: the money moved from cash accounts to investments in the
-  period, minus what came back: transfer amounts only, fees excluded (they
-  are "Spese di gestione"). It is not an expense.
+  period, minus what came back: transfer amounts only, minus the fees the
+  investment accounts paid (they are "Spese di gestione"). It is not an
+  expense.
+- **Investment fees**: the management costs of the period, whichever
+  account paid them.
 - **Put aside** ("Messo da parte" on Panoramica): income − expenses, with
-  the part of it that was invested shown beside it.
-- **Left over**: income − expenses − invested.
+  the part of it that went into investments (invested + investment fees)
+  shown beside it.
+- **Left over**: income − expenses − invested − investment fees.
 - **Cash flow Sankey** (frame 5). The server first nets every **leaf**: a
   subcategory, a parent's own transactions outside its subcategories
   ("Altro <parent>"), a category without children, and "Senza categoria".
@@ -281,9 +292,10 @@ filtered.
   small income leaf instead of a negative link. Then four columns:
   1. Income leaves, grouped under their parent category.
   2. One "Entrate" node with the total income.
-  3. Expense parents (each the sum of its expense leaves), then "Versato
-     negli investimenti", then "Rimasto sui conti".
-  4. The expense leaves of parents that have more than one.
+  3. Expense parents (each the sum of its expense leaves), then
+     "Investimenti" (invested + investment fees), then "Rimasto sui conti".
+  4. The expense leaves of parents that have more than one; under
+     Investimenti, "Versato" and "Spese di gestione" when there are both.
 
   If left over is negative, it becomes an input node "Preso dai
   risparmi" in column 1, so the diagram still balances; likewise a net
@@ -445,20 +457,21 @@ To check while reading; each stands until the maintainer says otherwise.
     money.
 13. **The Sankey nets per leaf**, so refunds larger than spending become
     small income leaves and every node balances.
-14. **"Messo da parte" = income − expenses**, of which the invested part is
-    shown beside it.
+14. **"Messo da parte" = income − expenses**, of which the part that went
+    into investments (management costs included) is shown beside it.
 15. **SQLite only**, Postgres-friendly SQL, no Postgres target.
 16. ~~**The Sure converter**~~ — dropped by the maintainer (2026-11-30): the
     move from Sure is done once, live, at the migration (see "Moving from
     Sure").
-17. **"Spese di gestione" also appear among the expenses**, in their own
-    system category, so the cash flow balances and they show in the
-    Sankey. Only transfer fees go there: an investment account's own fees,
+17. **"Spese di gestione" are not expenses** (changed by the maintainer,
+    issue #15): they sit under the system category Investimenti and, in
+    the Sankey, in the Investimenti branch next to the money invested.
+    Only transfer fees go there: an investment account's own fees,
     recorded on the account, stay part of its return.
-18. **Which system categories, and how strict**: "Spese di gestione"
-    (server only, never picked by hand) and "Commissioni" (default for fees
-    between cash accounts, also usable by hand). Name fixed; colour, icon
-    and position editable; no subcategories. The system categories
+18. **Which system categories, and how strict**: "Investimenti" with
+    "Spese di gestione" under it, both server only, never picked by hand
+    (issue #15; "Commissioni" dropped). Name and place fixed; colour, icon
+    and order editable; no other subcategories. The system categories
     themselves were the maintainer's request.
 
 ## Still to design

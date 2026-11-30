@@ -12,6 +12,11 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 )
 
+// LegacyKeyFees is the system key of "Commissioni", a system category
+// until issue #15: a document that has it is still accepted, and the
+// category comes in as an ordinary one.
+const LegacyKeyFees = "fees"
+
 // Format and Version identify the document.
 const (
 	Format  = "penny"
@@ -190,15 +195,38 @@ func Validate(d Document) []Problem {
 		}
 	}
 	parent := map[string]*string{}
+	system := map[string]string{}
 	for _, c := range d.Categories {
 		parent[c.Key] = c.ParentKey
+		if c.SystemKey != nil {
+			system[c.Key] = *c.SystemKey
+		}
 	}
 	for i, c := range d.Categories {
 		ref(categories, c.ParentKey, "categories[%d].parent_key", i)
 		if c.ParentKey != nil && parent[*c.ParentKey] != nil {
 			bad("categories[%d].parent_key", "category_depth_exceeded", i)
 		}
-		if c.SystemKey != nil && (*c.SystemKey != ledger.KeyFees && *c.SystemKey != ledger.KeyInvestmentFees || c.ParentKey != nil) {
+		parentSystem := ""
+		if c.ParentKey != nil {
+			parentSystem = system[*c.ParentKey]
+		}
+		// Investimenti is top level, Spese di gestione under it (or at the
+		// top in a document older than Investimenti); fees is the system
+		// key Commissioni had, imported as an ordinary category. Nothing
+		// else goes under a system category.
+		ok := true
+		switch key := system[c.Key]; key {
+		case "":
+			ok = parentSystem == ""
+		case ledger.KeyInvestments, LegacyKeyFees:
+			ok = c.ParentKey == nil
+		case ledger.KeyInvestmentFees:
+			ok = c.ParentKey == nil || parentSystem == ledger.KeyInvestments
+		default:
+			ok = false
+		}
+		if !ok {
 			bad("categories[%d].system_key", "invalid", i)
 		}
 		if c.Name == "" {

@@ -237,6 +237,9 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 		cats := append([]exportdoc.Category(nil), doc.Categories...)
 		sort.SliceStable(cats, func(i, j int) bool { return cats[i].ParentKey == nil && cats[j].ParentKey != nil })
 		for i, c := range cats {
+			if c.SystemKey != nil && *c.SystemKey == exportdoc.LegacyKeyFees {
+				c.SystemKey = nil
+			}
 			if c.SystemKey != nil {
 				sysID, err := categoryBySystemKey(ctx, tx, userID, *c.SystemKey)
 				if err != nil {

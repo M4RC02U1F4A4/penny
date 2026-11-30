@@ -8,6 +8,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
 func demoDoc(t *testing.T) map[string]any {
@@ -67,6 +68,39 @@ func TestRoundTrip(t *testing.T) {
 	// The runner finds nothing more to post up to today.
 	if posted, pending := ts.runner().RunOnce(t.Context()); posted != 0 || pending != 0 {
 		t.Fatalf("posted %d pending %d", posted, pending)
+	}
+}
+
+// A document exported before issue #15: Commissioni is a system category
+// (fees) holding a transfer fee, Spese di gestione is at the top. The fee
+// keeps its category, which comes in as an ordinary one.
+func TestImportOlderSystemCategories(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	doc := demoDoc(t)
+	cats := doc["categories"].([]any)
+	for _, c := range cats {
+		if c.(map[string]any)["key"] == "gestione" {
+			c.(map[string]any)["parent_key"] = nil
+		}
+	}
+	doc["categories"] = append(cats, map[string]any{"key": "commissioni", "name": "Commissioni", "color": "#c026d3", "icon": "receipt", "system_key": "fees", "sort_order": 1000})
+	doc["transfers"] = append(doc["transfers"].([]any), map[string]any{"key": "giroconto-vecchio", "from_account_key": "corrente", "to_account_key": "contanti",
+		"date": "2026-11-02", "amount": 5000, "fee": 150, "fee_category_key": "commissioni"})
+	alice.must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+	var list struct{ Items []store.Category }
+	alice.must(http.MethodGet, "/categories", nil, http.StatusOK, &list)
+	var commissioni *store.Category
+	for i, c := range list.Items {
+		if c.Name == "Commissioni" {
+			commissioni = &list.Items[i]
+		}
+	}
+	if commissioni == nil || commissioni.SystemKey != nil || commissioni.TransactionCount != 1 {
+		t.Fatalf("Commissioni: %+v", commissioni)
+	}
+	if fees := alice.systemCategory("investment_fees"); fees.ParentID == nil || *fees.ParentID != alice.systemCategory("investments").ID {
+		t.Fatalf("Spese di gestione: %+v", fees)
 	}
 }
 
