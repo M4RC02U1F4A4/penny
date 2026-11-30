@@ -266,7 +266,7 @@ export function AccountPage() {
                   delta !== null && (
                     <>
                       <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>{formatCents(delta, { sign: true, currency: true })}</span>{' '}
-                      <span className="muted">{it.overview.comparedTo(`fine ${formatLong(prevEnd).split(' ')[1]}`)}</span>
+                      <span className="muted">{it.overview.comparedTo(it.time.endOf(formatLong(prevEnd).split(' ')[1]!))}</span>
                     </>
                   )
                 )}

@@ -2,6 +2,8 @@
 // them. Nothing here goes through new Date("YYYY-MM-DD"), which reads UTC
 // and shows the day before in western zones.
 
+import { it } from '../i18n/it'
+
 export const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
 const MONTHS_SHORT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 export const WEEKDAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
@@ -108,7 +110,7 @@ export function shortMonth(date: string, withYear = false): string {
 /** "oggi", "ieri", or "27 nov". */
 export function relativeDay(date: string, todayDate: string): string {
   const diff = daysBetween(date, todayDate)
-  if (diff === 0) return 'oggi'
-  if (diff === 1) return 'ieri'
+  if (diff === 0) return it.time.today
+  if (diff === 1) return it.time.yesterday
   return formatDayMonth(date, parse(todayDate).y)
 }

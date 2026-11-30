@@ -460,6 +460,7 @@ export const it = {
     today: 'oggi',
     yesterday: 'ieri',
     daysAgo: (n: number) => `${n} giorni fa`,
+    endOf: (when: string) => `fine ${when}`,
   },
   errors: {
     network: 'Il server non risponde. Riprova tra poco.',

@@ -44,7 +44,7 @@ function NetWorthCard() {
               <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>
                 {formatCents(delta, { sign: true, currency: true })} ({formatBP(bp, { sign: true })})
               </span>{' '}
-              <span className="muted">{it.overview.comparedTo(`fine ${monthName(prevEnd)}`)}</span>
+              <span className="muted">{it.overview.comparedTo(it.time.endOf(monthName(prevEnd)))}</span>
             </div>
           )}
         </div>

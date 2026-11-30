@@ -160,7 +160,8 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
   const change = endValue - startValue
   const bp = startValue > 0 ? Math.round((change / startValue) * 10000) : null
   const before = period.from.slice(0, 4) !== String(Number(period.from.slice(0, 4))) ? '' : String(Number(period.from.slice(0, 4)) - 1)
-  const startLabel = period.from.endsWith('-01-01') ? `fine ${before}` : shortMonth(period.from, true)
+  const startPoint = period.from.endsWith('-01-01') ? before : shortMonth(period.from, true)
+  const startLabel = period.from.endsWith('-01-01') ? it.time.endOf(before) : startPoint
   const isToday = to === now
   return (
     <>
@@ -196,9 +197,9 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
       </div>
       <div className="acc-grid">
         <AccountsTable title={it.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} values={data.accounts}
-          labelStart={it.reports.colStart(startLabel.replace('fine ', ''))} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalCash} />
+          labelStart={it.reports.colStart(startPoint)} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalCash} />
         <AccountsTable title={it.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} values={data.accounts}
-          labelStart={it.reports.colStart(startLabel.replace('fine ', ''))} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalInvestments}
+          labelStart={it.reports.colStart(startPoint)} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalInvestments}
           note={it.reports.investNote} />
       </div>
     </>
