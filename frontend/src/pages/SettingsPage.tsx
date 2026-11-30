@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
 import { errorText, fieldText, it } from '../i18n/it'
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
+import { downloadFile } from '../lib/download'
 import { loadTheme, saveTheme, type Theme } from '../lib/theme'
 import { Page } from './panels'
 import '../styles/settings.css'
@@ -460,12 +461,7 @@ function DataSection() {
 
   const downloadExport = async () => {
     const fresh = await get<ExportDoc>('/export')
-    const url = URL.createObjectURL(new Blob([JSON.stringify(fresh)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadFile(fileName, new Blob([JSON.stringify(fresh)], { type: 'application/json' }))
   }
   const importFile = async (f: File) => {
     setMessage(null)

@@ -23,11 +23,8 @@ export function csvAmount(cents: number): string {
   return `${negative ? '-' : ''}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`
 }
 
-export function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
+/** The CSV as a file, with the byte order mark spreadsheets need to read
+ * it as UTF-8. */
+export function csvBlob(text: string): Blob {
+  return new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' })
 }

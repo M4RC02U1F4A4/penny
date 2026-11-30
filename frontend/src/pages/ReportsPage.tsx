@@ -6,7 +6,8 @@ import { categoryColor } from '../components/CategoryPill'
 import { PeriodPicker, periodLabel, periodRange, type PeriodValue } from '../components/period'
 import { Sankey, type DrawnNode } from '../components/charts/Sankey'
 import { it } from '../i18n/it'
-import { csvAmount, download, toCSV } from '../lib/csv'
+import { csvAmount, csvBlob, toCSV } from '../lib/csv'
+import { downloadFile } from '../lib/download'
 import { today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { Page } from './panels'
@@ -162,7 +163,7 @@ export function ReportsPage() {
           <button type="button" className="btn" disabled={tab === 'cashflow' && !data}
             onClick={() => {
               const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv.current?.()
-              if (text) download(`penny-${tab}-${range.from}-${range.to}.csv`, text)
+              if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
             }}>
             <Download />
             {it.actions.exportCSV}
