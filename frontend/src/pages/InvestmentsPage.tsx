@@ -5,7 +5,7 @@ import type { AccountReturn, YearReturn } from '../api/types'
 import { BarChart } from '../components/charts/BarChart'
 import { LoadError } from '../components/LoadError'
 import { it } from '../i18n/it'
-import { MONTHS, formatDayMonth, formatLong, today } from '../lib/dates'
+import { MONTHS, formatDayMonth, formatLong, shortMonth, today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { Page, useTransactionPanel } from './panels'
 import { ValuationDialog } from './ValuationDialog'
@@ -44,9 +44,6 @@ function combine(rs: AccountReturn[]): AccountReturn {
   return { account_id: '', years: [...years.values()].sort((a, b) => a.year - b.year), total }
 }
 
-function sinceLabel(date: string): string {
-  return `${MONTHS[Number(date.slice(5, 7)) - 1]!.slice(0, 3)} ${date.slice(0, 4)}`
-}
 
 export function InvestmentsPage() {
   const accountsQ = useAccounts(true)
@@ -113,7 +110,7 @@ export function InvestmentsPage() {
                 <div className="card">
                   <div className="lbl">{it.investments.paidIn}</div>
                   <div className="big num">{formatCents(r.total.net_paid_in, { currency: true })}</div>
-                  <div className="small muted">{first && it.investments.paidInSince(sinceLabel(first.from))}</div>
+                  <div className="small muted">{first && it.investments.paidInSince(shortMonth(first.from, true))}</div>
                 </div>
                 <div className="card">
                   <div className="lbl">{it.investments.totalGain}</div>

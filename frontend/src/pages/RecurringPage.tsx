@@ -8,6 +8,7 @@ import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, fieldText, formErrorText, it } from '../i18n/it'
+import { accountName } from '../lib/accounts'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
@@ -15,9 +16,6 @@ import { AccountSelect, CategorySelect } from './TransactionPanel'
 import { Page, useCustomPanel } from './panels'
 import '../styles/recurring.css'
 
-function accountName(accounts: Account[], id: string | null) {
-  return accounts.find((a) => a.id === id)?.name ?? ''
-}
 
 export function seriesTitle(s: Series, accounts: Account[]) {
   if (s.kind === 'transfer')

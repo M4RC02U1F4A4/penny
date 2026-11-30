@@ -1,7 +1,5 @@
 import type { Series } from '../api/types'
-import { MONTHS, parse, weekday } from './dates'
-
-const WEEKDAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
+import { MONTHS, WEEKDAYS, parse, weekday } from './dates'
 
 type Schedule = Pick<Series, 'every_n' | 'unit' | 'anchor_date'>
 

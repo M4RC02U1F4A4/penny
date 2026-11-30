@@ -10,6 +10,7 @@ import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
+import { accountName } from '../lib/accounts'
 import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
@@ -24,9 +25,6 @@ import '../styles/account.css'
  * here (issue #16, withFeesUnderTransfers). */
 type Line = ListRow
 
-function name(accounts: Account[], id: string) {
-  return accounts.find((a) => a.id === id)?.name ?? ''
-}
 
 function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   line: Line
@@ -42,7 +40,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   const year = Number(today().slice(0, 4))
   if (t.leg === 'fee') {
     const cat = categories.find((c) => c.id === t.category_id)
-    const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(name(accounts, tr.from_account_id), name(accounts, tr.to_account_id))
+    const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
     return (
       <button type="button" className={`tx acc-tx fee ${nested ? 'nested' : ''}`} onClick={onOpen}>
         {cat ? (
@@ -79,7 +77,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
         <span className="tx-main">
           <b>
             <span className="tx-transfer">
-              {name(accounts, tr.from_account_id)} <ArrowRight /> {name(accounts, tr.to_account_id)}
+              {accountName(accounts, tr.from_account_id)} <ArrowRight /> {accountName(accounts, tr.to_account_id)}
             </span>
           </b>
           <small>

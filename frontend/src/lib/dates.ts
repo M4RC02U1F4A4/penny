@@ -4,7 +4,7 @@
 
 export const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
 const MONTHS_SHORT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
-const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
+export const WEEKDAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
 const DAYS_SHORT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
 
 export interface YMD {
@@ -77,7 +77,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** "Sabato 29 novembre" */
 export function formatDayHeading(date: string): string {
   const { m, d } = parse(date)
-  return `${cap(DAYS[weekday(date)]!)} ${d} ${MONTHS[m - 1]}`
+  return `${cap(WEEKDAYS[weekday(date)]!)} ${d} ${MONTHS[m - 1]}`
 }
 
 /** "lun 1 dic" */

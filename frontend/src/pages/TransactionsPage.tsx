@@ -9,6 +9,7 @@ import { Money } from '../components/Money'
 import { PeriodPicker, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
 import { it } from '../i18n/it'
+import { accountName } from '../lib/accounts'
 import { formatDayHeading, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
@@ -30,9 +31,6 @@ function Chip({ label, value, onChange, options }: { label: string; value: strin
   )
 }
 
-function accountName(accounts: Account[], id: string) {
-  return accounts.find((a) => a.id === id)?.name ?? ''
-}
 
 /** A row of a transaction list: a fee leg comes right after its transfer's
  * row, nested under it, when that row is in the same list. */

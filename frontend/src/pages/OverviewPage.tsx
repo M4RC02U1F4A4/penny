@@ -11,6 +11,7 @@ import { SearchBox } from '../components/Shell'
 import { Page } from './panels'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
+import { accountName } from '../lib/accounts'
 import { addMonths, endOfMonth, formatShortDay, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
@@ -156,8 +157,7 @@ function CategoriesCard() {
 
 function seriesTitle(s: Series, accounts: Account[]): string {
   if (s.kind === 'transfer') {
-    const name = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? ''
-    return `${name(s.account_id)} → ${name(s.to_account_id)}`
+    return `${accountName(accounts, s.account_id)} → ${accountName(accounts, s.to_account_id)}`
   }
   return s.description
 }
@@ -214,8 +214,7 @@ function RecurringCard() {
 export function transactionTitle(t: Transaction, accounts: Account[]): string {
   if (t.leg === 'fee') return it.tx.fee
   if (t.transfer) {
-    const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? ''
-    return `${name(t.transfer.from_account_id)} → ${name(t.transfer.to_account_id)}`
+    return `${accountName(accounts, t.transfer.from_account_id)} → ${accountName(accounts, t.transfer.to_account_id)}`
   }
   return t.merchant_name || t.description || it.tx.uncategorised
 }
