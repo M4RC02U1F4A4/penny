@@ -9,8 +9,6 @@ import { daysBetween, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
 import { niceStep } from '../../components/charts/BarChart'
 
-/** Net worth over time: cash at the bottom, investments stacked on it, the
- * total as a line (frame 17). */
 /** About four ticks covering lo–hi, the step taken from the range so a
  * net worth that is never positive does not draw one tick per cent
  * (issue #24). */
@@ -19,6 +17,18 @@ export function axisTicks(lo: number, hi: number): { step: number; min: number; 
   return { step, min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step }
 }
 
+/** A tick of the axis in thousands of euro, Italian style: "0,5k", "−1,25k". */
+export function axisK(cents: number): string {
+  if (cents === 0) return '0'
+  // hundredths of a thousand euro: 1.000 cents each
+  const h = Math.round(Math.abs(cents) / 1000)
+  const whole = String(Math.floor(h / 100)).replace(/\B(?=(\d{3})+$)/g, '.')
+  const frac = String(h % 100).padStart(2, '0').replace(/0+$/, '')
+  return `${cents < 0 ? '−' : ''}${whole}${frac ? ',' + frac : ''}k`
+}
+
+/** Net worth over time: cash at the bottom, investments stacked on it, the
+ * total as a line (frame 17). */
 function NetWorthChart({ points }: { points: Point[] }) {
   const W = 1000
   const H = 230
@@ -44,7 +54,7 @@ function NetWorthChart({ points }: { points: Point[] }) {
         <g key={t}>
           <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke="var(--inset)" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" className="axis">
-            {t === 0 ? '0' : `${t / 100000}k`}
+            {axisK(t)}
           </text>
         </g>
       ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axisTicks } from './NetWorthTab'
+import { axisK, axisTicks } from './NetWorthTab'
 
 describe('axisTicks', () => {
   it('keeps a handful of ticks when net worth is never positive', () => {
@@ -13,5 +13,14 @@ describe('axisTicks', () => {
     expect(min).toBe(0)
     expect(max).toBeGreaterThanOrEqual(4424399)
     expect((max - min) / step).toBeLessThanOrEqual(6)
+  })
+})
+
+describe('axisK', () => {
+  it('writes thousands of euro with the decimal comma and the true minus', () => {
+    expect(axisK(0)).toBe('0')
+    expect(axisK(50000)).toBe('0,5k')
+    expect(axisK(-125000)).toBe('−1,25k')
+    expect(axisK(150000000)).toBe('1.500k')
   })
 })
