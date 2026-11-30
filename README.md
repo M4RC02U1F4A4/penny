@@ -21,7 +21,9 @@ rule zero).
 
 ## Layout
 
-- `backend/`: Go, JSON API under `/api/v1`, SQLite.
+- `backend/`: Go, JSON API under `/api/v1`, SQLite. The API is described
+  by `backend/internal/api/openapi.yaml`, which a running server serves as
+  `GET /api/v1/openapi.json` (no credentials needed).
 - `frontend/`: React + TypeScript + Vite; it uses only the public API.
 
 ## Configuration

@@ -38,6 +38,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -80,7 +81,11 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["User"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
                 429: components["responses"]["Problem"];
             };
@@ -124,7 +129,10 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["User"];
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Problem"];
+                403: components["responses"]["Forbidden"];
+                413: components["responses"]["PayloadTooLarge"];
                 429: components["responses"]["Problem"];
             };
         };
@@ -160,6 +168,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         delete?: never;
@@ -222,7 +232,11 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
                 429: components["responses"]["Problem"];
             };
@@ -252,7 +266,10 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["User"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -300,6 +317,10 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
                 429: components["responses"]["Problem"];
             };
@@ -317,7 +338,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's API tokens (session only) */
+        /** The caller's API tokens, newest first (session only) */
         get: {
             parameters: {
                 query?: never;
@@ -352,6 +373,8 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -391,7 +414,11 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -430,6 +457,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -445,7 +474,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every user of the installation (administrators, session only); no data of theirs */
+        /** Every user of the installation, oldest first (administrators, session only); no data of theirs */
         get: {
             parameters: {
                 query?: never;
@@ -466,6 +495,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Problem"];
             };
         };
@@ -495,7 +525,11 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["User"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -534,6 +568,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
             };
@@ -569,8 +605,13 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["User"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
             };
         };
         trace?: never;
@@ -606,6 +647,8 @@ export interface paths {
                         "application/json": components["schemas"]["Registration"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -641,6 +684,11 @@ export interface paths {
                         "application/json": components["schemas"]["Registration"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
             };
         };
         trace?: never;
@@ -676,6 +724,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -705,7 +754,11 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Account"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -737,6 +790,7 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Account"];
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -761,6 +815,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
             };
@@ -789,8 +845,12 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Account"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -828,6 +888,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -860,8 +921,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Valuation"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -902,6 +967,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -933,8 +1000,13 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Valuation"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
             };
         };
         trace?: never;
@@ -967,6 +1039,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -993,8 +1066,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Category"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1019,7 +1096,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a category; a system category keeps its name and stays at the top */
+        /** Change a category; a system category keeps its name and its place (Investimenti at the top, Spese di gestione under it) */
         patch: {
             parameters: {
                 query?: never;
@@ -1041,8 +1118,12 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Category"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1089,8 +1170,12 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1128,6 +1213,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -1151,7 +1237,11 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Merchant"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1198,8 +1288,13 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Merchant"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
             };
         };
         trace?: never;
@@ -1239,7 +1334,11 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Merchant"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1308,6 +1407,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1337,8 +1437,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Transaction"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1402,6 +1506,10 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1433,6 +1541,7 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Transaction"];
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1457,6 +1566,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
             };
@@ -1486,8 +1597,12 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Transaction"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1529,6 +1644,8 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -1566,8 +1683,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Transfer"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1599,6 +1720,7 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Transfer"];
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1623,6 +1745,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1650,7 +1774,12 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Transfer"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1663,7 +1792,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's recurring series, each with its next due date and its pending occurrences */
+        /** The caller's recurring series, oldest first, each with its next due date and its pending occurrences */
         get: {
             parameters: {
                 query?: never;
@@ -1684,6 +1813,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -1715,8 +1845,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Series"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1748,6 +1882,7 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Series"];
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1772,6 +1907,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -1799,8 +1936,12 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Series"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1841,7 +1982,9 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
+                422: components["responses"]["Problem"];
             };
         };
         put?: never;
@@ -1874,8 +2017,12 @@ export interface paths {
             };
             responses: {
                 201: components["responses"]["Occurrence"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -1918,8 +2065,13 @@ export interface paths {
             };
             responses: {
                 200: components["responses"]["Occurrence"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
             };
         };
         delete?: never;
@@ -1952,6 +2104,8 @@ export interface paths {
             requestBody?: never;
             responses: {
                 200: components["responses"]["Occurrence"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
             };
@@ -1972,14 +2126,17 @@ export interface paths {
         /**
          * Income, expenses net of refunds, invested, put aside and left over in a period
          * @description Income and expenses are non-transfer transactions on cash accounts plus
-         *     every transfer fee, netted per leaf (a subcategory, a parent's own
-         *     transactions, a category without children, the uncategorised): a leaf
-         *     with a positive net is income, a negative one an expense. Invested is
-         *     money moved from cash accounts to investments minus what came back
-         *     and minus fees paid by investment accounts. put_aside = income −
-         *     expenses; left_over = put_aside − invested; the _bp fields are their
-         *     share of income in basis points. With by=month, months holds the
-         *     same summary for each month of the period.
+         *     the fees of transfers between two cash accounts, netted per leaf (a
+         *     subcategory, a parent's own transactions, a category without
+         *     children, the uncategorised): a leaf with a positive net is income, a
+         *     negative one an expense. The fees of transfers with an investment are
+         *     management costs, investment_fees, whichever account paid them, and
+         *     never expenses. Invested is money moved from cash accounts to
+         *     investments minus what came back and minus fees paid by investment
+         *     accounts. put_aside = income − expenses; left_over = put_aside −
+         *     invested − investment_fees; the _bp fields are their share of income
+         *     in basis points. With by=month, months holds the same summary for
+         *     each month of the period.
          */
         get: {
             parameters: {
@@ -2032,6 +2189,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -2096,6 +2254,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -2166,6 +2325,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 422: components["responses"]["Problem"];
             };
         };
@@ -2236,6 +2396,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
                 422: components["responses"]["Problem"];
             };
@@ -2310,6 +2471,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["Problem"];
             };
         };
@@ -2347,6 +2509,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExportDocument"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
             };
         };
         put?: never;
@@ -2374,13 +2537,17 @@ export interface paths {
          *     transactions 200000, transfers 100000, series 1000, occurrences
          *     200000 (more is `too_many` at the section's path), and an
          *     `external_id` appears at most once among transactions and once
-         *     among transfers (`duplicate_external_id`).
+         *     among transfers (`duplicate_external_id`). Every row follows the
+         *     API's rules on names, colours, icons, text lengths, external ids and
+         *     amounts, answered with the API's codes at the row's path (for example
+         *     `accounts[0].color` `invalid`, `transactions[3].note` `too_long`).
          *
          *     Transactions, transfers and recurring series go through the checks of
          *     the routes that create them (a system category is not assignable, a
          *     transfer needs two accounts, the fee rules): a row they refuse fails
-         *     the import with 422, its path (for example `series[2]`) and the code
-         *     of the check in `errors`.
+         *     the import with 422, its path (for example `series[2]`), the code of
+         *     the check and its explanation in `errors`. A path's index is the
+         *     row's index in the document.
          */
         post: {
             parameters: {
@@ -2418,6 +2585,9 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 409: components["responses"]["Problem"];
                 413: components["responses"]["Problem"];
                 422: components["responses"]["Problem"];
@@ -2441,12 +2611,50 @@ export interface components {
             code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
             detail?: string;
             errors?: {
+                /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
                 field: string;
+                /**
+                 * @description A code of FieldCode, or, when the data refused a line of a
+                 *     batch or a row of an import, one of the Problem codes
+                 *     (name_taken, category_not_assignable, not_found, …).
+                 */
                 code: string;
+                /** @description the line of a batch, from 0 */
                 line?: number;
+                /** @description why the store refused a line or a row */
                 detail?: string;
             }[];
         };
+        /**
+         * @description The codes of a refused field (Problem.errors[].code) beside the
+         *     Problem codes:
+         *
+         *     - required: missing.
+         *     - invalid: not of the expected form: an unknown value of an enum, a
+         *       malformed date in a query, a name empty or over 60 characters, a
+         *       colour not #rrggbb, an icon not [a-z0-9-]{1,40}, an external id
+         *       empty or over 200 bytes, a cursor this API did not give.
+         *     - too_long: a text over its limit (description 200, note 2000,
+         *       display name 60 characters; password 256).
+         *     - too_short: a password under 10 characters.
+         *     - zero: an amount of 0 where it must move money.
+         *     - negative: a fee below 0.
+         *     - out_of_range: an amount beyond ±1000000000000 cents.
+         *     - before_from: a report's to before its from.
+         *     - before_start: a series' end_date before its start_date.
+         *     - range_too_long: a report over about 50 years, occurrences over
+         *       about 10.
+         *     - exclusive_with_merchant_id: merchant and merchant_id both given.
+         *     - not_allowed: a field this operation does not take.
+         *     - count: a batch with no line or more than 1000.
+         *     - too_many: an import section over its limit.
+         *     - unknown_key: an import reference to a key its section does not
+         *       have.
+         *     - duplicate: an import occurrence whose series already has that
+         *       due date.
+         * @enum {string}
+         */
+        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate";
         User: {
             id: string;
             username: string;
@@ -2887,6 +3095,84 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `invalid_request`: the body is not `application/json`, not JSON, or not of the expected shape (an unknown field, a wrong type, a malformed date) */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Bad Request",
+                 *       "status": 400,
+                 *       "code": "invalid_request",
+                 *       "detail": "the body is not the expected JSON: json: unknown field \"colour\""
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `unauthorized`: no valid session or token, or an `Authorization` header that is not a valid token (sent even to the routes that need none) */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Unauthorized",
+                 *       "status": 401,
+                 *       "code": "unauthorized",
+                 *       "detail": "sign in or send a token"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `session_required` (a token on a route that needs a browser
+         *     session), `forbidden` (an administrator's route), `token_read_only`
+         *     (a `read` token on a non-safe method) or `csrf_rejected` (a non-safe
+         *     request carried by the session cookie from another origin, or whose
+         *     body is not JSON)
+         */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Forbidden",
+                 *       "status": 403,
+                 *       "code": "token_read_only",
+                 *       "detail": "this token can only read"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `payload_too_large`: the body is larger than the route's limit (1 MiB; 8 MiB for `/transactions/batch`, 64 MiB for `/import`) */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Request Entity Too Large",
+                 *       "status": 413,
+                 *       "code": "payload_too_large",
+                 *       "detail": "the body is larger than 1048576 bytes"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description A user */
         User: {
             headers: {
@@ -3056,6 +3342,35 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "id": "0193a8e2-7c00-7000-8000-000000000050",
+                 *       "kind": "transaction",
+                 *       "account_id": "0193a8e2-7c00-7000-8000-000000000005",
+                 *       "to_account_id": null,
+                 *       "amount": -1199,
+                 *       "fee": 0,
+                 *       "fee_account_id": null,
+                 *       "fee_cost_account_id": null,
+                 *       "description": "Telefono",
+                 *       "category_id": "0193a8e2-7c00-7000-8000-000000000014",
+                 *       "merchant_id": "0193a8e2-7c00-7000-8000-000000000022",
+                 *       "note": "",
+                 *       "every_n": 1,
+                 *       "unit": "month",
+                 *       "anchor_date": "2026-01-05",
+                 *       "start_date": "2026-01-05",
+                 *       "end_date": null,
+                 *       "active": true,
+                 *       "auto_post": true,
+                 *       "created_on": "2026-01-05",
+                 *       "posts_from": null,
+                 *       "created_at": "2026-01-05T08:00:00Z",
+                 *       "updated_at": "2026-01-05T08:00:00Z",
+                 *       "next_due": "2026-12-05",
+                 *       "pending": []
+                 *     }
+                 */
                 "application/json": components["schemas"]["Series"];
             };
         };

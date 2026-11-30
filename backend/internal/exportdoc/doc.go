@@ -1,7 +1,6 @@
 // Package exportdoc is the export document of Penny: everything one user
 // owns, in one JSON document, with references by key instead of internal
-// ids. GET /export writes it, POST /import reads it into an empty user, and
-// the Sure converter writes it too.
+// ids. GET /export writes it, POST /import reads it into an empty user.
 package exportdoc
 
 import (

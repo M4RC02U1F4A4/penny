@@ -271,7 +271,7 @@ func (s *Store) GetSeries(ctx context.Context, userID, id string, today civil.Da
 	return out, err
 }
 
-// ListSeries returns the user's series, by next due date.
+// ListSeries returns the user's series, oldest first (by creation).
 func (s *Store) ListSeries(ctx context.Context, userID string, today civil.Date) ([]Series, error) {
 	out := []Series{}
 	err := s.read(ctx, func(tx *sql.Tx) error {

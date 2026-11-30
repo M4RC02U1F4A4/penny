@@ -177,7 +177,8 @@ func (s *Store) GetCategory(ctx context.Context, userID, id string) (Category, e
 	return getCategory(ctx, s.db, userID, id)
 }
 
-// CategoryBySystemKey returns a system category.
+// categoryBySystemKey returns the id of the user's system category with
+// that key.
 func categoryBySystemKey(ctx context.Context, q querier, userID, key string) (string, error) {
 	var id string
 	err := q.QueryRowContext(ctx, `SELECT id FROM categories WHERE user_id = $1 AND system_key = $2`, userID, key).Scan(&id)

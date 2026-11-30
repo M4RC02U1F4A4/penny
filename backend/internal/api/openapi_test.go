@@ -84,44 +84,69 @@ func TestOperationsAreDescribed(t *testing.T) {
 }
 
 // TestErrorCodesDocumented: every error code the code can answer with is in
-// the Problem schema's enum.
+// the Problem schema's enum, and every code of a refused field is there or
+// in FieldCode's.
 func TestErrorCodesDocumented(t *testing.T) {
 	doc, err := openAPIDocument()
 	if err != nil {
 		t.Fatal(err)
 	}
-	enum := map[string]bool{}
-	problemSchema := doc["components"].(map[string]any)["schemas"].(map[string]any)["Problem"].(map[string]any)
-	for _, c := range problemSchema["properties"].(map[string]any)["code"].(map[string]any)["enum"].([]any) {
-		enum[c.(string)] = true
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	enumOf := func(schema map[string]any, into map[string]bool) {
+		for _, c := range schema["enum"].([]any) {
+			into[c.(string)] = true
+		}
 	}
-	patterns := []*regexp.Regexp{
+	problemCodes := map[string]bool{}
+	enumOf(schemas["Problem"].(map[string]any)["properties"].(map[string]any)["code"].(map[string]any), problemCodes)
+	fieldCodes := map[string]bool{}
+	enumOf(schemas["FieldCode"].(map[string]any), fieldCodes)
+	for c := range problemCodes {
+		fieldCodes[c] = true // the data's refusals of a batch line or an import row
+	}
+
+	// The codes of a whole response: constants, conflicts, the store's
+	// invalid input, problems.
+	problemPatterns := []*regexp.Regexp{
 		regexp.MustCompile(`code\w*\s+= "([a-z_]+)"`),
 		regexp.MustCompile(`conflict\("([a-z_]+)"`),
-		regexp.MustCompile(`invalid\("[a-z_]+", "([a-z_]+)"`),
+		regexp.MustCompile(`invalid\([^,()]+, "([a-z_]+)"`),
 		regexp.MustCompile(`problem\(http\.\w+, "([a-z_]+)"`),
 	}
+	// The codes of one field, whatever the field's name is (a literal or a
+	// variable): the API's field(), the store's invalid() and the fee check
+	// that passes its code on, the export document's checks.
+	fieldPatterns := []*regexp.Regexp{
+		regexp.MustCompile(`field\([^,()]+, "([a-z_]+)"\)`),
+		regexp.MustCompile(`invalid\([^,()]+, "([a-z_]+)"`),
+		regexp.MustCompile(`sideOf\([^,]+, "[a-z_]+", "([a-z_]+)"\)`),
+		regexp.MustCompile(`bad\([^,]+, "([a-z_]+)"`),
+	}
 	var missing []string
-	for _, dir := range []string{".", "../store"} {
-		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
-		for _, f := range files {
-			if strings.HasSuffix(f, "_test.go") {
-				continue
-			}
-			src, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, re := range patterns {
-				for _, m := range re.FindAllStringSubmatch(string(src), -1) {
-					if !enum[m[1]] {
-						missing = append(missing, f+": "+m[1])
+	check := func(dirs []string, patterns []*regexp.Regexp, known map[string]bool, what string) {
+		for _, dir := range dirs {
+			files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+			for _, f := range files {
+				if strings.HasSuffix(f, "_test.go") {
+					continue
+				}
+				src, err := os.ReadFile(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, re := range patterns {
+					for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+						if !known[m[1]] {
+							missing = append(missing, what+": "+f+": "+m[1])
+						}
 					}
 				}
 			}
 		}
 	}
+	check([]string{".", "../store"}, problemPatterns, problemCodes, "Problem")
+	check([]string{".", "../store", "../exportdoc"}, fieldPatterns, fieldCodes, "FieldCode")
 	if len(missing) > 0 {
-		t.Fatalf("codes not in the Problem enum: %v", missing)
+		t.Fatalf("codes not documented: %v", missing)
 	}
 }

@@ -13,9 +13,20 @@ info:
     - Money is an integer number of euro **cents**; a transaction's amount
       is negative when money leaves the account.
     - Dates are `YYYY-MM-DD` with no time and no zone.
-    - Errors are `application/problem+json` with a stable `code`.
-    - Lists are newest first with cursor pagination (`limit`, `cursor`).
+    - Errors are `application/problem+json` with a stable `code`; a 422
+      lists the refused fields in `errors`, each with a field-level code.
+      Besides the statuses each operation lists, any route can answer 500
+      `internal`, and a path under `/api/v1` that is no route 404
+      `not_found`.
+    - Transactions and transfers are listed newest first with cursor
+      pagination (`limit`, `cursor`); every other list comes whole, in the
+      order its operation says.
     - Every response carries `Cache-Control: no-store`.
+    - This document is served as JSON at `GET /api/v1/openapi.json`, with
+      no credentials. Outside `/api/v1`, `GET /healthz` (liveness: `200
+      {"status":"ok","version":…}`) and `GET /readyz` (readiness: `200
+      {"status":"ok"}`, or `503 {"status":"unavailable"}` when the
+      database does not answer) are the probes.
     - Limits per user: 500 accounts, 1000 categories (the system ones
       included), 10000 merchants, 1000 recurring series, 100 API tokens.
       Creating one more (merchants created by name included) is refused
@@ -52,6 +63,7 @@ paths:
                 properties:
                   registration: { type: string, enum: [first_user, open, closed] }
               example: { registration: closed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /auth/register:
     post:
       tags: [session]
@@ -65,7 +77,11 @@ paths:
             example: { username: alice, password: "una password lunga", display_name: Alice, email: alice@penny.example.org }
       responses:
         "201": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
   /auth/login:
@@ -86,7 +102,10 @@ paths:
             example: { username: alice, password: "una password lunga" }
       responses:
         "200": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "429": { $ref: "#/components/responses/Problem" }
   /auth/logout:
     post:
@@ -95,6 +114,8 @@ paths:
       security: []
       responses:
         "204": { description: Signed out }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /me:
     get:
       tags: [session]
@@ -117,7 +138,10 @@ paths:
             example: { display_name: Alice }
       responses:
         "200": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [session]
@@ -135,7 +159,11 @@ paths:
             example: { password: "una password lunga" }
       responses:
         "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
   /me/password:
@@ -156,12 +184,16 @@ paths:
             example: { current_password: "una password lunga", new_password: "un'altra password lunga" }
       responses:
         "204": { description: Changed }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
   /tokens:
     get:
       tags: [tokens]
-      summary: The caller's API tokens (session only)
+      summary: The caller's API tokens, newest first (session only)
       responses:
         "200":
           description: Tokens
@@ -174,6 +206,8 @@ paths:
               example:
                 items:
                   - { id: 0193a8e2-7c00-7000-8000-000000000001, name: importer, scope: read-write, hint: pny_Ab3d…x9Zq, created_at: "2026-11-12T09:00:00Z", last_used_at: "2026-11-28T06:00:00Z" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [tokens]
       summary: Create a token; the token itself is returned only here
@@ -200,7 +234,11 @@ paths:
                     required: [token]
                     properties:
                       token: { type: string, description: "pny_ followed by 43 characters" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /tokens/{id}:
     delete:
@@ -209,11 +247,13 @@ paths:
       parameters: [{ $ref: "#/components/parameters/id" }]
       responses:
         "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
   /users:
     get:
       tags: [users]
-      summary: Every user of the installation (administrators, session only); no data of theirs
+      summary: Every user of the installation, oldest first (administrators, session only); no data of theirs
       responses:
         "200":
           description: Users
@@ -223,6 +263,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/User" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Problem" }
     post:
       tags: [users]
@@ -240,7 +281,11 @@ paths:
             example: { username: bob, password: "una password lunga", role: user }
       responses:
         "201": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /users/{id}:
     patch:
@@ -262,14 +307,21 @@ paths:
             example: { disabled: true }
       responses:
         "200": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [users]
       summary: Delete a user and everything they own
       parameters: [{ $ref: "#/components/parameters/id" }]
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /settings/registration:
@@ -283,6 +335,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Registration" }
               example: { open: false }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     patch:
       tags: [users]
       summary: Open or close self-registration
@@ -298,6 +352,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Registration" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
   /accounts:
     get:
       tags: [accounts]
@@ -313,6 +372,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Account" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [accounts]
       summary: Create an account
@@ -324,7 +384,11 @@ paths:
             example: { name: Conto corrente, kind: cash, subtype: current, color: "#2563eb", icon: landmark, opening_date: "2026-01-01", opening_balance: 250000 }
       responses:
         "201": { $ref: "#/components/responses/Account" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /accounts/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -333,6 +397,7 @@ paths:
       summary: One account with its value today
       responses:
         "200": { $ref: "#/components/responses/Account" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [accounts]
@@ -345,14 +410,20 @@ paths:
             example: { archived: true }
       responses:
         "200": { $ref: "#/components/responses/Account" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [accounts]
       summary: Delete an empty account (one with history can be archived instead)
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/valuations:
@@ -369,6 +440,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Valuation" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
     post:
       tags: [accounts]
@@ -386,8 +458,12 @@ paths:
             example: { date: "2026-11-27", value: 2345000 }
       responses:
         "201": { $ref: "#/components/responses/Valuation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /valuations/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -406,13 +482,20 @@ paths:
             example: { value: 2350000 }
       responses:
         "200": { $ref: "#/components/responses/Valuation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [accounts]
       summary: Delete a valuation
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
   /categories:
     get:
@@ -427,6 +510,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [categories]
       summary: Create a category, at most two levels deep
@@ -438,14 +522,18 @@ paths:
             example: { name: Ristoranti, color: "#4ade80", icon: utensils, parent_id: 0193a8e2-7c00-7000-8000-000000000010 }
       responses:
         "201": { $ref: "#/components/responses/Category" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /categories/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     patch:
       tags: [categories]
-      summary: Change a category; a system category keeps its name and stays at the top
+      summary: Change a category; a system category keeps its name and its place (Investimenti at the top, Spese di gestione under it)
       requestBody:
         required: true
         content:
@@ -454,8 +542,12 @@ paths:
             example: { color: "#16a34a" }
       responses:
         "200": { $ref: "#/components/responses/Category" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /categories/{id}/delete:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -474,8 +566,12 @@ paths:
             example: { move_to: null }
       responses:
         "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /merchants:
     get:
@@ -490,6 +586,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Merchant" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [merchants]
       summary: Create a merchant (transactions can also create them by name)
@@ -501,7 +598,11 @@ paths:
             example: { name: Supermercato }
       responses:
         "201": { $ref: "#/components/responses/Merchant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /merchants/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -516,8 +617,13 @@ paths:
             example: { name: Pizzeria Il Forno }
       responses:
         "200": { $ref: "#/components/responses/Merchant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
   /merchants/{id}/merge:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -535,7 +641,11 @@ paths:
             example: { into: 0193a8e2-7c00-7000-8000-000000000020 }
       responses:
         "200": { $ref: "#/components/responses/Merchant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /transactions:
     get:
@@ -577,6 +687,7 @@ paths:
                       count: { type: integer }
                       income: { type: integer, description: "money in the reports count as income" }
                       expenses: { type: integer, description: "money out the reports count as expenses, as a positive amount" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
     post:
       tags: [transactions]
@@ -589,8 +700,12 @@ paths:
             example: { account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-29", amount: -6412, description: Spesa settimanale, merchant: Supermercato, category_id: 0193a8e2-7c00-7000-8000-000000000012 }
       responses:
         "201": { $ref: "#/components/responses/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /transactions/batch:
     post:
@@ -625,6 +740,10 @@ paths:
                         line: { type: integer }
                         status: { type: string, enum: [created, duplicate] }
                         id: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /transactions/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -633,6 +752,7 @@ paths:
       summary: One transaction
       responses:
         "200": { $ref: "#/components/responses/Transaction" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [transactions]
@@ -645,14 +765,20 @@ paths:
             example: { category_id: 0193a8e2-7c00-7000-8000-000000000012, needs_review: false }
       responses:
         "200": { $ref: "#/components/responses/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [transactions]
       summary: Delete a transaction; transfer legs are refused
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /transfers:
@@ -675,6 +801,8 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Transfer" } }
                   next_cursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Problem" }
     post:
       tags: [transfers]
       summary: Move money between two accounts, with an optional fee, as one operation
@@ -694,8 +822,12 @@ paths:
             example: { from_account_id: 0193a8e2-7c00-7000-8000-000000000002, to_account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", amount: 40000, fee: 295, note: Versamento mensile }
       responses:
         "201": { $ref: "#/components/responses/Transfer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /transfers/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -704,6 +836,7 @@ paths:
       summary: One transfer
       responses:
         "200": { $ref: "#/components/responses/Transfer" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [transfers]
@@ -716,18 +849,25 @@ paths:
             example: { fee: 0 }
       responses:
         "200": { $ref: "#/components/responses/Transfer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [transfers]
       summary: Delete a transfer and all its legs
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
   /recurring:
     get:
       tags: [recurring]
-      summary: The caller's recurring series, each with its next due date and its pending occurrences
+      summary: The caller's recurring series, oldest first, each with its next due date and its pending occurrences
       responses:
         "200":
           description: Series
@@ -737,6 +877,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Series" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [recurring]
       summary: Create a series; what is due from today on is posted (auto_post) or left to confirm
@@ -748,8 +889,12 @@ paths:
             example: { kind: transaction, account_id: 0193a8e2-7c00-7000-8000-000000000005, amount: -1199, description: Telefono, merchant: Operatore telefonico, every_n: 1, unit: month, start_date: "2026-01-05", auto_post: true }
       responses:
         "201": { $ref: "#/components/responses/Series" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /recurring/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -758,6 +903,7 @@ paths:
       summary: One series
       responses:
         "200": { $ref: "#/components/responses/Series" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [recurring]
@@ -770,14 +916,20 @@ paths:
             example: { active: false }
       responses:
         "200": { $ref: "#/components/responses/Series" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [recurring]
       summary: Delete a series; what it posted stays
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
   /recurring/{id}/occurrences:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -796,7 +948,9 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Occurrence" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
     post:
       tags: [recurring]
       summary: Post by hand a due date that was never stored (for example one before the series existed)
@@ -815,8 +969,12 @@ paths:
             example: { due_date: "2026-10-27", amount: 286000 }
       responses:
         "201": { $ref: "#/components/responses/Occurrence" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
   /occurrences/{id}/confirm:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -830,8 +988,13 @@ paths:
             example: { amount: 291000 }
       responses:
         "200": { $ref: "#/components/responses/Occurrence" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
   /occurrences/{id}/skip:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -839,6 +1002,8 @@ paths:
       summary: Skip a pending occurrence
       responses:
         "200": { $ref: "#/components/responses/Occurrence" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /reports/summary:
@@ -847,14 +1012,17 @@ paths:
       summary: Income, expenses net of refunds, invested, put aside and left over in a period
       description: |
         Income and expenses are non-transfer transactions on cash accounts plus
-        every transfer fee, netted per leaf (a subcategory, a parent's own
-        transactions, a category without children, the uncategorised): a leaf
-        with a positive net is income, a negative one an expense. Invested is
-        money moved from cash accounts to investments minus what came back
-        and minus fees paid by investment accounts. put_aside = income −
-        expenses; left_over = put_aside − invested; the _bp fields are their
-        share of income in basis points. With by=month, months holds the
-        same summary for each month of the period.
+        the fees of transfers between two cash accounts, netted per leaf (a
+        subcategory, a parent's own transactions, a category without
+        children, the uncategorised): a leaf with a positive net is income, a
+        negative one an expense. The fees of transfers with an investment are
+        management costs, investment_fees, whichever account paid them, and
+        never expenses. Invested is money moved from cash accounts to
+        investments minus what came back and minus fees paid by investment
+        accounts. put_aside = income − expenses; left_over = put_aside −
+        invested − investment_fees; the _bp fields are their share of income
+        in basis points. With by=month, months holds the same summary for
+        each month of the period.
       parameters:
         - { $ref: "#/components/parameters/from" }
         - { $ref: "#/components/parameters/to" }
@@ -879,6 +1047,7 @@ paths:
                         start: { type: string, format: date }
                         summary: { $ref: "#/components/schemas/Summary" }
               example: { from: "2026-11-01", to: "2026-11-30", summary: { income: 286000, expenses: 174235, invested: 60000, investment_fees: 295, put_aside: 111765, left_over: 51470, put_aside_bp: 3908, left_over_bp: 1800 } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/categories:
     get:
@@ -916,6 +1085,7 @@ paths:
                             properties:
                               start: { type: string, format: date }
                               net: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/cashflow:
     get:
@@ -960,6 +1130,7 @@ paths:
                         source: { type: string }
                         target: { type: string }
                         value: { type: integer, minimum: 1 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/net-worth:
     get:
@@ -1007,6 +1178,7 @@ paths:
                             An investment account: its Modified Dietz return over the
                             period, so money paid in is not growth; null when there is no
                             capital to compare with.
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/investments:
@@ -1058,6 +1230,7 @@ paths:
                             gain: { type: integer }
                             return_bp: { type: [integer, "null"] }
                             fees: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
   /export:
     get:
@@ -1069,6 +1242,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ExportDocument" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /import:
     post:
       tags: [data]
@@ -1080,13 +1254,17 @@ paths:
         transactions 200000, transfers 100000, series 1000, occurrences
         200000 (more is `too_many` at the section's path), and an
         `external_id` appears at most once among transactions and once
-        among transfers (`duplicate_external_id`).
+        among transfers (`duplicate_external_id`). Every row follows the
+        API's rules on names, colours, icons, text lengths, external ids and
+        amounts, answered with the API's codes at the row's path (for example
+        `accounts[0].color` `invalid`, `transactions[3].note` `too_long`).
 
         Transactions, transfers and recurring series go through the checks of
         the routes that create them (a system category is not assignable, a
         transfer needs two accounts, the fee rules): a row they refuse fails
-        the import with 422, its path (for example `series[2]`) and the code
-        of the check in `errors`.
+        the import with 422, its path (for example `series[2]`), the code of
+        the check and its explanation in `errors`. A path's index is the
+        row's index in the document.
       requestBody:
         required: true
         content:
@@ -1101,6 +1279,9 @@ paths:
                 type: object
                 additionalProperties: { type: integer }
               example: { accounts: 6, categories: 18, merchants: 11, valuations: 19, transactions: 214, transfers: 55, series: 5, occurrences: 70 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
@@ -1140,6 +1321,35 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
           example: { type: about:blank, title: Not Found, status: 404, code: not_found, detail: not found }
+    BadRequest:
+      description: "`invalid_request`: the body is not `application/json`, not JSON, or not of the expected shape (an unknown field, a wrong type, a malformed date)"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: about:blank, title: Bad Request, status: 400, code: invalid_request, detail: "the body is not the expected JSON: json: unknown field \"colour\"" }
+    Unauthorized:
+      description: "`unauthorized`: no valid session or token, or an `Authorization` header that is not a valid token (sent even to the routes that need none)"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: about:blank, title: Unauthorized, status: 401, code: unauthorized, detail: sign in or send a token }
+    Forbidden:
+      description: |
+        `session_required` (a token on a route that needs a browser
+        session), `forbidden` (an administrator's route), `token_read_only`
+        (a `read` token on a non-safe method) or `csrf_rejected` (a non-safe
+        request carried by the session cookie from another origin, or whose
+        body is not JSON)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: about:blank, title: Forbidden, status: 403, code: token_read_only, detail: this token can only read }
+    PayloadTooLarge:
+      description: "`payload_too_large`: the body is larger than the route's limit (1 MiB; 8 MiB for `/transactions/batch`, 64 MiB for `/import`)"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: about:blank, title: Request Entity Too Large, status: 413, code: payload_too_large, detail: the body is larger than 1048576 bytes }
     User:
       description: A user
       content:
@@ -1187,6 +1397,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Series" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000050, kind: transaction, account_id: 0193a8e2-7c00-7000-8000-000000000005, to_account_id: null, amount: -1199, fee: 0, fee_account_id: null, fee_cost_account_id: null, description: Telefono, category_id: 0193a8e2-7c00-7000-8000-000000000014, merchant_id: 0193a8e2-7c00-7000-8000-000000000022, note: "", every_n: 1, unit: month, anchor_date: "2026-01-05", start_date: "2026-01-05", end_date: null, active: true, auto_post: true, created_on: "2026-01-05", posts_from: null, created_at: "2026-01-05T08:00:00Z", updated_at: "2026-01-05T08:00:00Z", next_due: "2026-12-05", pending: [] }
     Occurrence:
       description: An occurrence
       content:
@@ -1250,10 +1461,61 @@ components:
             type: object
             required: [field, code]
             properties:
-              field: { type: string }
-              code: { type: string }
-              line: { type: integer }
-              detail: { type: string }
+              field: { type: string, description: "the field; in an import, the row's path in the document (accounts[0].color, series[2])" }
+              code:
+                type: string
+                description: |
+                  A code of FieldCode, or, when the data refused a line of a
+                  batch or a row of an import, one of the Problem codes
+                  (name_taken, category_not_assignable, not_found, …).
+              line: { type: integer, description: "the line of a batch, from 0" }
+              detail: { type: string, description: "why the store refused a line or a row" }
+    FieldCode:
+      type: string
+      description: |
+        The codes of a refused field (Problem.errors[].code) beside the
+        Problem codes:
+
+        - required: missing.
+        - invalid: not of the expected form: an unknown value of an enum, a
+          malformed date in a query, a name empty or over 60 characters, a
+          colour not #rrggbb, an icon not [a-z0-9-]{1,40}, an external id
+          empty or over 200 bytes, a cursor this API did not give.
+        - too_long: a text over its limit (description 200, note 2000,
+          display name 60 characters; password 256).
+        - too_short: a password under 10 characters.
+        - zero: an amount of 0 where it must move money.
+        - negative: a fee below 0.
+        - out_of_range: an amount beyond ±1000000000000 cents.
+        - before_from: a report's to before its from.
+        - before_start: a series' end_date before its start_date.
+        - range_too_long: a report over about 50 years, occurrences over
+          about 10.
+        - exclusive_with_merchant_id: merchant and merchant_id both given.
+        - not_allowed: a field this operation does not take.
+        - count: a batch with no line or more than 1000.
+        - too_many: an import section over its limit.
+        - unknown_key: an import reference to a key its section does not
+          have.
+        - duplicate: an import occurrence whose series already has that
+          due date.
+      enum:
+        - required
+        - invalid
+        - too_long
+        - too_short
+        - zero
+        - negative
+        - out_of_range
+        - before_from
+        - before_start
+        - range_too_long
+        - exclusive_with_merchant_id
+        - not_allowed
+        - count
+        - too_many
+        - unknown_key
+        - duplicate
     User:
       type: object
       required: [id, username, display_name, email, role, disabled, created_at, last_login_at]
