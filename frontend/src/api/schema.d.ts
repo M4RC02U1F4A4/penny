@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether registration is open, closed, or waiting for the first user */
+        /** Whether registration is open, closed, or waiting for the first user, and the server's time zone */
         get: {
             parameters: {
                 query?: never;
@@ -29,12 +29,15 @@ export interface paths {
                     content: {
                         /**
                          * @example {
-                         *       "registration": "closed"
+                         *       "registration": "closed",
+                         *       "time_zone": "Europe/Rome"
                          *     }
                          */
                         "application/json": {
                             /** @enum {string} */
                             registration: "first_user" | "open" | "closed";
+                            /** @description the IANA zone the server counts days in (PENNY_TIMEZONE) */
+                            time_zone: string;
                         };
                     };
                 };

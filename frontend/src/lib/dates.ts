@@ -70,7 +70,24 @@ export function addMonths(date: string, n: number): string {
 }
 
 /** Today in the browser's zone, as a date. */
+// The zone the server counts days in (GET /auth/config): the app's today
+// is the server's, not the browser's, so both agree around midnight.
+let serverZone: string | undefined
+
+export function setTimeZone(zone: string | undefined) {
+  serverZone = zone
+}
+
 export function today(now: Date = new Date()): string {
+  if (serverZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: serverZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+      const get = (t: string) => Number(parts.find((p) => p.type === t)?.value)
+      return iso({ y: get('year'), m: get('month'), d: get('day') })
+    } catch {
+      // an unknown zone: the browser's day
+    }
+  }
   return iso({ y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() })
 }
 

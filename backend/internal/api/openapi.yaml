@@ -50,7 +50,7 @@ paths:
   /auth/config:
     get:
       tags: [session]
-      summary: Whether registration is open, closed, or waiting for the first user
+      summary: Whether registration is open, closed, or waiting for the first user, and the server's time zone
       security: []
       responses:
         "200":
@@ -59,10 +59,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [registration]
+                required: [registration, time_zone]
                 properties:
                   registration: { type: string, enum: [first_user, open, closed] }
-              example: { registration: closed }
+                  time_zone: { type: string, description: "the IANA zone the server counts days in (PENNY_TIMEZONE)" }
+              example: { registration: closed, time_zone: Europe/Rome }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /auth/register:
     post:

@@ -395,3 +395,16 @@ func TestPasswordChangeRevokesTokensWhenAsked(t *testing.T) {
 	alice.must(http.MethodPost, "/me/password", map[string]any{"current_password": "seconda password lunga", "new_password": "terza password lunga", "revoke_tokens": true}, http.StatusNoContent, nil)
 	script.wantProblem(http.MethodGet, "/accounts", nil, http.StatusUnauthorized, codeUnauthorized)
 }
+
+// Issue #102: the app counts days in the server's time zone, given here.
+func TestAuthConfigGivesTimeZone(t *testing.T) {
+	ts := newTestServer(t)
+	var cfg struct {
+		Registration string `json:"registration"`
+		TimeZone     string `json:"time_zone"`
+	}
+	ts.browser().must(http.MethodGet, "/auth/config", nil, http.StatusOK, &cfg)
+	if cfg.TimeZone != ts.api.cfg.Location.String() || cfg.TimeZone == "" {
+		t.Fatalf("%+v", cfg)
+	}
+}

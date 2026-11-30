@@ -74,7 +74,8 @@ func (a *api) authConfig(w http.ResponseWriter, r *http.Request, _ *Caller) erro
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"registration": reg})
+	// time_zone lets clients count days as the server does (PENNY_TIMEZONE).
+	writeJSON(w, http.StatusOK, map[string]any{"registration": reg, "time_zone": a.cfg.Location.String()})
 	return nil
 }
 

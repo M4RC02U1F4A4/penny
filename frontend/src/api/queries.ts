@@ -2,6 +2,7 @@
 // of one person is small, and stale totals are worse than a refetch.
 import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions, type QueryClient } from '@tanstack/react-query'
+import { setTimeZone } from '../lib/dates'
 import { showError } from '../lib/notice'
 import { del, get, patch, post, qs } from './client'
 import type {
@@ -49,7 +50,14 @@ export function dropUserData(qc: QueryClient): void {
 }
 
 export const useAuthConfig = () =>
-  useQuery({ queryKey: ['auth-config'], queryFn: () => get<{ registration: 'first_user' | 'open' | 'closed' }>('/auth/config') })
+  useQuery({
+    queryKey: ['auth-config'],
+    queryFn: () =>
+      get<{ registration: 'first_user' | 'open' | 'closed'; time_zone?: string }>('/auth/config').then((c) => {
+        setTimeZone(c.time_zone)
+        return c
+      }),
+  })
 
 export const useAccounts = (archived = false) =>
   useQuery({ queryKey: ['accounts', archived], queryFn: () => get<{ items: Account[] }>('/accounts' + qs({ archived })).then((r) => r.items) })
