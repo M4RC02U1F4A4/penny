@@ -237,3 +237,19 @@ func TestSeriesEditKeepsFeePayerSide(t *testing.T) {
 		t.Fatalf("payer %v", *got.FeeAccountID)
 	}
 }
+
+// Issue #74: day 0 of civil.Date is a real date.
+func TestPatchTransferDatedEpoch(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "1970-01-01", "amount": 1000})
+	var got store.Transfer
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"note": "Giroconto"}, http.StatusOK, &got)
+	if got.Date.String() != "1970-01-01" || got.Note != "Giroconto" {
+		t.Fatalf("%+v", got)
+	}
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "amount": 1000},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+}

@@ -339,9 +339,6 @@ func (b transferBody) apply(in store.TransferInput) (store.TransferInput, error)
 	if in.ToAccountID == "" {
 		fs = append(fs, field("to_account_id", "required"))
 	}
-	if in.Date == 0 && b.Date == nil {
-		fs = append(fs, field("date", "required"))
-	}
 	if in.Amount <= 0 {
 		fs = append(fs, field("amount", "not_positive"))
 	}
