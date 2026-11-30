@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"testing"
@@ -159,6 +160,28 @@ func TestImportChecksSeries(t *testing.T) {
 	}
 	if n := ts.count(`SELECT COUNT(*) FROM series`); n != 0 {
 		t.Fatalf("%d series stored", n)
+	}
+}
+
+// The import stores parents before children whatever the document's order;
+// an error still names the category by its index in the document.
+func TestImportCategoryErrorAtDocumentIndex(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	doc := demoDoc(t)
+	cats := doc["categories"].([]any)
+	// The demo's fifth category (index 4) is a child; a top category with
+	// the name of the first one, added at the end, comes before it once
+	// sorted.
+	if cats[4].(map[string]any)["parent_key"] == nil {
+		t.Fatalf("the demo's fifth category moved: %v", cats[4])
+	}
+	first := cats[0].(map[string]any)
+	doc["categories"] = append(cats, map[string]any{"key": "doppia", "name": first["name"], "color": "#16a34a", "icon": "shirt"})
+	p := alice.wantProblem(http.MethodPost, "/import", doc, http.StatusUnprocessableEntity, codeValidationFailed)
+	want := fmt.Sprintf("categories[%d]", len(cats))
+	if len(p.Errors) != 1 || p.Errors[0].Field != want || p.Errors[0].Code != "name_taken" || p.Errors[0].Detail == "" {
+		t.Fatalf("want %s name_taken: %+v", want, p.Errors)
 	}
 }
 

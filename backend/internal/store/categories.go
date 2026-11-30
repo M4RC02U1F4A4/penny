@@ -144,20 +144,12 @@ func scanCategory(row interface{ Scan(...any) error }) (Category, error) {
 // ListCategories returns the user's categories: parents in their order, each
 // followed by its children in theirs.
 func (s *Store) ListCategories(ctx context.Context, userID string) ([]Category, error) {
-	rows, err := s.db.QueryContext(ctx, categorySelect+` ORDER BY c.sort_order, c.name, c.id`, userID)
+	return listCategories(ctx, s.db, userID)
+}
+
+func listCategories(ctx context.Context, q querier, userID string) ([]Category, error) {
+	all, err := queryAll(ctx, q, scanCategory, categorySelect+` ORDER BY c.sort_order, c.name, c.id`, userID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var all []Category
-	for rows.Next() {
-		c, err := scanCategory(rows)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, c)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	children := map[string][]Category{}

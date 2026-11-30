@@ -66,20 +66,17 @@ func (a *api) importDoc(w http.ResponseWriter, r *http.Request, c *Caller) error
 	err = a.store.Import(r.Context(), c.UserID(), doc)
 	var ie *store.ImportError
 	if errors.As(err, &ie) {
-		code := codeInvalid
-		var conflict *store.Conflict
-		var inv *store.Invalid
-		switch {
-		case errors.As(ie.Err, &conflict):
-			code = conflict.Code
-		case errors.As(ie.Err, &inv):
-			code = inv.Code
-		case errors.Is(ie.Err, store.ErrNotFound):
-			code = codeNotFound
-		default:
+		f, ok := storeFieldError(ie.Err)
+		if !ok {
 			return ie.Err
 		}
-		return invalid(FieldError{Field: ie.Path, Code: code})
+		// The row's path in the document; the store's field name, when it
+		// has one, is in the detail.
+		if f.Field != "" {
+			f.Detail = f.Field + ": " + f.Detail
+		}
+		f.Field = ie.Path
+		return invalid(f)
 	}
 	if err != nil {
 		return err

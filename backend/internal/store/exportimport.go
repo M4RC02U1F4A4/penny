@@ -56,7 +56,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				Color: a.Color, Icon: a.Icon, OpeningDate: a.OpeningDate, OpeningBalance: a.OpeningBalance, Archived: a.Archived, SortOrder: a.SortOrder})
 		}
 
-		cats, err := s.ListCategories(ctx, userID) // parents before their children
+		cats, err := listCategories(ctx, tx, userID) // parents before their children
 		if err != nil {
 			return err
 		}
@@ -225,9 +225,17 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			return err
 		}
 		// Parents first: a child may come before its parent in the list.
-		cats := append([]exportdoc.Category(nil), doc.Categories...)
-		sort.SliceStable(cats, func(i, j int) bool { return cats[i].ParentKey == nil && cats[j].ParentKey != nil })
-		for i, c := range cats {
+		// Errors name the category's index in the document, not in this
+		// order.
+		order := make([]int, len(doc.Categories))
+		for i := range order {
+			order[i] = i
+		}
+		sort.SliceStable(order, func(a, b int) bool {
+			return doc.Categories[order[a]].ParentKey == nil && doc.Categories[order[b]].ParentKey != nil
+		})
+		for _, i := range order {
+			c := doc.Categories[i]
 			if c.SystemKey != nil && *c.SystemKey == exportdoc.LegacyKeyFees {
 				c.SystemKey = nil
 			}

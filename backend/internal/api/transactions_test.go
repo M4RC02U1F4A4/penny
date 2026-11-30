@@ -97,6 +97,28 @@ func TestBatchAllOrNothing(t *testing.T) {
 	}
 }
 
+// A line the store refuses names its line, field and code, and says why.
+func TestBatchLineRefusedByStore(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	items := []map[string]any{
+		{"account_id": acc.ID, "date": "2026-11-01", "amount": -100},
+		{"account_id": acc.ID, "date": "2026-11-02", "amount": -200, "category_id": alice.systemCategory("investment_fees").ID},
+	}
+	p := alice.wantProblem(http.MethodPost, "/transactions/batch", map[string]any{"items": items}, http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 1 {
+		t.Fatalf("%+v", p.Errors)
+	}
+	e := p.Errors[0]
+	if e.Line == nil || *e.Line != 1 || e.Field != "category_id" || e.Code != "category_not_assignable" || e.Detail == "" {
+		t.Fatalf("%+v", e)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions`); n != 0 {
+		t.Fatalf("%d written", n)
+	}
+}
+
 func TestBatchReportsDuplicates(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

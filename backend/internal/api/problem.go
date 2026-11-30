@@ -60,6 +60,23 @@ func invalid(fields ...FieldError) *Problem {
 
 func field(name, code string) FieldError { return FieldError{Field: name, Code: code} }
 
+// storeFieldError is the field error of a store error refusing one line of
+// a batch or one row of an import; ok is false for an error that is not
+// the data's fault.
+func storeFieldError(err error) (f FieldError, ok bool) {
+	var inv *store.Invalid
+	var c *store.Conflict
+	switch {
+	case errors.As(err, &inv):
+		return FieldError{Field: inv.Field, Code: inv.Code, Detail: inv.Detail}, true
+	case errors.As(err, &c):
+		return FieldError{Code: c.Code, Detail: c.Detail}, true
+	case errors.Is(err, store.ErrNotFound):
+		return FieldError{Code: codeNotFound, Detail: "a referenced row does not exist"}, true
+	}
+	return FieldError{}, false
+}
+
 func writeProblem(w http.ResponseWriter, p *Problem) {
 	h := w.Header()
 	h.Set("Content-Type", "application/problem+json")
@@ -85,7 +102,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &c):
 		p = problem(http.StatusConflict, c.Code, c.Detail)
 	case errors.As(err, &inv):
-		p = problem(http.StatusUnprocessableEntity, inv.Code, inv.Detail, FieldError{Field: inv.Field, Code: inv.Code})
+		p = problem(http.StatusUnprocessableEntity, inv.Code, inv.Detail, FieldError{Field: inv.Field, Code: inv.Code, Detail: inv.Detail})
 	default:
 		a.log.Error("request failed", "method", r.Method, "route", r.Pattern, "error", err.Error())
 		p = problem(http.StatusInternalServerError, codeInternal, "internal error")

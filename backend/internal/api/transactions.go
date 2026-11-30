@@ -148,18 +148,12 @@ func (a *api) createTransactionBatch(w http.ResponseWriter, r *http.Request, c *
 	res, err := a.store.CreateTransactions(r.Context(), c.UserID(), ins)
 	var be *store.BatchError
 	if errors.As(err, &be) {
-		line := be.Line
-		var inv *store.Invalid
-		var conflict *store.Conflict
-		f := FieldError{Line: &line, Code: codeNotFound}
-		switch {
-		case errors.As(be.Err, &inv):
-			f.Field, f.Code = inv.Field, inv.Code
-		case errors.As(be.Err, &conflict):
-			f.Code = conflict.Code
-		case !errors.Is(be.Err, store.ErrNotFound):
+		f, ok := storeFieldError(be.Err)
+		if !ok {
 			return be.Err
 		}
+		line := be.Line
+		f.Line = &line
 		return invalid(f)
 	}
 	if err != nil {
