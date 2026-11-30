@@ -5,7 +5,15 @@ import { formatCents } from '../../lib/money'
 
 /** The net worth line of frame 1: a green line over a soft area, three
  * guide lines, the last point marked. Labels are the caller's. */
-export function LineChart({ points, height = 150, labels }: { points: Point[]; height?: number; labels: string[] }) {
+export function LineChart({ points, height = 150, labels, color = 'var(--green)', fill = true, marks }: {
+  points: Point[]
+  height?: number
+  labels: string[]
+  color?: string
+  fill?: boolean
+  /** Dates to mark with a dot (valuations). */
+  marks?: string[]
+}) {
   const id = useId()
   const W = 700
   if (points.length === 0) return <div style={{ height }} />
@@ -22,7 +30,7 @@ export function LineChart({ points, height = 150, labels }: { points: Point[]; h
   const x = (i: number) => (points.length === 1 ? W : (i / (points.length - 1)) * W)
   const y = (v: number) => 12 + (1 - (v - lo) / (hi - lo)) * (height - 24)
   const path = line<Point>().x((_, i) => x(i)).y((p) => y(p.value)).curve(curveLinear)(points) ?? ''
-  const fill = area<Point>().x((_, i) => x(i)).y0(height).y1((p) => y(p.value)).curve(curveLinear)(points) ?? ''
+  const area_ = area<Point>().x((_, i) => x(i)).y0(height).y1((p) => y(p.value)).curve(curveLinear)(points) ?? ''
   const last = points[points.length - 1]!
   return (
     <figure className="linechart">
@@ -30,8 +38,8 @@ export function LineChart({ points, height = 150, labels }: { points: Point[]; h
         aria-label={`${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
         <defs>
           <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--green)" stopOpacity=".18" />
-            <stop offset="1" stopColor="var(--green)" stopOpacity="0" />
+            <stop offset="0" stopColor={color} stopOpacity=".18" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
         <g stroke="var(--inset)">
@@ -39,9 +47,18 @@ export function LineChart({ points, height = 150, labels }: { points: Point[]; h
             <path key={f} d={`M0 ${height * f}H${W}`} vectorEffect="non-scaling-stroke" />
           ))}
         </g>
-        <path d={fill} fill={`url(#${id})`} />
-        <path d={path} fill="none" stroke="var(--green)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {fill && <path d={area_} fill={`url(#${id})`} />}
+        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
+      {marks && (
+        <div className="linechart-marks" aria-hidden>
+          {points.map((p, i) =>
+            marks.includes(p.date) || (i % Math.max(1, Math.round(points.length / 8)) === 0 && marks.length > 0) ? (
+              <i key={p.date} style={{ left: `${(x(i) / W) * 100}%`, top: y(p.value), background: color }} />
+            ) : null,
+          )}
+        </div>
+      )}
       <div className="linechart-x">
         {labels.map((l, i) => (
           <span key={i}>{l}</span>

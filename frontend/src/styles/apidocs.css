@@ -1,0 +1,22 @@
+.docs { display: grid; grid-template-columns: 160px minmax(0, 880px); gap: 32px; }
+.docs-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; align-self: start; }
+.docs-nav a { padding: 6px 10px; border-radius: 8px; color: var(--s); font-weight: 500; text-transform: capitalize; }
+.docs-nav a:hover { background: var(--inset); color: var(--p); }
+.docs-main { display: flex; flex-direction: column; gap: 12px; }
+.docs-intro p { font-size: 13px; line-height: 1.6; }
+.docs-tag { font-size: 15px; font-weight: 600; text-transform: capitalize; margin: 16px 0 4px; }
+.docs-op { display: flex; flex-direction: column; gap: 8px; padding: 16px; margin-bottom: 8px; font-size: 13px; }
+.docs-op header { display: flex; align-items: center; gap: 10px; }
+.docs-op code { font-size: 12px; }
+.method { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 6px; min-width: 52px; text-align: center; }
+.method.get { background: color-mix(in srgb, var(--blue) 14%, var(--container)); color: var(--blue); }
+.method.post { background: color-mix(in srgb, var(--green) 14%, var(--container)); color: var(--green); }
+.method.patch { background: color-mix(in srgb, #d97706 14%, var(--container)); color: #b45309; }
+.method.delete { background: color-mix(in srgb, var(--red) 14%, var(--container)); color: var(--red); }
+.pre { white-space: pre-line; }
+.docs-params { border-collapse: collapse; width: 100%; }
+.docs-params td { padding: 5px 8px 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.req { color: var(--red); margin-left: 2px; }
+.docs-op pre { background: var(--surface); border-radius: 8px; padding: 10px; font-size: 12px; overflow-x: auto; margin-top: 6px; }
+.docs-op summary { cursor: pointer; color: var(--s); }
+.docs-codes { display: flex; gap: 4px; flex-wrap: wrap; }

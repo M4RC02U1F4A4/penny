@@ -1,0 +1,182 @@
+import type { CSSProperties } from 'react'
+import { area, line } from 'd3-shape'
+import { useAccounts, useNetWorthFull, type Period } from '../../api/queries'
+import type { Account, AccountValue, Point } from '../../api/types'
+import { Icon } from '../../components/Icon'
+import { it } from '../../i18n/it'
+import { csvAmount, toCSV } from '../../lib/csv'
+import { daysBetween, shortMonth, today } from '../../lib/dates'
+import { formatBP, formatCents } from '../../lib/money'
+
+/** Net worth over time: cash at the bottom, investments stacked on it, the
+ * total as a line (frame 17). */
+function NetWorthChart({ points }: { points: Point[] }) {
+  const W = 1000
+  const H = 230
+  const left = 44
+  const bottom = 22
+  if (points.length === 0) return null
+  const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash ?? 0)))
+  const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash ?? 0)))
+  const step = Math.pow(10, Math.floor(Math.log10(hi)))
+  const max = Math.ceil(hi / step) * step
+  const min = Math.floor(lo / step) * step
+  const x = (i: number) => left + (points.length === 1 ? W - left : (i / (points.length - 1)) * (W - left))
+  const y = (v: number) => 8 + ((max - v) / (max - min)) * (H - 8 - bottom)
+  const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash ?? 0))(points) ?? ''
+  const inv = area<Point>().x((_, i) => x(i)).y0((p) => y(p.cash ?? 0)).y1((p) => y(p.value))(points) ?? ''
+  const total = line<Point>().x((_, i) => x(i)).y((p) => y(p.value))(points) ?? ''
+  const cashLine = line<Point>().x((_, i) => x(i)).y((p) => y(p.cash ?? 0))(points) ?? ''
+  const ticks: number[] = []
+  for (let v = min; v <= max; v += step) ticks.push(v)
+  const months = points.filter((p, i) => i === 0 || p.date.slice(5, 7) !== points[i - 1]!.date.slice(5, 7))
+  const last = points[points.length - 1]!
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="nw-chart" role="img">
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke="var(--inset)" />
+          <text x={left - 8} y={y(t) + 4} textAnchor="end" className="axis">
+            {t === 0 ? '0' : `${t / 100000}k`}
+          </text>
+        </g>
+      ))}
+      <path d={cash} fill="color-mix(in srgb, var(--blue) 12%, transparent)" />
+      <path d={cashLine} fill="none" stroke="var(--blue)" strokeWidth={1.5} />
+      <path d={inv} fill="color-mix(in srgb, #d97706 10%, transparent)" />
+      <path d={total} fill="none" stroke="var(--p)" strokeWidth={2} />
+      <circle cx={x(points.length - 1)} cy={y(last.value)} r={3.5} fill="var(--p)" />
+      {months.map((p) => (
+        <text key={p.date} x={x(points.indexOf(p))} y={H - 4} textAnchor="middle" className="axis">
+          {shortMonth(p.date)}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLabel, note }: {
+  title: string
+  accounts: Account[]
+  values: AccountValue[]
+  labelStart: string
+  labelEnd: string
+  totalLabel: string
+  note?: string
+}) {
+  const rows = accounts
+    .map((a) => ({ a, v: values.find((x) => x.account_id === a.id) }))
+    .filter((r) => r.v && (!r.a.archived || r.v.start !== 0 || r.v.end !== 0))
+  const sum = (f: (v: AccountValue) => number) => rows.reduce((s, r) => s + f(r.v!), 0)
+  const start = sum((v) => v.start)
+  const end = sum((v) => v.end)
+  return (
+    <div className="card rep-table-card">
+      <table className="rep-table nw-table">
+        <thead>
+          <tr>
+            <th>{title}</th>
+            <th>{labelStart}</th>
+            <th>{labelEnd}</th>
+            <th>{it.reports.colChange}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ a, v }) => {
+            const d = v!.end - v!.start
+            return (
+              <tr key={a.id} className={a.archived ? 'archived' : ''}>
+                <td className="cat-cell">
+                  <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
+                    <Icon name={a.icon} />
+                  </span>
+                  {a.name}
+                  {a.archived && <span className="tag">{it.accountPage.archived}</span>}
+                </td>
+                <td className="num">{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>
+                <td className="num">{formatCents(v!.end)}</td>
+                <td className={`num ${a.archived ? '' : d >= 0 ? 'up' : 'down'}`}>{formatCents(d, { sign: true })}</td>
+              </tr>
+            )
+          })}
+          {note && (
+            <tr className="note-row">
+              <td colSpan={4} className="faint">
+                {note}
+              </td>
+            </tr>
+          )}
+          <tr className="sum-row">
+            <td>{totalLabel}</td>
+            <td className="num">{formatCents(start)}</td>
+            <td className="num">{formatCents(end)}</td>
+            <td className={`num ${end - start >= 0 ? 'up' : 'down'}`}>{formatCents(end - start, { sign: true })}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function netWorthCSV(points: Point[]): string {
+  return toCSV([['Data', it.reports.legendTotal, it.reports.legendCash, it.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash ?? 0), csvAmount(p.investment ?? 0)])])
+}
+
+export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: () => string) => void }) {
+  const now = today()
+  const to = period.to < now ? period.to : now
+  const data = useNetWorthFull({ from: period.from, to }).data
+  const accounts = useAccounts(true).data ?? []
+  if (!data) return null
+  onCSV(() => netWorthCSV(data.items))
+  const days = daysBetween(period.from, to) + 1
+  const sampling = days <= 92 ? 'day' : days <= 731 ? 'week' : 'month'
+  const startValue = data.accounts.reduce((s, a) => s + a.start, 0)
+  const endValue = data.items[data.items.length - 1]?.value ?? 0
+  const change = endValue - startValue
+  const bp = startValue > 0 ? Math.round((change / startValue) * 10000) : null
+  const before = period.from.slice(0, 4) !== String(Number(period.from.slice(0, 4))) ? '' : String(Number(period.from.slice(0, 4)) - 1)
+  const startLabel = period.from.endsWith('-01-01') ? `fine ${before}` : shortMonth(period.from, true)
+  const isToday = to === now
+  return (
+    <>
+      <p className="muted small rep-meta">
+        {it.reports.allAccountsArchived} · {it.reports.sampling[sampling]}
+      </p>
+      <div className="rep-cards three">
+        <div className="card">
+          <div className="lbl">{it.reports.nwStart(startLabel)}</div>
+          <div className="big num">{formatCents(startValue, { currency: true })}</div>
+        </div>
+        <div className="card">
+          <div className="lbl">{isToday ? it.reports.nwEnd : it.reports.nwEndOf(to)}</div>
+          <div className="big num">{formatCents(endValue, { currency: true })}</div>
+        </div>
+        <div className="card">
+          <div className="lbl">{it.reports.nwChange(label)}</div>
+          <div className={`big num ${change >= 0 ? 'up' : 'down'}`}>
+            {formatCents(change, { sign: true, currency: true })} <span className="pct">{formatBP(bp, { sign: true })}</span>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-hd">
+          <h2>{it.reports.nwChart}</h2>
+          <span className="legend-row">
+            <span><i style={{ background: 'var(--p)', height: 3 }} />{it.reports.legendTotal}</span>
+            <span><i style={{ background: 'color-mix(in srgb, #d97706 25%, transparent)' }} />{it.reports.legendInvestments}</span>
+            <span><i style={{ background: 'color-mix(in srgb, var(--blue) 25%, transparent)' }} />{it.reports.legendCash}</span>
+          </span>
+        </div>
+        <NetWorthChart points={data.items} />
+      </div>
+      <div className="acc-grid">
+        <AccountsTable title={it.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} values={data.accounts}
+          labelStart={it.reports.colStart(startLabel.replace('fine ', ''))} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalCash} />
+        <AccountsTable title={it.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} values={data.accounts}
+          labelStart={it.reports.colStart(startLabel.replace('fine ', ''))} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalInvestments}
+          note={it.reports.investNote} />
+      </div>
+    </>
+  )
+}

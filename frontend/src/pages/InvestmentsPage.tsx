@@ -1,14 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { ArrowLeftRight, Scale } from 'lucide-react'
-import { ApiError } from '../api/client'
-import { useAccounts, useInvestments, useWrite, writes } from '../api/queries'
-import type { Account, AccountReturn, YearReturn } from '../api/types'
-import { Panel } from '../components/Shell'
+import { useAccounts, useInvestments } from '../api/queries'
+import type { AccountReturn, YearReturn } from '../api/types'
 import { BarChart } from '../components/charts/BarChart'
-import { errorText, it } from '../i18n/it'
+import { it } from '../i18n/it'
 import { MONTHS, formatDayMonth, formatLong, today } from '../lib/dates'
-import { formatBP, formatCents, parseEuro } from '../lib/money'
-import { Page, useCustomPanel, useTransactionPanel } from './panels'
+import { formatBP, formatCents } from '../lib/money'
+import { Page, useTransactionPanel } from './panels'
+import { ValuationDialog } from './ValuationDialog'
 import '../styles/investments.css'
 
 /** All accounts summed: amounts add up; a percentage only for the total. */
@@ -48,53 +47,6 @@ function sinceLabel(date: string): string {
   return `${MONTHS[Number(date.slice(5, 7)) - 1]!.slice(0, 3)} ${date.slice(0, 4)}`
 }
 
-function ValuationPanel({ account, onClose }: { account: Account; onClose: () => void }) {
-  const [date, setDate] = useState(today())
-  const [value, setValue] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const save = useWrite(writes.createValuation)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const cents = parseEuro(value)
-    if (cents === null) return setError(it.fields.invalid!)
-    save.mutate(
-      { account: account.id, date, value: cents },
-      { onSuccess: onClose, onError: (err) => setError(errorText(err instanceof ApiError ? err.code : undefined)) },
-    )
-  }
-  return (
-    <form className="panel-form" onSubmit={submit}>
-      <Panel
-        title={it.account.valueTitle}
-        onClose={onClose}
-        footer={
-          <>
-            <span />
-            <button type="submit" className="btn dark" disabled={save.isPending}>
-              {it.actions.save}
-            </button>
-          </>
-        }
-      >
-        <div className="note-box">
-          <b>{account.name}</b> — {it.account.valueHelp}
-        </div>
-        {error && <div className="form-error">{error}</div>}
-        <div className="row2">
-          <div className="field">
-            <label htmlFor="v-value">{it.investments.value}</label>
-            <input id="v-value" className="input num" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" autoFocus />
-          </div>
-          <div className="field">
-            <label htmlFor="v-date">{it.form.date}</label>
-            <input id="v-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-        </div>
-      </Panel>
-    </form>
-  )
-}
-
 export function InvestmentsPage() {
   const accounts = (useAccounts(true).data ?? []).filter((a) => a.kind === 'investment')
   const visible = accounts.filter((a) => !a.archived)
@@ -108,7 +60,7 @@ export function InvestmentsPage() {
   const year = Number(todayDate.slice(0, 4))
   const thisYear = r?.years.find((y) => y.year === year)
   const first = r?.years[0]
-  const panel = useCustomPanel()
+  const [valuing, setValuing] = useState(false)
   const openTx = useTransactionPanel()
   const cash = useAccounts().data?.find((a) => a.kind === 'cash')
 
@@ -117,7 +69,7 @@ export function InvestmentsPage() {
       title={it.nav.investments}
       actions={
         <>
-          <button type="button" className="btn" disabled={!account || current === 'all'} onClick={() => account && panel.open(<ValuationPanel account={account} onClose={panel.close} />)}>
+          <button type="button" className="btn" disabled={accounts.length === 0} onClick={() => setValuing(true)}>
             <Scale />
             {it.investments.updateValue}
           </button>
@@ -128,6 +80,7 @@ export function InvestmentsPage() {
         </>
       }
     >
+      {valuing && <ValuationDialog account={current !== 'all' ? account : undefined} onClose={() => setValuing(false)} />}
       {accounts.length === 0 ? (
         <div className="card empty">{it.investments.none}</div>
       ) : (

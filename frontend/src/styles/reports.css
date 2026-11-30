@@ -6,3 +6,30 @@
 .sankey-label .strong { font-weight: 500; }
 .sankey-value { fill: var(--s); }
 .sankey-link:hover { stroke-opacity: 0.4; }
+.rep-tabs { gap: 12px; }
+.rep-sub { align-self: flex-start; margin-top: -8px; }
+.rep-meta { margin-top: -10px; text-align: right; }
+.rep-cards.three { grid-template-columns: repeat(3, 1fr); }
+.rep-table-card { padding: 0; overflow-x: auto; }
+.rep-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rep-table th { font-weight: 500; color: var(--s); text-align: right; padding: 12px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rep-table th:first-child, .rep-table td:first-child { text-align: left; padding-left: 16px; }
+.rep-table td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rep-table td:last-child, .rep-table th:last-child { padding-right: 16px; }
+.rep-table .total-col { background: var(--surface); font-weight: 600; }
+.rep-table tr.child td { color: var(--s); border-bottom-color: transparent; }
+.rep-table tr.child td:first-child { padding-left: 36px; }
+.rep-table .sec-row td { font-size: 11px; color: var(--t); text-transform: uppercase; letter-spacing: 0.04em; padding-top: 16px; }
+.rep-table .sum-row td { font-weight: 600; border-bottom: 1px solid var(--line); }
+.rep-table .sum-row.up td { color: var(--green); }
+.rep-table tr.strong-first td:first-child { font-weight: 500; }
+.rep-table tr.archived td { color: var(--t); }
+.rep-table .note-row td { white-space: normal; font-size: 11px; }
+.cat-cell { display: flex; align-items: center; gap: 8px; }
+.cat-dot { --c: #999; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.legend-row { display: flex; gap: 14px; font-size: 12px; color: var(--s); }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-row i { width: 10px; height: 10px; border-radius: 2px; }
+.legend-row i.round { border-radius: 50%; }
+.monthly-chart .axis, .nw-chart .axis { font-size: 11px; fill: var(--t); }
+.nw-table td:first-child { min-width: 200px; }

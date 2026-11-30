@@ -1,0 +1,406 @@
+import { useState, type CSSProperties, type FormEvent } from 'react'
+import { ArrowLeftRight, ArrowRight, Check, History, Plus, Trash2 } from 'lucide-react'
+import { ApiError, del, patch, post } from '../api/client'
+import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite } from '../api/queries'
+import type { Account, Category, Occurrence, Series } from '../api/types'
+import { Tinted, categoryColor } from '../components/CategoryPill'
+import { Money } from '../components/Money'
+import { Panel } from '../components/Shell'
+import { errorText, fieldText, it } from '../i18n/it'
+import { formatShortDay, today } from '../lib/dates'
+import { formatCents, parseEuro } from '../lib/money'
+import { describeSchedule } from '../lib/schedule'
+import { AccountSelect, CategorySelect } from './TransactionPanel'
+import { Page, useCustomPanel } from './panels'
+import '../styles/recurring.css'
+
+function accountName(accounts: Account[], id: string | null) {
+  return accounts.find((a) => a.id === id)?.name ?? ''
+}
+
+export function seriesTitle(s: Series, accounts: Account[]) {
+  if (s.kind === 'transfer')
+    return (
+      <span className="rc-transfer">
+        {accountName(accounts, s.account_id)}
+        <ArrowRight />
+        {accountName(accounts, s.to_account_id)}
+      </span>
+    )
+  return s.description || it.tx.uncategorised
+}
+
+function SeriesIcon({ s, accounts, categories }: { s: Series; accounts: Account[]; categories: Category[] }) {
+  if (s.kind === 'transfer') {
+    const color = accounts.find((a) => a.id === s.to_account_id)?.color ?? '#d97706'
+    return (
+      <span className="ic" style={{ '--c': color } as CSSProperties}>
+        <ArrowLeftRight />
+      </span>
+    )
+  }
+  const cat = categories.find((c) => c.id === s.category_id)
+  return <Tinted color={cat ? categoryColor(cat, categories) : '#94a3b8'} icon={cat?.icon ?? 'repeat'} />
+}
+
+function scheduleLine(s: Series, accounts: Account[]) {
+  const parts = [describeSchedule(s)]
+  if (s.kind === 'transfer') {
+    parts.push(it.recurring.transfer)
+    if (s.fee > 0) parts.push(it.recurring.fee(formatCents(s.fee)))
+  } else parts.push(accountName(accounts, s.account_id))
+  return parts.join(' · ')
+}
+
+function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; accounts: Account[]; categories: Category[] }) {
+  const [amount, setAmount] = useState(formatCents(s.amount) + ' €')
+  const [date, setDate] = useState(o.due_date)
+  const [error, setError] = useState<string | null>(null)
+  const confirm = useWrite(async () => {
+    const cents = parseEuro(amount)
+    if (cents === null || cents === 0) throw new ApiError(422, 'validation_failed', '')
+    return post(`/occurrences/${o.id}/confirm`, { amount: s.kind === 'transfer' ? Math.abs(cents) : cents, date })
+  })
+  const skip = useWrite(() => post(`/occurrences/${o.id}/skip`))
+  const fail = (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : undefined))
+  return (
+    <div className="rc-confirm">
+      <SeriesIcon s={s} accounts={accounts} categories={categories} />
+      <div className="rc-main">
+        <b>{seriesTitle(s, accounts)}</b>
+        <small>
+          {formatShortDay(o.due_date)} · {it.recurring.expected(formatCents(s.amount))}
+        </small>
+        {error && <small className="down">{error}</small>}
+      </div>
+      <input className="input num rc-amount" aria-label={it.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input className="input rc-date" type="date" aria-label={it.form.date} value={date} onChange={(e) => setDate(e.target.value)} />
+      <button type="button" className="btn" disabled={skip.isPending} onClick={() => skip.mutate(undefined, { onError: fail })}>
+        {it.recurring.skip}
+      </button>
+      <button type="button" className="btn dark" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined, { onError: fail })}>
+        <Check />
+        {it.recurring.confirm}
+      </button>
+    </div>
+  )
+}
+
+function PastList({ s }: { s: Series }) {
+  const now = today()
+  const occ = (useOccurrences(s.id).data ?? []).filter((o) => o.due_date <= now)
+  const post_ = useWrite((due: string) => post(`/recurring/${s.id}/occurrences`, { due_date: due }))
+  if (occ.length === 0) return null
+  return (
+    <div className="field">
+      <span className="label">{it.recurring.past}</span>
+      <div className="rc-past">
+        {occ.slice(-6).map((o) => (
+          <div className="rc-past-row" key={o.due_date}>
+            {o.state === 'posted' ? <Check className="up" /> : <History className="faint" />}
+            <span>{formatShortDay(o.due_date)}</span>
+            {o.state === 'none' && <small className="faint">{it.recurring.beforeCreation}</small>}
+            <span className="rc-past-end">
+              {o.state === 'none' && (
+                <button type="button" className="btn" disabled={post_.isPending} onClick={() => post_.mutate(o.due_date)}>
+                  {it.recurring.post}
+                </button>
+              )}
+              {o.state === 'posted' && (
+                <span className="up small-text">
+                  {it.recurring.posted} · {formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}
+                </span>
+              )}
+              {o.state === 'skipped' && <span className="faint small-text">{it.recurring.skipped}</span>}
+              {o.state === 'pending' && <span className="tag review">{it.recurring.pending}</span>}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) {
+  const accounts = useAccounts().data ?? []
+  const categories = useCategories().data ?? []
+  const merchants = useMerchants().data ?? []
+  const [kind, setKind] = useState<'transaction' | 'transfer'>(s?.kind === 'transfer' ? 'transfer' : 'transaction')
+  const [account, setAccount] = useState(s?.account_id ?? '')
+  const [to, setTo] = useState(s?.to_account_id ?? '')
+  const [amount, setAmount] = useState(s ? formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 }) : '')
+  const [fee, setFee] = useState(s && s.fee > 0 ? formatCents(s.fee) : '')
+  const [category, setCategory] = useState(s?.category_id ?? '')
+  const [description, setDescription] = useState(s?.description ?? '')
+  const [merchant, setMerchant] = useState(merchants.find((m) => m.id === s?.merchant_id)?.name ?? '')
+  const [everyN, setEveryN] = useState(String(s?.every_n ?? 1))
+  const [unit, setUnit] = useState(s?.unit ?? 'month')
+  const [start, setStart] = useState(s?.start_date ?? today())
+  const [end, setEnd] = useState(s?.end_date ?? '')
+  const [active, setActive] = useState(s?.active ?? true)
+  const [autoPost, setAutoPost] = useState(s?.auto_post ?? true)
+  const [error, setError] = useState<ApiError | null>(null)
+  const [local, setLocal] = useState<Record<string, string>>({})
+
+  const save = useWrite(async () => {
+    const cents = parseEuro(amount)
+    const feeCents = fee.trim() ? parseEuro(fee) : 0
+    const bad: Record<string, string> = {}
+    if (cents === null || cents === 0) bad.amount = fieldText('invalid')
+    if (feeCents === null) bad.fee = fieldText('invalid')
+    setLocal(bad)
+    if (Object.keys(bad).length) throw new ApiError(422, 'validation_failed', '')
+    const common = {
+      kind, account_id: account, every_n: Number(everyN) || 0, unit, start_date: start,
+      end_date: end || null, active, auto_post: autoPost,
+      ...(s && s.start_date !== start ? { anchor_date: start } : {}),
+    }
+    const body =
+      kind === 'transfer'
+        ? { ...common, to_account_id: to || null, amount: Math.abs(cents!), fee: feeCents ?? 0 }
+        : { ...common, amount: cents, description, category_id: category || null, ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
+    return s ? patch(`/recurring/${s.id}`, body) : post('/recurring', body)
+  })
+  const remove = useWrite(() => del(`/recurring/${s!.id}`))
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    save.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) })
+  }
+  const err = (f: string) => local[f] ?? (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
+  const anchorDay = Number(start.slice(8, 10))
+  const n = Number(everyN) || 1
+  const units = it.recurring.units
+
+  return (
+    <form className="panel-form" onSubmit={submit} noValidate>
+      <Panel
+        title={s ? (s.kind === 'transfer' ? it.form.transfer : s.description || it.recurring.new) : it.recurring.new}
+        icon={s ? <SeriesIcon s={s} accounts={accounts} categories={categories} /> : undefined}
+        onClose={onClose}
+        footer={
+          <>
+            {s ? (
+              <span className="rc-del">
+                <button type="button" className="btn danger" onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(undefined, { onSuccess: onClose })}>
+                  <Trash2 />
+                  {it.actions.delete}
+                </button>
+                <small className="faint">{it.recurring.keepsPosted}</small>
+              </span>
+            ) : (
+              <span />
+            )}
+            <button type="submit" className="btn dark" disabled={save.isPending}>
+              {it.actions.save}
+            </button>
+          </>
+        }
+      >
+        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        <div className="seg wide" role="group">
+          <button type="button" aria-pressed={kind === 'transaction'} onClick={() => setKind('transaction')}>
+            {it.recurring.kindTx}
+          </button>
+          <button type="button" aria-pressed={kind === 'transfer'} onClick={() => setKind('transfer')}>
+            {it.recurring.kindTransfer}
+          </button>
+        </div>
+        {kind === 'transfer' ? (
+          <>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="s-from">{it.form.from}</label>
+                <AccountSelect id="s-from" value={account} onChange={setAccount} accounts={accounts} exclude={to} />
+              </div>
+              <div className="field">
+                <label htmlFor="s-to">{it.form.to}</label>
+                <AccountSelect id="s-to" value={to} onChange={setTo} accounts={accounts} exclude={account} />
+                {err('to_account_id') && <span className="field-error">{err('to_account_id')}</span>}
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="s-amount">{it.form.amount}</label>
+                <input id="s-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                {err('amount') && <span className="field-error">{err('amount')}</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="s-fee">{it.form.fee}</label>
+                <input id="s-fee" className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0,00" />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="s-acc">{it.form.account}</label>
+                <AccountSelect id="s-acc" value={account} onChange={setAccount} accounts={accounts} />
+                {err('account_id') && <span className="field-error">{err('account_id')}</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="s-amount">{it.recurring.expectedAmount}</label>
+                <input id="s-amount" className={`input num ${(parseEuro(amount) ?? 0) > 0 ? 'up' : ''}`} inputMode="decimal" value={amount}
+                  onChange={(e) => setAmount(e.target.value)} placeholder="−0,00" />
+                {err('amount') && <span className="field-error">{err('amount')}</span>}
+              </div>
+            </div>
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="s-cat">{it.form.category}</label>
+                <CategorySelect id="s-cat" value={category} onChange={setCategory} categories={categories} />
+              </div>
+              <div className="field">
+                <label htmlFor="s-desc">{it.form.description}</label>
+                <input id="s-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="s-mer">{it.form.merchant}</label>
+              <input id="s-mer" className="input" list="s-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+              <datalist id="s-merchants">
+                {merchants.map((m) => (
+                  <option key={m.id} value={m.name} />
+                ))}
+              </datalist>
+            </div>
+          </>
+        )}
+        <div className="field">
+          <span className="label">{it.recurring.repeat}</span>
+          <div className="rc-repeat">
+            <input className="input num" inputMode="numeric" aria-label={it.recurring.repeat} value={everyN} onChange={(e) => setEveryN(e.target.value.replace(/\D/g, ''))} />
+            <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as Series['unit'])} aria-label={it.recurring.repeat}>
+              {(['day', 'week', 'month', 'year'] as const).map((u) => (
+                <option key={u} value={u}>
+                  {units[u]![n === 1 ? 0 : 1]}
+                </option>
+              ))}
+            </select>
+            <span className="input rc-day">{describeSchedule({ every_n: n, unit, anchor_date: start }).split(', ')[1] ?? `il giorno ${anchorDay}`}</span>
+          </div>
+          {err('every_n') && <span className="field-error">{err('every_n')}</span>}
+        </div>
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="s-start">{it.recurring.start}</label>
+            <input id="s-start" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="s-end">{it.recurring.end}</label>
+            <input id="s-end" type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
+            {err('end_date') && <span className="field-error">{err('end_date')}</span>}
+          </div>
+        </div>
+        <div className="seg wide" role="group">
+          <button type="button" aria-pressed={active} onClick={() => setActive(true)}>
+            {it.recurring.active}
+          </button>
+          <button type="button" aria-pressed={!active} onClick={() => setActive(false)}>
+            {it.recurring.pausedBtn}
+          </button>
+        </div>
+        <label className="toggle-row">
+          <input type="checkbox" role="switch" className="switch" checked={autoPost} onChange={(e) => setAutoPost(e.target.checked)} />
+          <span>
+            <b>{it.recurring.autoPost}</b>
+            <small className="muted">{autoPost ? it.recurring.autoOn : it.recurring.autoOff}</small>
+          </span>
+        </label>
+        {s && <PastList s={s} />}
+      </Panel>
+    </form>
+  )
+}
+
+export function RecurringPage() {
+  const series = useSeries().data ?? []
+  const accounts = useAccounts(true).data ?? []
+  const categories = useCategories().data ?? []
+  const panel = useCustomPanel()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const open = (s: Series | null) => {
+    setOpenId(s?.id ?? null)
+    panel.open(<SeriesPanel key={s?.id ?? 'new'} s={s} onClose={() => { setOpenId(null); panel.close() }} />)
+  }
+  const pending = series.flatMap((s) => s.pending.map((o) => ({ o, s }))).sort((a, b) => (a.o.due_date < b.o.due_date ? -1 : 1))
+  const sorted = [...series].sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1
+    return (a.next_due ?? '9999') < (b.next_due ?? '9999') ? -1 : 1
+  })
+  const autoCount = series.filter((s) => s.active && s.auto_post).length
+  return (
+    <Page
+      title={it.recurring.title}
+      actions={
+        <button type="button" className="btn dark" onClick={() => open(null)}>
+          <Plus />
+          {it.recurring.new}
+        </button>
+      }
+    >
+      <section>
+        <div className="rc-hd">
+          <h2>{it.recurring.toConfirm}</h2>
+          <span className="muted">{it.recurring.toConfirmHelp}</span>
+        </div>
+        <div className="card rc-list">
+          {pending.length === 0 && <div className="empty">{it.recurring.nothingToConfirm}</div>}
+          {pending.map(({ o, s }) => (
+            <ConfirmRow key={o.id} o={o} s={s} accounts={accounts} categories={categories} />
+          ))}
+        </div>
+      </section>
+      <section>
+        <div className="rc-hd">
+          <h2>{it.recurring.all}</h2>
+          <span className="muted">{it.recurring.counts(series.length, autoCount)}</span>
+        </div>
+        <div className="card rc-table-card">
+          {series.length === 0 ? (
+            <div className="empty">{it.recurring.none}</div>
+          ) : (
+            <table className="rc-table">
+              <thead>
+                <tr>
+                  <th />
+                  <th>{it.recurring.cols.series}</th>
+                  <th>{it.recurring.cols.next}</th>
+                  <th className="right">{it.recurring.cols.amount}</th>
+                  <th>{it.recurring.cols.posting}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((s) => (
+                  <tr key={s.id} className={`${openId === s.id ? 'selected' : ''} ${s.active ? '' : 'paused'}`} onClick={() => open(s)}>
+                    <td>
+                      <SeriesIcon s={s} accounts={accounts} categories={categories} />
+                    </td>
+                    <td className="rc-name">
+                      <b>{seriesTitle(s, accounts)}</b>
+                      <small>{scheduleLine(s, accounts)}</small>
+                    </td>
+                    <td>{s.next_due ? formatShortDay(s.next_due) : '—'}</td>
+                    <td className="right">
+                      <Money cents={s.amount} sign={s.kind !== 'transfer' && s.amount > 0} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
+                    </td>
+                    <td>
+                      {!s.active ? (
+                        <span className="tag">{it.recurring.paused}</span>
+                      ) : s.auto_post ? (
+                        <span className="tag auto">{it.recurring.automatic}</span>
+                      ) : (
+                        <span className="tag review">{it.recurring.manual}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </Page>
+  )
+}

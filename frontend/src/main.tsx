@@ -7,6 +7,9 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/shell.css'
 import { App } from './App'
+import { applyTheme, loadTheme } from './lib/theme'
+
+applyTheme(loadTheme())
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true } },

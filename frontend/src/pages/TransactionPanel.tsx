@@ -1,9 +1,10 @@
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeftRight, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useWrite, writes } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
+import { MerchantInput } from '../components/MerchantInput'
 import { Panel } from '../components/Shell'
 import { errorText, fieldText, it } from '../i18n/it'
 import { today } from '../lib/dates'
@@ -164,9 +165,12 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const bothInvest = fromAcc?.kind === 'investment' && toAcc?.kind === 'investment'
   const cat = categories.find((c) => c.id === category)
 
-  const title = kind === 'transfer' ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
-  const icon =
-    kind === 'transfer' ? (
+  const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
+  const icon = !editing ? (
+      <span className="ic" style={{ '--c': '#64748b' } as CSSProperties}>
+        <Plus />
+      </span>
+    ) : kind === 'transfer' ? (
       <span className="ic" style={{ '--c': '#d97706' } as CSSProperties}>
         <ArrowLeftRight />
       </span>
@@ -194,10 +198,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 {it.actions.delete}
               </button>
             ) : (
-              <span />
+              <span className="panel-hint">{kind === 'expense' ? it.form.hintExpense : kind === 'income' ? it.form.hintIncome : ''}</span>
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {editing ? it.actions.saveChanges : it.actions.save}
+              {editing ? it.actions.saveChanges : kind === 'transfer' ? it.actions.save : it.form.saveTransaction}
             </button>
           </>
         }
@@ -208,6 +212,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               .filter((k) => !editing || k !== 'transfer')
               .map((k) => (
                 <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>
+                  {k === 'expense' ? <Minus /> : k === 'income' ? <Plus /> : <ArrowLeftRight />}
                   {k === 'expense' ? it.form.expense : k === 'income' ? it.form.income : it.form.transfer}
                 </button>
               ))}
@@ -260,33 +265,29 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
           </>
         ) : (
           <>
-            <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
-              <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} />
+            <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
+              <input id="tp-amount" className="input num big-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
+                placeholder="0,00 €" autoFocus={!editing} />
             </Field>
             <div className="row2">
-              <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
-                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
+              <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
+                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} />
               </Field>
               <Field label={it.form.date} htmlFor="tp-date">
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
-            <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
-              <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
+              <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>
             <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
               <CategorySelect id="tp-cat" value={category} onChange={setCategory} categories={categories} />
             </Field>
-            <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
-              <input id="tp-merchant" className="input" list="tp-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
-              <datalist id="tp-merchants">
-                {merchants.map((m) => (
-                  <option key={m.id} value={m.name} />
-                ))}
-              </datalist>
+            <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
+              <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
             <Field label={it.form.note} htmlFor="tp-note" error={fieldErr('note')}>
-              <textarea id="tp-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+              <textarea id="tp-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={it.form.optional} />
             </Field>
           </>
         )}

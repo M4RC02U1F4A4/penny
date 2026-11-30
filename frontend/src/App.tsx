@@ -1,14 +1,20 @@
+import { useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { useMe } from './api/queries'
 import { ApiError } from './api/client'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
 import { it } from './i18n/it'
-import { AccountPanel } from './pages/AccountPanel'
+import { AccountPage } from './pages/AccountPage'
+import { ApiDocsPage } from './pages/ApiDocsPage'
+import { AccountDialog } from './pages/AccountPanel'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { InvestmentsPage } from './pages/InvestmentsPage'
+import { LoginPage } from './pages/LoginPage'
+import { MerchantsPage } from './pages/MerchantsPage'
 import { OverviewPage } from './pages/OverviewPage'
-import { Page, PanelProvider, useCustomPanel } from './pages/panels'
+import { Page, PanelProvider } from './pages/panels'
+import { RecurringPage } from './pages/RecurringPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TransactionsPage } from './pages/TransactionsPage'
@@ -23,10 +29,11 @@ function NotDrawn({ title }: { title: string }) {
 }
 
 function Shell() {
-  const panel = useCustomPanel()
+  const [newAccount, setNewAccount] = useState(false)
   return (
     <div className="app">
-      <Sidebar onNewAccount={() => panel.open(<AccountPanel onClose={panel.close} />)} />
+      <Sidebar onNewAccount={() => setNewAccount(true)} />
+      {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
       <main className="main">
         <Routes>
           <Route path="/" element={<OverviewPage />} />
@@ -35,9 +42,10 @@ function Shell() {
           <Route path="/categorie" element={<CategoriesPage />} />
           <Route path="/resoconti" element={<ReportsPage />} />
           <Route path="/impostazioni" element={<SettingsPage />} />
-          <Route path="/ricorrenze" element={<NotDrawn title={it.nav.recurring} />} />
-          <Route path="/esercenti" element={<NotDrawn title={it.nav.merchants} />} />
-          <Route path="/conti/:id" element={<NotDrawn title={it.nav.accounts} />} />
+          <Route path="/impostazioni/api" element={<ApiDocsPage />} />
+          <Route path="/ricorrenze" element={<RecurringPage />} />
+          <Route path="/esercenti" element={<MerchantsPage />} />
+          <Route path="/conti/:id" element={<AccountPage />} />
           <Route path="*" element={<NotDrawn title={it.app} />} />
         </Routes>
       </main>
@@ -48,10 +56,7 @@ function Shell() {
 export function App() {
   const me = useMe()
   if (me.isLoading) return null
-  if (me.error instanceof ApiError && me.error.status === 401) {
-    // The login page is drawn (frame 7) and waits for approval before its code.
-    return <div className="placeholder">{it.errors.unauthorized}</div>
-  }
+  if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />
   return (
     <PeriodProvider>
       <PanelProvider>

@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArrowLeftRight, ArrowRight, CircleAlert, Plus } from 'lucide-react'
-import { useAccounts, useCategories, useTransactions, type TransactionFilter } from '../api/queries'
+import { useAccounts, useCategories, useMerchants, useTransactions, type TransactionFilter } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { Money } from '../components/Money'
@@ -94,12 +94,16 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams()
   const { period, setPeriod } = usePeriod()
-  const [account, setAccount] = useState('')
+  const [account, setAccount] = useState(params.get('account') ?? '')
   const [category, setCategory] = useState('')
   const [kind, setKind] = useState('')
   const q = params.get('q') ?? ''
   const review = params.get('review') === '1'
-  const filter: TransactionFilter = { ...periodRange(period), account, category, kind, q, needs_review: review || undefined }
+  const merchant = params.get('merchant') ?? ''
+  const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
+  // A merchant or account opened from its page shows its whole history.
+  const range = merchant || params.get('account') ? {} : periodRange(period)
+  const filter: TransactionFilter = { ...range, account, category, kind, q, merchant, needs_review: review || undefined }
   const query = useTransactions(filter)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
@@ -168,6 +172,11 @@ export function TransactionsPage() {
           onChange={setKind}
           options={[['', it.tx.all], ['expense', it.tx.kinds.expense], ['income', it.tx.kinds.income], ['transfer', it.tx.kinds.transfer]]}
         />
+        {merchant && (
+          <button type="button" className="chip" onClick={() => setParams({})}>
+            <span className="muted">{it.form.merchant}:</span> {merchantName} ✕
+          </button>
+        )}
         {review && (
           <button type="button" className="chip" onClick={() => setParams({})}>
             <span className="tag review">{it.tx.toReview}</span> ✕

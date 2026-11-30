@@ -1,57 +1,65 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api/client'
+import { useState, type CSSProperties, type FormEvent } from 'react'
+import { Trash2 } from 'lucide-react'
+import { ApiError, del } from '../api/client'
 import { useWrite, writes } from '../api/queries'
-import { ACCOUNT_ICONS, COLORS } from '../components/Icon'
-import { Panel } from '../components/Shell'
+import type { Account } from '../api/types'
+import { Icon } from '../components/Icon'
+import { Modal } from '../components/Modal'
 import { errorText, fieldText, it } from '../i18n/it'
 import { today } from '../lib/dates'
-import { parseEuro } from '../lib/money'
+import { formatCents, parseEuro } from '../lib/money'
 
 const SUBTYPES: Record<'cash' | 'investment', string[]> = {
   cash: ['current', 'credit_card', 'cash', 'savings'],
   investment: ['brokerage', 'pension', 'deposit', 'other'],
 }
 
-const LOOK: Record<string, [string, string]> = {
-  current: ['#1570ef', 'landmark'],
-  credit_card: ['#7839ee', 'credit-card'],
-  cash: ['#10a861', 'banknote'],
-  savings: ['#0d9488', 'piggy-bank'],
-  brokerage: ['#d97706', 'trending-up'],
-  pension: ['#0d9488', 'trending-up'],
-  deposit: ['#db5a54', 'vault'],
-  other: ['#64748b', 'coins'],
+const ICON: Record<string, string> = {
+  current: 'landmark', credit_card: 'credit-card', cash: 'banknote', savings: 'piggy-bank',
+  brokerage: 'trending-up', pension: 'trending-up', deposit: 'vault', other: 'coins',
 }
 
-export function AccountPanel({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState('')
-  const [kind, setKind] = useState<'cash' | 'investment'>('cash')
-  const [subtype, setSubtype] = useState('current')
-  const [opening, setOpening] = useState(today())
-  const [balance, setBalance] = useState('')
+const ACCOUNT_COLORS = ['#1570ef', '#7839ee', '#10a861', '#db2777', '#d97706', '#0d9488', '#db5a54', '#6471eb']
+
+/** New account, or the edit of one (frame 14, "Nuovo conto"). */
+export function AccountDialog({ account, onClose, onDeleted }: { account?: Account; onClose: () => void; onDeleted?: () => void }) {
+  const [name, setName] = useState(account?.name ?? '')
+  const [kind, setKind] = useState<'cash' | 'investment'>(account?.kind ?? 'cash')
+  const [subtype, setSubtype] = useState<string>(account?.subtype ?? 'current')
+  const [color, setColor] = useState(account?.color ?? ACCOUNT_COLORS[0]!)
+  const [opening, setOpening] = useState(account?.opening_date ?? today())
+  const [balance, setBalance] = useState(account && account.opening_balance !== 0 ? formatCents(account.opening_balance) : '')
   const [error, setError] = useState<ApiError | null>(null)
-  const create = useWrite(writes.createAccount)
+  const save = useWrite((body: Record<string, unknown>) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
+  const remove = useWrite(() => del(`/accounts/${account!.id}`))
+  const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const cents = balance.trim() === '' ? 0 : parseEuro(balance)
     if (cents === null) return setError(new ApiError(422, 'validation_failed', '', [{ field: 'opening_balance', code: 'invalid' }]))
-    const [color, icon] = LOOK[subtype] ?? [COLORS[0]!, ACCOUNT_ICONS[0]!]
-    create.mutate(
-      { name: name.trim(), kind, subtype, opening_date: opening, opening_balance: cents, color, icon },
-      { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) },
-    )
+    const icon = account && account.subtype === subtype ? account.icon : ICON[subtype] ?? 'wallet'
+    save.mutate({ name: name.trim(), kind, subtype, opening_date: opening, opening_balance: cents, color, icon }, { onSuccess: onClose, onError: fail })
   }
   const err = (f: string) => (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
   return (
-    <form className="panel-form" onSubmit={submit}>
-      <Panel
-        title={it.account.newTitle}
+    <form onSubmit={submit} noValidate>
+      <Modal
+        title={account ? it.accountPage.editTitle : it.account.newTitle}
         onClose={onClose}
         footer={
           <>
-            <span />
-            <button type="submit" className="btn dark" disabled={create.isPending}>
-              {it.actions.save}
+            {account && (
+              <button type="button" className="btn danger note-left"
+                onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })}>
+                <Trash2 />
+                {it.actions.delete}
+              </button>
+            )}
+            <button type="button" className="btn" onClick={onClose}>
+              {it.actions.cancel}
+            </button>
+            <button type="submit" className="btn dark" disabled={save.isPending}>
+              {account ? it.actions.save : it.account.create}
             </button>
           </>
         }
@@ -62,22 +70,37 @@ export function AccountPanel({ onClose }: { onClose: () => void }) {
           <input id="a-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           {err('name') && <span className="field-error">{err('name')}</span>}
         </div>
-        <div className="seg wide" role="group" aria-label={it.account.kind}>
-          {(['cash', 'investment'] as const).map((k) => (
-            <button type="button" key={k} aria-pressed={k === kind} onClick={() => { setKind(k); setSubtype(SUBTYPES[k][0]!) }}>
-              {it.account.kinds[k]}
-            </button>
-          ))}
+        <div className="field">
+          <span className="label">{it.account.kind}</span>
+          <div className="seg wide" role="group">
+            {(['cash', 'investment'] as const).map((k) => (
+              <button type="button" key={k} aria-pressed={k === kind} onClick={() => { setKind(k); setSubtype(SUBTYPES[k][0]!) }}>
+                {it.account.kinds[k]}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="field">
-          <label htmlFor="a-sub">{it.account.subtype}</label>
-          <select id="a-sub" className="input" value={subtype} onChange={(e) => setSubtype(e.target.value)}>
+          <span className="label">{it.account.subtypeHelp}</span>
+          <div className="tiles">
             {SUBTYPES[kind].map((s) => (
-              <option key={s} value={s}>
+              <button type="button" key={s} className="tile" aria-pressed={s === subtype} onClick={() => setSubtype(s)}>
+                <span className="ic sq" style={{ '--c': color } as CSSProperties}>
+                  <Icon name={ICON[s]!} />
+                </span>
                 {it.account.subtypes[s]}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
+          <span className="faint small">{kind === 'cash' ? it.account.investHint : it.account.cashHint}</span>
+        </div>
+        <div className="field">
+          <span className="label">{it.account.color}</span>
+          <div className="swatches">
+            {ACCOUNT_COLORS.map((c) => (
+              <button type="button" key={c} className="swatch" style={{ '--c': c } as CSSProperties} aria-pressed={c === color} aria-label={c} onClick={() => setColor(c)} />
+            ))}
+          </div>
         </div>
         <div className="row2">
           <div className="field">
@@ -90,7 +113,8 @@ export function AccountPanel({ onClose }: { onClose: () => void }) {
             {err('opening_balance') && <span className="field-error">{err('opening_balance')}</span>}
           </div>
         </div>
-      </Panel>
+        <div className="note-box">{it.account.openingNote}</div>
+      </Modal>
     </form>
   )
 }

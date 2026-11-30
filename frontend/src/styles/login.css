@@ -1,0 +1,15 @@
+.login { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px; gap: 18px; }
+.login-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+.login-brand .logo { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+.login-brand b { font-weight: 600; }
+.login-card { width: 100%; max-width: 362px; padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+.login-card h1 { font-size: 18px; font-weight: 600; }
+.login-card p { font-size: 13px; line-height: 1.5; margin-top: -8px; }
+.login-foot { font-size: 13px; text-align: center; }
+.pw { position: relative; }
+.pw .input { padding-right: 40px; }
+.pw .icon-btn { position: absolute; right: 4px; top: 4px; }
+.btn.wide { width: 100%; justify-content: center; height: 40px; }
+.form-error.with-icon { display: flex; align-items: center; gap: 8px; }
+.form-error.with-icon svg { width: 16px; height: 16px; flex: none; }
+.link-btn { border: 0; background: transparent; color: var(--blue); cursor: pointer; padding: 0; font-weight: 500; }

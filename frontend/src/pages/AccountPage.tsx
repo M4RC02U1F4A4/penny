@@ -1,0 +1,368 @@
+import { useMemo, useState, type CSSProperties } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, CircleAlert, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
+import { del } from '../api/client'
+import { useAccounts, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
+import type { Account, Category, Transaction } from '../api/types'
+import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import { Icon } from '../components/Icon'
+import { Money } from '../components/Money'
+import { LineChart } from '../components/charts/LineChart'
+import { it } from '../i18n/it'
+import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, shortMonth, startOfMonth, today } from '../lib/dates'
+import { formatCents } from '../lib/money'
+import { AccountDialog } from './AccountPanel'
+import { ValuationDialog } from './ValuationDialog'
+import { Page, useTransactionPanel } from './panels'
+import '../styles/account.css'
+
+type Range = '1M' | '6M' | '1A' | 'all'
+
+function labels(from: string, to: string): string[] {
+  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+  return [0, 1, 2, 3, 4].map((i) => {
+    const d = addMonths(from, Math.round((months * i) / 4))
+    return i === 0 || i === 4 ? shortMonth(d, true) : shortMonth(d)
+  })
+}
+
+/** A movement of the account as one line: a transfer's legs on this account
+ * (the amount and the fee this account paid) are summed. */
+export interface Line {
+  t: Transaction
+  amount: number
+  fee: number
+}
+
+export function accountLines(items: Transaction[]): Line[] {
+  const out: Line[] = []
+  const byTransfer = new Map<string, Line>()
+  for (const t of items) {
+    if (t.transfer_id) {
+      const cur = byTransfer.get(t.transfer_id)
+      if (cur) {
+        cur.amount += t.amount
+        if (t.leg === 'fee') cur.fee += -t.amount
+        if (t.leg !== 'fee') cur.t = t
+        continue
+      }
+      const line = { t, amount: t.amount, fee: t.leg === 'fee' ? -t.amount : 0 }
+      byTransfer.set(t.transfer_id, line)
+      out.push(line)
+      continue
+    }
+    out.push({ t, amount: t.amount, fee: 0 })
+  }
+  return out
+}
+
+function name(accounts: Account[], id: string) {
+  return accounts.find((a) => a.id === id)?.name ?? ''
+}
+
+function LineRow({ line, account, accounts, categories, invest, onOpen }: {
+  line: Line
+  account: Account
+  accounts: Account[]
+  categories: Category[]
+  invest: boolean
+  onOpen: () => void
+}) {
+  const { t, amount, fee } = line
+  const tr = t.transfer
+  const year = Number(today().slice(0, 4))
+  if (tr) {
+    const other = accounts.find((a) => a.id === (tr.from_account_id === account.id ? tr.to_account_id : tr.from_account_id))
+    const into = tr.to_account_id === account.id
+    const parts = [invest ? formatDayMonth(t.date, year) : null, invest ? (into ? it.accountPage.deposit : it.accountPage.withdrawal) : it.tx.transfer]
+    if (tr.fee > 0) {
+      parts.push(fee > 0 ? it.accountPage.feePaidHere(formatCents(fee)) : it.accountPage.feeOn(formatCents(tr.fee), name(accounts, tr.fee_account_id ?? '')))
+    }
+    return (
+      <button type="button" className="tx acc-tx" onClick={onOpen}>
+        <span className="ic" style={{ '--c': other?.color ?? '#d97706' } as CSSProperties}>
+          <ArrowLeftRight />
+        </span>
+        <span className="tx-main">
+          <b>
+            <span className="tx-transfer">
+              {name(accounts, tr.from_account_id)} <ArrowRight /> {name(accounts, tr.to_account_id)}
+            </span>
+          </b>
+          <small>{parts.filter(Boolean).join(' · ')}</small>
+        </span>
+        {!invest && (
+          <span className="tx-cat">
+            <span className="pill plain">{it.tx.transfer}</span>
+          </span>
+        )}
+        <span className="tx-amt strong">
+          <Money cents={amount} sign={amount > 0} tone={invest ? 'plain' : 'income'} />
+        </span>
+      </button>
+    )
+  }
+  const cat = categories.find((c) => c.id === t.category_id)
+  const title = t.merchant_name || t.description || it.tx.uncategorised
+  const sub = invest
+    ? [formatDayMonth(t.date, year), amount > 0 ? it.accountPage.insideIn : it.accountPage.insideOut].join(' · ')
+    : t.merchant_name
+      ? t.description || t.note
+      : t.note
+  return (
+    <button type="button" className="tx acc-tx" onClick={onOpen}>
+      {cat ? (
+        <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
+      ) : (
+        <span className="ic" style={{ '--c': '#94a3b8' } as CSSProperties}>
+          {invest ? <Receipt /> : <CircleAlert />}
+        </span>
+      )}
+      <span className="tx-main">
+        <b>
+          <span className="tx-title">{title}</span>
+          {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
+        </b>
+        {sub && <small>{sub}</small>}
+      </span>
+      {!invest && <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.pickCategory}</span>}</span>}
+      <span className="tx-amt strong">
+        <Money cents={amount} sign={amount > 0} tone="income" />
+      </span>
+    </button>
+  )
+}
+
+function Valuations({ account }: { account: Account }) {
+  const vals = (useValuations(account.id).data ?? []).slice(0, 6)
+  const oldest = vals[vals.length - 1]?.date
+  const legs = useTransactions(oldest ? { account: account.id, kind: 'transfer', from: oldest } : { account: account.id, kind: 'transfer', from: '9999-12-31' }, 200)
+  const remove = useWrite((id: string) => del(`/valuations/${id}`))
+  const flows = legs.data?.pages.flatMap((p) => p.items) ?? []
+  const year = Number(today().slice(0, 4))
+  return (
+    <div className="card acc-card">
+      <div className="card-hd pad">
+        <h2>{it.accountPage.valuations}</h2>
+        <span className="link">{it.accountPage.valuationsHint}</span>
+      </div>
+      <div className="val-list">
+        {vals.map((v, i) => {
+          const prev = vals[i + 1]
+          const between = prev ? flows.filter((f) => f.date > prev.date && f.date <= v.date).reduce((s, f) => s + f.amount, 0) : 0
+          const diff = prev ? v.value - prev.value - between : null
+          return (
+            <div className="val-row" key={v.id}>
+              <span className="val-date">
+                {formatLong(v.date).replace(` ${year}`, ` ${year}`)}
+                {i === 0 && <small>{it.accountPage.last}</small>}
+              </span>
+              <span className="num strong">{formatCents(v.value)}</span>
+              <span className={`num ${diff === null ? '' : diff >= 0 ? 'up' : 'down'}`}>{diff === null ? '' : formatCents(diff, { sign: true })}</span>
+              <button type="button" className="icon-btn" aria-label={it.actions.delete} onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(v.id)}>
+                <Trash2 />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <p className="footnote pad">{it.accountPage.valuationsNote}</p>
+    </div>
+  )
+}
+
+export function AccountPage() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const accounts = useAccounts(true).data
+  const account = accounts?.find((a) => a.id === id)
+  const categories = useCategories().data ?? []
+  const series = useSeries().data ?? []
+  const [range, setRange] = useState<Range>('1A')
+  const now = today()
+  const from = range === '1M' ? addMonths(now, -1) : range === '6M' ? addMonths(now, -6) : range === '1A' ? addMonths(startOfMonth(now), -11) : account?.opening_date ?? addMonths(now, -12)
+  const points = useNetWorth({ from: from < now ? from : addMonths(now, -1), to: now }, id).data ?? []
+  const prevEnd = endOfMonth(addMonths(now, -1))
+  const before = useNetWorth({ from: prevEnd, to: prevEnd }, id).data?.[0]?.value
+  const query = useTransactions({ account: id }, 100)
+  const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
+  const count = query.data?.pages[0]?.totals.count ?? 0
+  const returns = useInvestments().data?.items.find((r) => r.account_id === id)
+  const [dialog, setDialog] = useState<'edit' | 'value' | null>(null)
+  const openTx = useTransactionPanel()
+  const update = useWrite(writes.updateAccount)
+
+  if (!accounts) return null
+  if (!account) return <Page title={it.nav.accounts}><div className="card empty">{it.errors.not_found}</div></Page>
+
+  const invest = account.kind === 'investment'
+  const lines = accountLines(items)
+  const days: { date: string; lines: Line[]; total: number }[] = []
+  for (const l of lines) {
+    let d = days[days.length - 1]
+    if (!d || d.date !== l.t.date) days.push((d = { date: l.t.date, lines: [], total: 0 }))
+    d.lines.push(l)
+    d.total += l.amount
+  }
+  const seriesCount = series.filter((s) => [s.account_id, s.to_account_id].includes(account.id)).length
+  const delta = before === undefined ? null : account.balance - before
+  const open = (t: Transaction) => openTx(t)
+
+  return (
+    <Page
+      title={
+        <span className="acc-title">
+          <span className="ic sq big-ic" style={{ '--c': account.color } as CSSProperties}>
+            <Icon name={account.icon} />
+          </span>
+          {account.name}
+          <span className="tag">
+            {it.account.kinds[account.kind]} · {it.account.subtypes[account.subtype]?.toLowerCase()}
+            {account.archived && ` · ${it.accountPage.archived}`}
+          </span>
+        </span>
+      }
+      actions={
+        <>
+          <button type="button" className="btn" onClick={() => setDialog('edit')}>
+            <Pencil />
+            {it.accountPage.edit}
+          </button>
+          <button type="button" className="btn" onClick={() => update.mutate({ id: account.id, archived: !account.archived })}>
+            {account.archived ? <ArchiveRestore /> : <Archive />}
+            {account.archived ? it.accountPage.unarchive : it.accountPage.archive}
+          </button>
+          {invest ? (
+            <button type="button" className="btn dark" onClick={() => setDialog('value')}>
+              <Scale />
+              {it.investments.updateValue}
+            </button>
+          ) : (
+            <button type="button" className="btn dark" onClick={() => openTx(null, { kind: 'expense', account: account.id })}>
+              <Plus />
+              {it.actions.newTransaction}
+            </button>
+          )}
+        </>
+      }
+    >
+      {dialog === 'edit' && <AccountDialog account={account} onClose={() => setDialog(null)} onDeleted={() => navigate('/')} />}
+      {dialog === 'value' && <ValuationDialog account={account} onClose={() => setDialog(null)} />}
+      <div className="ov-top">
+        <div className={`card nw ${invest ? 'invest' : 'cash'}`}>
+          <div className="nw-hd">
+            <div>
+              <div className="lbl">{invest ? it.accountPage.valueToday : it.accountPage.balanceToday}</div>
+              <div className={`big num ${account.balance < 0 ? 'down' : ''}`}>{formatCents(account.balance, { currency: true })}</div>
+              <div className="nw-delta">
+                {invest ? (
+                  <span className="muted">
+                    {account.last_valuation_date
+                      ? `${it.accountPage.valuationOf(formatLong(account.last_valuation_date).split(' ').slice(0, 2).join(' '))} · ${
+                          items.some((t) => t.date > account.last_valuation_date!) ? it.accountPage.movesAfter : it.accountPage.noMovesAfter
+                        }`
+                      : it.investments.noValuation}
+                  </span>
+                ) : (
+                  delta !== null && (
+                    <>
+                      <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>{formatCents(delta, { sign: true, currency: true })}</span>{' '}
+                      <span className="muted">{it.overview.comparedTo(`fine ${formatLong(prevEnd).split(' ')[1]}`)}</span>
+                    </>
+                  )
+                )}
+              </div>
+            </div>
+            {invest ? (
+              <span className="legend">
+                <i /> {it.accountPage.valuationLegend}
+              </span>
+            ) : (
+              <div className="seg" role="group">
+                {(['1M', '6M', '1A', 'all'] as Range[]).map((r) => (
+                  <button type="button" key={r} aria-pressed={r === range} onClick={() => setRange(r)}>
+                    {it.overview.ranges[r]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <LineChart points={points} labels={labels(points[0]?.date ?? from, now)} height={120} color={invest ? '#d97706' : 'var(--blue)'}
+            fill={!invest} marks={invest ? (account.last_valuation_date ? [account.last_valuation_date] : []) : undefined} />
+        </div>
+        <div className="card acc-details">
+          <h2>{it.accountPage.details}</h2>
+          <dl>
+            <dt>{it.accountPage.openedOn}</dt>
+            <dd>{formatLong(account.opening_date)}</dd>
+            <dt>{it.accountPage.openingBalance}</dt>
+            <dd className="num">{formatCents(account.opening_balance, { currency: true })}</dd>
+            {invest ? (
+              <>
+                <dt>{it.accountPage.paidIn}</dt>
+                <dd className="num">{formatCents(returns?.total.net_paid_in ?? 0, { currency: true })}</dd>
+                <dt>{it.accountPage.gain}</dt>
+                <dd className={`num ${(returns?.total.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatCents(returns?.total.gain ?? 0, { sign: true, currency: true })}</dd>
+              </>
+            ) : (
+              <>
+                <dt>{it.accountPage.movements}</dt>
+                <dd className="num">{count}</dd>
+                <dt>{it.accountPage.series}</dt>
+                <dd className="num">{seriesCount}</dd>
+              </>
+            )}
+          </dl>
+          {invest ? (
+            <Link className="link-blue" to="/investimenti">
+              {it.accountPage.returnsLink}
+            </Link>
+          ) : (
+            <p className="faint small">{it.accountPage.cashNote}</p>
+          )}
+        </div>
+      </div>
+      {invest ? (
+        <div className="acc-grid">
+          <Valuations account={account} />
+          <div className="card acc-card">
+            <div className="card-hd pad">
+              <h2>{it.accountPage.list}</h2>
+              <span className="link">{it.accountPage.investList}</span>
+            </div>
+            {lines.slice(0, 8).map((l) => (
+              <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest onOpen={() => open(l.t)} />
+            ))}
+            {lines.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+          </div>
+        </div>
+      ) : (
+        <div className="card tx-list">
+          <div className="card-hd pad">
+            <h2>{it.accountPage.list}</h2>
+            <Link to={`/movimenti?account=${account.id}`} className="link">
+              {it.accountPage.openFiltered}
+            </Link>
+          </div>
+          {days.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+          {days.map((d) => (
+            <section key={d.date} className="tx-day">
+              <header>
+                <span>{formatDayHeading(d.date)}</span>
+                <span className={`num ${d.total > 0 ? 'up' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
+              </header>
+              {d.lines.map((l) => (
+                <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest={false} onOpen={() => open(l.t)} />
+              ))}
+            </section>
+          ))}
+          {query.hasNextPage && (
+            <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()}>
+              {it.actions.loadMore}
+            </button>
+          )}
+        </div>
+      )}
+    </Page>
+  )
+}

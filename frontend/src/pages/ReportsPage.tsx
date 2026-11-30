@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
@@ -10,6 +10,9 @@ import { csvAmount, download, toCSV } from '../lib/csv'
 import { today } from '../lib/dates'
 import { formatBP, formatCents } from '../lib/money'
 import { Page } from './panels'
+import { CategoryTab } from './reports/CategoryTab'
+import { MonthlyTab } from './reports/MonthlyTab'
+import { NetWorthTab } from './reports/NetWorthTab'
 import '../styles/reports.css'
 
 type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth'
@@ -107,6 +110,10 @@ export function cashflowCSV(data: Cashflow, categories: Category[]): string {
 
 export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('cashflow')
+  const csv = useRef<(() => string) | null>(null)
+  const setCSV = (f: () => string) => {
+    csv.current = f
+  }
   const [period, setPeriod] = useState<PeriodValue>({ kind: 'year', value: today().slice(0, 4) })
   const range = periodRange(period)
   const data = useCashflow(range).data
@@ -117,8 +124,11 @@ export function ReportsPage() {
       title={it.nav.reports}
       actions={
         <>
-          <button type="button" className="btn" disabled={!data || tab !== 'cashflow'}
-            onClick={() => data && download(`flusso-di-cassa-${range.from}-${range.to}.csv`, cashflowCSV(data, categories))}>
+          <button type="button" className="btn" disabled={tab === 'cashflow' && !data}
+            onClick={() => {
+              const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv.current?.()
+              if (text) download(`penny-${tab}-${range.from}-${range.to}.csv`, text)
+            }}>
             <Download />
             {it.actions.exportCSV}
           </button>
@@ -134,10 +144,12 @@ export function ReportsPage() {
             </button>
           ))}
         </div>
-        <span className="muted small">{it.reports.allAccounts}</span>
+        <span className="muted small">{tab === 'categories' ? it.reports.netOfRefunds : tab === 'networth' ? '' : it.reports.allAccounts}</span>
       </div>
       {tab === 'cashflow' && data && <CashflowView data={data} categories={categories} label={label} />}
-      {tab !== 'cashflow' && <div className="card empty">{it.reports.notDrawn}</div>}
+      {tab === 'categories' && <CategoryTab period={range} onCSV={setCSV} />}
+      {tab === 'monthly' && <MonthlyTab period={range} onCSV={setCSV} />}
+      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={setCSV} />}
     </Page>
   )
 }

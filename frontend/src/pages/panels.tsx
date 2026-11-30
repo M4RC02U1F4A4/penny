@@ -1,6 +1,7 @@
 // The side panel of the pages: one at a time, to the right of the page's
 // body, under the top bar (frames 2 and 4).
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { TopBar } from '../components/Shell'
 import type { Transaction } from '../api/types'
 import { TransactionPanel, type Preset } from './TransactionPanel'
@@ -11,6 +12,9 @@ const Ctx = createContext<{ state: PanelState; set: (s: PanelState) => void } | 
 
 export function PanelProvider({ children }: { children: ReactNode }) {
   const [state, set] = useState<PanelState>(null)
+  // A panel belongs to the page that opened it.
+  const { pathname } = useLocation()
+  useEffect(() => set(null), [pathname])
   return <Ctx.Provider value={{ state, set }}>{children}</Ctx.Provider>
 }
 

@@ -1,0 +1,155 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { ArrowLeft } from 'lucide-react'
+import { API } from '../api/client'
+import { it } from '../i18n/it'
+import { Page } from './panels'
+import '../styles/apidocs.css'
+
+/* The reference of the API, read from the server's own OpenAPI document: it
+   cannot drift from what the server does. */
+
+interface Param {
+  name: string
+  in: string
+  required?: boolean
+  description?: string
+  schema?: { type?: string | string[]; enum?: unknown[]; format?: string }
+  $ref?: string
+}
+
+interface Operation {
+  tags?: string[]
+  summary?: string
+  description?: string
+  parameters?: Param[]
+  requestBody?: { content?: Record<string, { example?: unknown; schema?: { $ref?: string } }> }
+  responses?: Record<string, { description?: string; $ref?: string }>
+}
+
+interface Doc {
+  info: { title: string; description?: string }
+  paths: Record<string, Record<string, Operation | Param[]>>
+  components: { parameters?: Record<string, Param> }
+}
+
+const METHODS = ['get', 'post', 'patch', 'delete']
+
+export interface Entry {
+  method: string
+  path: string
+  op: Operation
+  params: Param[]
+}
+
+/** Every operation of the document, grouped by its first tag, in order. */
+export function operations(doc: Doc): Map<string, Entry[]> {
+  const groups = new Map<string, Entry[]>()
+  const resolve = (p: Param) => (p.$ref ? doc.components.parameters?.[p.$ref.split('/').pop()!] ?? p : p)
+  for (const [path, item] of Object.entries(doc.paths)) {
+    const shared = ((item.parameters as Param[] | undefined) ?? []).map(resolve)
+    for (const method of METHODS) {
+      const op = item[method] as Operation | undefined
+      if (!op) continue
+      const tag = op.tags?.[0] ?? 'other'
+      const params = [...shared, ...(op.parameters ?? []).map(resolve)]
+      if (!groups.has(tag)) groups.set(tag, [])
+      groups.get(tag)!.push({ method, path, op, params })
+    }
+  }
+  return groups
+}
+
+function typeOf(p: Param): string {
+  const t = p.schema?.type
+  const base = Array.isArray(t) ? t.filter((x) => x !== 'null').join(' | ') : (t ?? '')
+  if (p.schema?.enum) return p.schema.enum.join(' | ')
+  return p.schema?.format ? `${base} (${p.schema.format})` : base
+}
+
+export function ApiDocsPage() {
+  const doc = useQuery({ queryKey: ['openapi'], queryFn: () => fetch(API + '/openapi.json').then((r) => r.json() as Promise<Doc>), staleTime: Infinity }).data
+  const groups = doc ? operations(doc) : new Map<string, Entry[]>()
+  return (
+    <Page
+      title={it.apiDocs.title}
+      actions={
+        <Link to="/impostazioni" className="btn">
+          <ArrowLeft />
+          {it.settings.title}
+        </Link>
+      }
+    >
+      <div className="docs">
+        <nav className="docs-nav">
+          {[...groups.keys()].map((tag) => (
+            <a key={tag} href={`#tag-${tag}`}>
+              {tag}
+            </a>
+          ))}
+          <a href={API + '/openapi.json'} className="faint">
+            openapi.json
+          </a>
+        </nav>
+        <div className="docs-main">
+          {doc?.info.description && (
+            <div className="card docs-intro">
+              {doc.info.description.split('\n').filter(Boolean).map((l, i) => (
+                <p key={i}>{l.replace(/^- /, '• ')}</p>
+              ))}
+              <p className="muted">{it.apiDocs.base(API)}</p>
+            </div>
+          )}
+          {[...groups.entries()].map(([tag, entries]) => (
+            <section key={tag} id={`tag-${tag}`}>
+              <h2 className="docs-tag">{tag}</h2>
+              {entries.map((e) => {
+                const body = e.op.requestBody?.content?.['application/json']
+                return (
+                  <article key={e.method + e.path} className="card docs-op">
+                    <header>
+                      <span className={`method ${e.method}`}>{e.method.toUpperCase()}</span>
+                      <code>{e.path}</code>
+                    </header>
+                    {e.op.summary && <p>{e.op.summary}</p>}
+                    {e.op.description && <p className="muted pre">{e.op.description}</p>}
+                    {e.params.length > 0 && (
+                      <table className="docs-params">
+                        <tbody>
+                          {e.params.map((p) => (
+                            <tr key={p.in + p.name}>
+                              <td>
+                                <code>{p.name}</code>
+                                {p.required && <span className="req">*</span>}
+                              </td>
+                              <td className="faint">{p.in}</td>
+                              <td className="faint">{typeOf(p)}</td>
+                              <td className="muted">{p.description}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {body?.example !== undefined && (
+                      <details>
+                        <summary>{it.apiDocs.example}</summary>
+                        <pre>{JSON.stringify(body.example, null, 2)}</pre>
+                      </details>
+                    )}
+                    <div className="docs-codes">
+                      {Object.keys(e.op.responses ?? {}).map((code) => (
+                        <span key={code} className={`tag ${code.startsWith('2') ? 'auto' : ''}`}>
+                          {code}
+                        </span>
+                      ))}
+                    </div>
+                  </article>
+                )
+              })}
+            </section>
+          ))}
+        </div>
+      </div>
+    </Page>
+  )
+}

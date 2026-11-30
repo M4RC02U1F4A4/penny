@@ -1952,7 +1952,8 @@ export interface paths {
          *     money moved from cash accounts to investments minus what came back
          *     and minus fees paid by investment accounts. put_aside = income −
          *     expenses; left_over = put_aside − invested; the _bp fields are their
-         *     share of income in basis points.
+         *     share of income in basis points. With by=month, months holds the
+         *     same summary for each month of the period.
          */
         get: {
             parameters: {
@@ -1961,6 +1962,7 @@ export interface paths {
                     from?: components["parameters"]["from"];
                     /** @description last day, the end of the current month by default */
                     to?: components["parameters"]["to"];
+                    by?: "month";
                 };
                 header?: never;
                 path?: never;
@@ -1995,6 +1997,11 @@ export interface paths {
                             /** Format: date */
                             to?: string;
                             summary?: components["schemas"]["Summary"];
+                            months?: {
+                                /** Format: date */
+                                start: string;
+                                summary: components["schemas"]["Summary"];
+                            }[];
                         };
                     };
                 };
@@ -2150,7 +2157,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Net worth at the end of each day (up to 92 days), week (up to two years) or month */
+        /** Net worth at the end of each day (up to 92 days), week (up to two years) or month; with account, that account's value */
         get: {
             parameters: {
                 query?: {
@@ -2158,6 +2165,8 @@ export interface paths {
                     from?: components["parameters"]["from"];
                     /** @description last day, the end of the current month by default */
                     to?: components["parameters"]["to"];
+                    /** @description one account only (its balance or value over time) */
+                    account?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2178,12 +2187,21 @@ export interface paths {
                             to?: string;
                             items?: {
                                 /** Format: date */
-                                date?: string;
-                                value?: number;
+                                date: string;
+                                value: number;
+                                cash: number;
+                                investment: number;
+                            }[];
+                            /** @description each account's value at the end of the day before from, and at to */
+                            accounts?: {
+                                account_id: string;
+                                start: number;
+                                end: number;
                             }[];
                         };
                     };
                 };
+                404: components["responses"]["Problem"];
                 422: components["responses"]["Problem"];
             };
         };

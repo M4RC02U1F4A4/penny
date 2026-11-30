@@ -67,6 +67,19 @@ export interface CategoryRow {
 export interface Point {
   date: string
   value: number
+  cash?: number
+  investment?: number
+}
+
+export interface AccountValue {
+  account_id: string
+  start: number
+  end: number
+}
+
+export interface MonthSummary {
+  start: string
+  summary: Summary
 }
 
 export interface YearReturn {
