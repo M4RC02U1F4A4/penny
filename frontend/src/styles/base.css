@@ -128,5 +128,12 @@ html.private :where(.num, .big, .sankey-value, .bar-value, .axis, .refund, .mont
   filter: blur(7px);
   user-select: none;
 }
+/* Text inside a chart's SVG: not every browser applies a CSS blur to it,
+   every one applies an SVG filter (index.html, issue #119). */
+html.private svg text.sankey-value,
+html.private svg text.bar-value,
+html.private svg text.axis {
+  filter: url(#penny-private-blur);
+}
 .privacy-btn { width: 36px; padding: 0; justify-content: center; }
 .privacy-btn[aria-pressed='true'] { color: var(--blue); }
