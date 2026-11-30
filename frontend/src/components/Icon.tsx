@@ -23,7 +23,10 @@ export const CATEGORY_ICONS = [
   'baby', 'dog', 'wrench', 'zap', 'phone', 'coins', 'percent', 'tag',
 ]
 
-export const COLORS = ['#ea9a3e', '#4da568', '#6ad28a', '#61c9ea', '#6471eb', '#8b5cf6', '#c75ce0', '#e0518f', '#db5a54', '#ec5a2a']
+export const COLORS = [
+  '#ea9a3e', '#4da568', '#6ad28a', '#61c9ea', '#6471eb', '#8b5cf6', '#c75ce0', '#e0518f', '#db5a54', '#ec5a2a',
+  '#f2c94c', '#a3c95a', '#2bb3a3', '#3b82f6', '#1e40af', '#a78bfa', '#f472b6', '#b07d55', '#7c8a99', '#0f766e',
+]
 
 export function Icon({ name, size }: { name: string; size?: number }) {
   const C = ICONS[name] ?? Tag

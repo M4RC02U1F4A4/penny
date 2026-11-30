@@ -20,7 +20,10 @@ const ICON: Record<string, string> = {
   brokerage: 'trending-up', pension: 'trending-up', deposit: 'vault', other: 'coins',
 }
 
-const ACCOUNT_COLORS = ['#1570ef', '#7839ee', '#10a861', '#db2777', '#d97706', '#0d9488', '#db5a54', '#6471eb']
+const ACCOUNT_COLORS = [
+  '#1570ef', '#7839ee', '#10a861', '#db2777', '#d97706', '#0d9488', '#db5a54', '#6471eb',
+  '#0ea5e9', '#65a30d', '#eab308', '#9333ea', '#e11d48', '#ea580c', '#475569', '#92400e',
+]
 
 /** New account, or the edit of one (frame 14, "Nuovo conto"). */
 export function AccountDialog({ account, onClose, onDeleted }: { account?: Account; onClose: () => void; onDeleted?: () => void }) {
