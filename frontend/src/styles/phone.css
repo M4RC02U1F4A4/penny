@@ -5,6 +5,10 @@
 
 @media (max-width: 760px) {
   .d-only { display: none !important; }
+  /* 16px or iOS zooms the page into the field on focus. */
+  .input, .search-input, .chip select { font-size: 16px; }
+  .input { height: 44px; }
+  input.input[type='date'] { min-height: 44px; }
   .m-only { display: block; }
   .sidebar { display: none; }
   .main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
