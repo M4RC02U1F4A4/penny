@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useSummaryMonths, type Period } from '../../api/queries'
 import type { MonthSummary } from '../../api/types'
 import { it } from '../../i18n/it'
@@ -83,13 +84,21 @@ export function monthlyCSV(months: MonthSummary[]): string {
   ])
 }
 
-export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: () => string) => void }) {
+/** The months shown: those up to today. */
+function shownMonths(months: MonthSummary[], now: string): MonthSummary[] {
+  return months.filter((m) => m.start <= now)
+}
+
+export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {
   const data = useSummaryMonths(period).data
+  useEffect(() => {
+    if (!data) return
+    onCSV(() => monthlyCSV(shownMonths(data.months, today())))
+    return () => onCSV(null)
+  }, [data, onCSV])
   if (!data) return null
   const s = data.summary
-  const now = today()
-  const months = data.months.filter((m) => m.start <= now)
-  onCSV(() => monthlyCSV(months))
+  const months = shownMonths(data.months, today())
   const line = (label: string, f: (m: MonthSummary) => number, total: number, cls = '') => (
     <tr className={cls}>
       <td>{label}</td>

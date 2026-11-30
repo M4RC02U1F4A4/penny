@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { area, line } from 'd3-shape'
 import { useAccounts, useNetWorthFull, type Period } from '../../api/queries'
 import type { Account, AccountValue, Point } from '../../api/types'
@@ -139,13 +139,17 @@ export function netWorthCSV(points: Point[]): string {
   return toCSV([['Data', it.reports.legendTotal, it.reports.legendCash, it.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
 }
 
-export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: () => string) => void }) {
+export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void }) {
   const now = today()
   const to = period.to < now ? period.to : now
   const data = useNetWorthFull({ from: period.from, to }).data
   const accounts = useAccounts(true).data ?? []
+  useEffect(() => {
+    if (!data) return
+    onCSV(() => netWorthCSV(data.items))
+    return () => onCSV(null)
+  }, [data, onCSV])
   if (!data) return null
-  onCSV(() => netWorthCSV(data.items))
   const days = daysBetween(period.from, to) + 1
   const sampling = days <= 92 ? 'day' : days <= 731 ? 'week' : 'month'
   const startValue = data.accounts.reduce((s, a) => s + a.start, 0)

@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { Zap } from 'lucide-react'
 import { useCategories, useCategoryReport } from '../../api/queries'
 import type { Category, CategoryRow } from '../../api/types'
@@ -69,13 +69,21 @@ export function categoryCSV(t: ReturnType<typeof categoryTable>, starts: string[
   return toCSV([head, ...t.income.map(line), ...t.expenses.map(line)])
 }
 
-export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: () => string) => void }) {
+export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {
   const [byMonth, setByMonth] = useState(true)
-  const rows = useCategoryReport(period, 'month').data ?? []
-  const categories = useCategories().data ?? []
+  const report = useCategoryReport(period, 'month').data
+  const categoryList = useCategories().data
+  const rows = report ?? []
+  const categories = categoryList ?? []
   const starts = monthStarts(period)
   const t = categoryTable(rows, categories, starts)
-  onCSV(() => categoryCSV(t, starts))
+  const { from, to } = period
+  useEffect(() => {
+    if (!report || !categoryList) return
+    const s = monthStarts({ from, to })
+    onCSV(() => categoryCSV(categoryTable(report, categoryList, s), s))
+    return () => onCSV(null)
+  }, [report, categoryList, from, to, onCSV])
   const cols = byMonth ? starts : []
   const cell = (v: number, strong = false) => <td className={`num ${strong ? 'strong' : ''}`}>{v === 0 ? '—' : formatCents(v)}</td>
   const section = (title: string, list: Row[], totals: number[], totalLabel: string, tone: string) => (

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
@@ -146,10 +146,10 @@ export function cashflowCSV(data: Cashflow, categories: Category[]): string {
 
 export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('cashflow')
-  const csv = useRef<(() => string) | null>(null)
-  const setCSV = (f: () => string) => {
-    csv.current = f
-  }
+  // The CSV of the tab on screen, set by the tab once its data is there and
+  // cleared when it changes or goes, so the button never saves another's.
+  const [csv, setCSV] = useState<(() => string) | null>(null)
+  const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
   const [period, setPeriod] = useState<PeriodValue>({ kind: 'year', value: today().slice(0, 4) })
   const range = periodRange(period)
   const data = useCashflow(range).data
@@ -160,9 +160,9 @@ export function ReportsPage() {
       title={it.nav.reports}
       actions={
         <>
-          <button type="button" className="btn" disabled={tab === 'cashflow' && !data}
+          <button type="button" className="btn" disabled={tab === 'cashflow' ? !data : !csv}
             onClick={() => {
-              const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv.current?.()
+              const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.()
               if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
             }}>
             <Download />
@@ -183,9 +183,9 @@ export function ReportsPage() {
         <span className="muted small">{tab === 'categories' ? it.reports.netOfRefunds : tab === 'networth' ? '' : it.reports.allAccounts}</span>
       </div>
       {tab === 'cashflow' && data && <CashflowView data={data} categories={categories} label={label} />}
-      {tab === 'categories' && <CategoryTab period={range} onCSV={setCSV} />}
-      {tab === 'monthly' && <MonthlyTab period={range} onCSV={setCSV} />}
-      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={setCSV} />}
+      {tab === 'categories' && <CategoryTab period={range} onCSV={onCSV} />}
+      {tab === 'monthly' && <MonthlyTab period={range} onCSV={onCSV} />}
+      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={onCSV} />}
     </Page>
   )
 }
