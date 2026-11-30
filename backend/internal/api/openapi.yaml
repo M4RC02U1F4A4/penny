@@ -780,6 +780,7 @@ paths:
     post:
       tags: [recurring]
       summary: Post by hand a due date that was never stored (for example one before the series existed)
+      description: A due date after today is refused with `due_date_in_future`; the server posts it when it comes.
       requestBody:
         required: true
         content:
@@ -1198,6 +1199,7 @@ components:
             - fee_cost_not_changeable
             - occurrence_already_handled
             - not_a_due_date
+            - due_date_in_future
             - user_not_empty
             - export_version_unsupported
         detail: { type: string }

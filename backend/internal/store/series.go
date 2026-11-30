@@ -562,8 +562,10 @@ func errHandled() error {
 }
 
 // PostByHand posts a due date of the series that was never stored (one
-// from before the series existed, or a missed one).
-func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civil.Date, o Override) (Occurrence, error) {
+// from before the series existed, or a missed one). A date after today is
+// refused: the run starts after the last stored date, so a future one would
+// make it skip the dates before it.
+func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civil.Date, o Override, today civil.Date) (Occurrence, error) {
 	var out Occurrence
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		sr, err := getSeries(ctx, tx, userID, seriesID)
@@ -572,6 +574,9 @@ func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civ
 		}
 		if !schedule.IsDue(sr.Schedule(), due) {
 			return invalid("due_date", "not_a_due_date", "the series is not due on this date")
+		}
+		if due > today {
+			return invalid("due_date", "due_date_in_future", "a due date after today is posted by the server when it comes")
 		}
 		stored, err := s.occur(ctx, tx, userID, sr, due, true, o)
 		if err != nil {

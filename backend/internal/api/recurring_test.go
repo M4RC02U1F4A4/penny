@@ -315,3 +315,15 @@ func TestTransferOccurrenceRefusesNonPositiveAmount(t *testing.T) {
 	alice.wantProblem(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/confirm", map[string]any{"amount": -500}, http.StatusUnprocessableEntity, "not_positive")
 	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-12-30", "amount": -500}, http.StatusUnprocessableEntity, "not_positive")
 }
+func TestPostByHandRefusesFutureDate(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	script := alice.tokenClient("read-write")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -80000, "description": "Affitto", "start_date": "2026-11-30"})
+	script.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2027-02-28"}, http.StatusUnprocessableEntity, "due_date_in_future")
+	ts.clock.Advance(62 * 24 * time.Hour) // 2027-01-31
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 2 {
+		t.Fatalf("posted %d, want the two due dates before today", posted)
+	}
+}

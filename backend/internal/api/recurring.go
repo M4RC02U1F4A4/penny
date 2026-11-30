@@ -318,7 +318,7 @@ func (a *api) postOccurrence(w http.ResponseWriter, r *http.Request, c *Caller) 
 	if err := b.check(); err != nil {
 		return err
 	}
-	o, err := a.store.PostByHand(r.Context(), c.UserID(), r.PathValue("id"), *b.DueDate, b.override())
+	o, err := a.store.PostByHand(r.Context(), c.UserID(), r.PathValue("id"), *b.DueDate, b.override(), a.today())
 	if err != nil {
 		return err
 	}
