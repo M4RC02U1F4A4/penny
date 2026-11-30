@@ -29,7 +29,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   # govulncheck, pinned by version; `go run` checks it against go.sum's
   # checksum database like any module.
-  GOVULNCHECK_VERSION: "v1.1.4"
+  GOVULNCHECK_VERSION: "v1.10.0"
 
 jobs:
   test:
