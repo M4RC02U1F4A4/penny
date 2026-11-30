@@ -1,6 +1,8 @@
 /* The phone layout (frames 18–21). Desktop never sees these rules but the
    hidden bottom bar. */
-.phone-nav, .m-only { display: none; }
+/* The phone-only and desktop-only helpers win over any page rule. */
+.phone-nav { display: none; }
+.m-only { display: none !important; }
 .me-out { margin-left: auto; width: 28px; height: 28px; }
 
 @media (max-width: 760px) {
@@ -9,7 +11,7 @@
   .input, .search-input, .chip select { font-size: 16px; }
   .input { height: 44px; }
   input.input[type='date'] { min-height: 44px; }
-  .m-only { display: block; }
+  .m-only { display: block !important; }
   .sidebar { display: none; }
   .main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .top { height: auto; min-height: 64px; padding: 14px 16px 8px; flex-wrap: wrap; border-bottom: 0; gap: 8px; }
