@@ -492,6 +492,12 @@ export const it = {
     last_admin: 'Serve almeno un amministratore attivo.',
     cannot_disable_self: 'Non puoi disattivare te stesso.',
     wrong_password: 'Password sbagliata.',
+    registration_closed: 'La registrazione è chiusa: chiedi un account all’amministratore.',
+    due_date_in_future: 'Una scadenza futura la registra Penny quando arriva.',
+    import_in_progress: 'È già in corso un’importazione: riprova tra poco.',
+    limit_reached: 'Hai raggiunto il numero massimo per questo tipo di elemento.',
+    not_positive: 'L’importo deve essere maggiore di zero.',
+    csrf_rejected: 'Richiesta rifiutata: ricarica la pagina e riprova.',
     fallback: 'Qualcosa è andato storto.',
   } as Record<string, string>,
   fields: {
@@ -502,6 +508,9 @@ export const it = {
     out_of_range: 'Troppo grande',
     too_long: 'Troppo lungo',
     too_short: 'Troppo corto',
+    too_many: 'Troppi elementi',
+    due_date_in_future: 'Non ancora scaduta',
+    limit_reached: 'Limite raggiunto',
   } as Record<string, string>,
 }
 
