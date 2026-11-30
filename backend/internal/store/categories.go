@@ -267,11 +267,16 @@ func (s *Store) CreateCategory(ctx context.Context, userID string, in CategoryIn
 	return s.GetCategory(ctx, userID, id)
 }
 
-// UpdateCategory replaces the editable fields of a category. A system
+// UpdateCategory replaces the editable fields of a category with what merge
+// makes of the current ones, read in the same write transaction. A system
 // category keeps its name and its place.
-func (s *Store) UpdateCategory(ctx context.Context, userID, id string, in CategoryInput) (Category, error) {
+func (s *Store) UpdateCategory(ctx context.Context, userID, id string, merge func(cur Category) (CategoryInput, error)) (Category, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		cur, err := getCategory(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		in, err := merge(cur)
 		if err != nil {
 			return err
 		}

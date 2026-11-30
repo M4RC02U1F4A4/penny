@@ -334,11 +334,17 @@ func (s *Store) ListSeries(ctx context.Context, userID string, today civil.Date)
 	return out, err
 }
 
-// UpdateSeries replaces a series. What it already posted stays; pending
-// occurrences keep waiting and post with the new template when confirmed.
-func (s *Store) UpdateSeries(ctx context.Context, userID, id string, in SeriesInput, today civil.Date) (Series, error) {
+// UpdateSeries replaces a series with what merge makes of the current one,
+// read in the same write transaction. What it already posted stays;
+// pending occurrences keep waiting and post with the new template when
+// confirmed.
+func (s *Store) UpdateSeries(ctx context.Context, userID, id string, merge func(cur Series) (SeriesInput, error), today civil.Date) (Series, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		cur, err := getSeries(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		in, err := merge(cur)
 		if err != nil {
 			return err
 		}

@@ -391,31 +391,28 @@ func (a *api) patchTransfer(w http.ResponseWriter, r *http.Request, c *Caller) e
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	id := r.PathValue("id")
-	cur, err := a.store.GetTransfer(r.Context(), c.UserID(), id)
-	if err != nil {
-		return err
-	}
-	in, err := b.apply(store.TransferInput{
-		FromAccountID: cur.FromAccountID, ToAccountID: cur.ToAccountID, Date: cur.Date, Amount: cur.Amount, Fee: cur.Fee,
-		FeeAccountID: cur.FeeAccountID, FeeCostAccountID: cur.FeeCostAccountID, Note: cur.Note, ExternalID: cur.ExternalID,
-		FeeCategoryID: cur.FeeCategoryID, FeeCategoryCarried: true,
+	t, err := a.store.UpdateTransfer(r.Context(), c.UserID(), r.PathValue("id"), func(cur store.Transfer) (store.TransferInput, error) {
+		in, err := b.apply(store.TransferInput{
+			FromAccountID: cur.FromAccountID, ToAccountID: cur.ToAccountID, Date: cur.Date, Amount: cur.Amount, Fee: cur.Fee,
+			FeeAccountID: cur.FeeAccountID, FeeCostAccountID: cur.FeeCostAccountID, Note: cur.Note, ExternalID: cur.ExternalID,
+			FeeCategoryID: cur.FeeCategoryID, FeeCategoryCarried: true,
+		})
+		if err != nil {
+			return in, err
+		}
+		// Whose cost the fee is follows from the accounts: a stored choice
+		// is kept only between two investments, and only if the body leaves
+		// it. Who pays it stays on the same side of the transfer (issue #26).
+		if b.FromAccountID != nil || b.ToAccountID != nil {
+			if !b.FeeCostAccountID.Set {
+				in.FeeCostAccountID = nil
+			}
+			if !b.FeeAccountID.Set {
+				in.FeeAccountID = sameSide(cur.FeeAccountID, cur.FromAccountID, &cur.ToAccountID, in.FromAccountID, &in.ToAccountID)
+			}
+		}
+		return in, nil
 	})
-	if err != nil {
-		return err
-	}
-	// Whose cost the fee is follows from the accounts: a stored choice is
-	// kept only between two investments, and only if the body leaves it.
-	// Who pays it stays on the same side of the transfer (issue #26).
-	if b.FromAccountID != nil || b.ToAccountID != nil {
-		if !b.FeeCostAccountID.Set {
-			in.FeeCostAccountID = nil
-		}
-		if !b.FeeAccountID.Set {
-			in.FeeAccountID = sameSide(cur.FeeAccountID, cur.FromAccountID, &cur.ToAccountID, in.FromAccountID, &in.ToAccountID)
-		}
-	}
-	t, err := a.store.UpdateTransfer(r.Context(), c.UserID(), id, in)
 	if err != nil {
 		return err
 	}

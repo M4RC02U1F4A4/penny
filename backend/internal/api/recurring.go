@@ -214,27 +214,24 @@ func (a *api) patchSeries(w http.ResponseWriter, r *http.Request, c *Caller) err
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	id := r.PathValue("id")
-	cur, err := a.store.GetSeries(r.Context(), c.UserID(), id, a.today())
-	if err != nil {
-		return err
-	}
-	in, err := b.apply(seriesInput(cur), false)
-	if err != nil {
-		return err
-	}
-	// As for a transfer (issue #26): when the accounts change and the body
-	// leaves them, the fee's payer stays on the same side and whose cost it
-	// is follows from the new accounts.
-	if b.AccountID != nil || b.ToAccountID.Set {
-		if !b.FeeAccountID.Set {
-			in.FeeAccountID = sameSide(cur.FeeAccountID, cur.AccountID, cur.ToAccountID, in.AccountID, in.ToAccountID)
+	s, err := a.store.UpdateSeries(r.Context(), c.UserID(), r.PathValue("id"), func(cur store.Series) (store.SeriesInput, error) {
+		in, err := b.apply(seriesInput(cur), false)
+		if err != nil {
+			return in, err
 		}
-		if !b.FeeCostAccountID.Set {
-			in.FeeCostAccountID = nil
+		// As for a transfer (issue #26): when the accounts change and the
+		// body leaves them, the fee's payer stays on the same side and whose
+		// cost it is follows from the new accounts.
+		if b.AccountID != nil || b.ToAccountID.Set {
+			if !b.FeeAccountID.Set {
+				in.FeeAccountID = sameSide(cur.FeeAccountID, cur.AccountID, cur.ToAccountID, in.AccountID, in.ToAccountID)
+			}
+			if !b.FeeCostAccountID.Set {
+				in.FeeCostAccountID = nil
+			}
 		}
-	}
-	s, err := a.store.UpdateSeries(r.Context(), c.UserID(), id, in, a.today())
+		return in, nil
+	}, a.today())
 	if err != nil {
 		return err
 	}

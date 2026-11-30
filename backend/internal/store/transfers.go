@@ -302,17 +302,23 @@ func (s *Store) GetTransfer(ctx context.Context, userID, id string) (Transfer, e
 	return getTransfer(ctx, s.db, userID, id)
 }
 
-// UpdateTransfer replaces a transfer as a whole: its legs are rebuilt.
-func (s *Store) UpdateTransfer(ctx context.Context, userID, id string, in TransferInput) (Transfer, error) {
+// UpdateTransfer replaces a transfer as a whole with what merge makes of
+// the current one, read in the same write transaction: its legs are
+// rebuilt.
+func (s *Store) UpdateTransfer(ctx context.Context, userID, id string, merge func(cur Transfer) (TransferInput, error)) (Transfer, error) {
 	var t Transfer
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := getTransfer(ctx, tx, userID, id); err != nil {
+		cur, err := getTransfer(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		in, err := merge(cur)
+		if err != nil {
 			return err
 		}
 		if err := s.writeTransfer(ctx, tx, userID, id, in, false); err != nil {
 			return err
 		}
-		var err error
 		t, err = getTransfer(ctx, tx, userID, id)
 		return err
 	})

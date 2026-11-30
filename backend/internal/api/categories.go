@@ -91,16 +91,9 @@ func (a *api) patchCategory(w http.ResponseWriter, r *http.Request, c *Caller) e
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	id := r.PathValue("id")
-	cur, err := a.store.GetCategory(r.Context(), c.UserID(), id)
-	if err != nil {
-		return err
-	}
-	in, err := b.apply(store.CategoryInput{Name: cur.Name, Color: cur.Color, Icon: cur.Icon, ParentID: cur.ParentID, SortOrder: cur.SortOrder})
-	if err != nil {
-		return err
-	}
-	cat, err := a.store.UpdateCategory(r.Context(), c.UserID(), id, in)
+	cat, err := a.store.UpdateCategory(r.Context(), c.UserID(), r.PathValue("id"), func(cur store.Category) (store.CategoryInput, error) {
+		return b.apply(store.CategoryInput{Name: cur.Name, Color: cur.Color, Icon: cur.Icon, ParentID: cur.ParentID, SortOrder: cur.SortOrder})
+	})
 	if err != nil {
 		return err
 	}

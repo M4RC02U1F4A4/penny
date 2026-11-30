@@ -141,19 +141,12 @@ func (a *api) patchAccount(w http.ResponseWriter, r *http.Request, c *Caller) er
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	id := r.PathValue("id")
-	cur, err := a.store.GetAccount(r.Context(), c.UserID(), id, a.today())
-	if err != nil {
-		return err
-	}
-	in, err := b.apply(store.AccountInput{
-		Name: cur.Name, Kind: cur.Kind, Subtype: cur.Subtype, Color: cur.Color, Icon: cur.Icon,
-		OpeningDate: cur.OpeningDate, OpeningBalance: cur.OpeningBalance, Archived: cur.Archived, SortOrder: cur.SortOrder,
-	})
-	if err != nil {
-		return err
-	}
-	acc, err := a.store.UpdateAccount(r.Context(), c.UserID(), id, in, a.today())
+	acc, err := a.store.UpdateAccount(r.Context(), c.UserID(), r.PathValue("id"), func(cur store.Account) (store.AccountInput, error) {
+		return b.apply(store.AccountInput{
+			Name: cur.Name, Kind: cur.Kind, Subtype: cur.Subtype, Color: cur.Color, Icon: cur.Icon,
+			OpeningDate: cur.OpeningDate, OpeningBalance: cur.OpeningBalance, Archived: cur.Archived, SortOrder: cur.SortOrder,
+		})
+	}, a.today())
 	if err != nil {
 		return err
 	}

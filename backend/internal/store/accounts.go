@@ -189,11 +189,17 @@ func (s *Store) CreateAccount(ctx context.Context, userID string, in AccountInpu
 	return s.GetAccount(ctx, userID, id, on)
 }
 
-// UpdateAccount replaces the editable fields of an account. The kind never
-// changes once the account holds anything.
-func (s *Store) UpdateAccount(ctx context.Context, userID, id string, in AccountInput, on civil.Date) (Account, error) {
+// UpdateAccount replaces the editable fields of an account with what merge
+// makes of the current ones, read in the same write transaction so that a
+// concurrent edit is not lost. The kind never changes once the account
+// holds anything.
+func (s *Store) UpdateAccount(ctx context.Context, userID, id string, merge func(cur Account) (AccountInput, error), on civil.Date) (Account, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		cur, err := getAccount(ctx, tx, userID, id)
+		if err != nil {
+			return err
+		}
+		in, err := merge(cur)
 		if err != nil {
 			return err
 		}
