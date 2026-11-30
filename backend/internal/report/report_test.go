@@ -452,6 +452,56 @@ func TestOpeningCountsAsPaidIn(t *testing.T) {
 	}
 }
 
+// Issue #30: a flow before the opening date does not turn the opening
+// balance into gain.
+func TestOpeningAfterFirstFlowIsPaidIn(t *testing.T) {
+	b := investmentBook("2026-01-01", 500000)
+	b.transfer("corrente", "titoli", "2025-06-01", 100000, 0, "", "", "")
+	r := Returns(b.Data, "titoli", d("2026-11-30"))
+	y25, y26 := yearOf(r, 2025), yearOf(r, 2026)
+	if y25.NetPaidIn != 100000 || y25.Gain != 0 {
+		t.Fatalf("2025 %+v", y25)
+	}
+	if y26.StartValue != 100000 || y26.NetPaidIn != 500000 || y26.Gain != 0 || *y26.ReturnBP != 0 {
+		t.Fatalf("2026 %+v", y26)
+	}
+	var gains, paid int64
+	for _, y := range r.Years {
+		gains += y.Gain
+		paid += y.NetPaidIn
+	}
+	if r.Total.NetPaidIn != paid || r.Total.Gain != gains {
+		t.Fatalf("years paid %d gain %d, total %+v", paid, gains, r.Total)
+	}
+}
+
+// Issue #30: an opening balance of 0 does not start the first year.
+func TestZeroOpeningDoesNotStartFirstYear(t *testing.T) {
+	b := investmentBook("2024-01-01", 0)
+	b.transfer("corrente", "titoli", "2025-06-01", 100000, 0, "", "", "")
+	r := Returns(b.Data, "titoli", d("2026-11-30"))
+	if len(r.Years) != 2 || r.Years[0].Year != 2025 || r.Years[0].From.String() != "2025-06-01" {
+		t.Fatalf("%+v", r.Years)
+	}
+}
+
+// Issue #30: an opening balance in the middle of a period weighs from its
+// date, like any money paid in.
+func TestOpeningInsidePeriodWeighsFromItsDate(t *testing.T) {
+	b := investmentBook("2026-11-16", 100000)
+	b.valuation("titoli", "2026-11-30", 101500)
+	var v AccountValue
+	for _, x := range AccountValues(b.Data, november) {
+		if x.AccountID == "titoli" {
+			v = x
+		}
+	}
+	// 1.000 held for 15 of the 30 days: 15 on 500 average capital is 3%.
+	if v.ChangeBP == nil || *v.ChangeBP != 300 {
+		t.Fatalf("%+v", v)
+	}
+}
+
 func TestGainFollowsValuations(t *testing.T) {
 	b := investmentBook("2025-01-01", 1000000)
 	b.valuation("titoli", "2025-10-31", 1050000)

@@ -58,9 +58,10 @@ func paidIn(t Txn) bool { return t.TransferID != nil }
 //	gain   = value at E − value before S − Σ F
 //	return = gain / (value before S + Σ F × weight)
 //
-// The first year starts on the account's opening (or its first flow or
-// valuation if earlier); its opening balance is money paid in at the start,
-// with full weight.
+// The opening balance is money paid in on the opening date, in whichever
+// year holds it, held from the start of that day: weight (E − d + 1) / CD.
+// The first year starts on the earliest of the opening (when its balance is
+// not 0), the account's transactions and its valuations.
 func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 	out := AccountReturn{AccountID: accountID, Years: []YearReturn{}}
 	var h *accountHistory
@@ -89,12 +90,17 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 		return f
 	}
 
-	start := h.acc.OpeningDate
-	for _, f := range flows {
-		start = min(start, f.Date)
+	start, found := h.acc.OpeningDate, h.acc.OpeningBalance != 0
+	first := func(day civil.Date) {
+		if !found || day < start {
+			start, found = day, true
+		}
+	}
+	for _, f := range h.flows {
+		first(f.Date)
 	}
 	for _, v := range h.vals {
-		start = min(start, v.Date)
+		first(v.Date)
 	}
 	if start > today {
 		return out
@@ -103,35 +109,10 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 	for year := start.Year(); year <= today.Year(); year++ {
 		S := max(civil.New(year, 1, 1), start)
 		E := min(civil.New(year, 12, 31), today)
-		CD := int64(civil.DaysBetween(S, E) + 1)
-		first := year == start.Year()
-
-		var v0 int64
-		var paid int64
-		weighted := new(big.Int) // Σ F × (E − d), and V0 × CD
-		if first {
-			// The opening balance: paid in at the start, full weight.
-			if h.acc.OpeningDate <= E {
-				paid += h.acc.OpeningBalance
-				weighted.Add(weighted, big.NewInt(h.acc.OpeningBalance*CD))
-			}
-		} else {
-			v0, _ = h.value(S.AddDays(-1))
-			weighted.Add(weighted, big.NewInt(v0*CD))
-		}
-		for _, f := range flows {
-			if f.Date < S || f.Date > E {
-				continue
-			}
-			paid += f.Amount
-			weighted.Add(weighted, big.NewInt(f.Amount*int64(civil.DaysBetween(f.Date, E))))
-		}
-		end, last := h.value(E)
-		gain := end - v0 - paid
-		num := new(big.Int).Mul(big.NewInt(gain), big.NewInt(CD))
+		r := h.dietz(flows, Period{S, E})
 		out.Years = append(out.Years, YearReturn{
-			Year: year, From: S, To: E, StartValue: v0, NetPaidIn: paid, EndValue: end, Gain: gain,
-			ReturnBP: ratioBPBig(num, weighted), Fees: feesIn(Period{S, E}), LastValuation: last,
+			Year: year, From: S, To: E, StartValue: r.v0, NetPaidIn: r.paid, EndValue: r.end, Gain: r.gain,
+			ReturnBP: r.bp, Fees: feesIn(Period{S, E}), LastValuation: r.last,
 		})
 	}
 
@@ -147,4 +128,37 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 	total.ReturnBP = ratioBP(total.Gain, total.NetPaidIn)
 	out.Total = total
 	return out
+}
+
+// dietzResult is the Modified Dietz return of an account over a period.
+type dietzResult struct {
+	v0, paid, end, gain int64
+	bp                  *int
+	last                *civil.Date
+}
+
+// dietz computes the return of h over p (see Returns): paidIn are the flows
+// that crossed the account's border, and the opening balance is paid in on
+// the opening date when that falls in p.
+func (h accountHistory) dietz(paidIn []ledger.Flow, p Period) dietzResult {
+	CD := int64(civil.DaysBetween(p.From, p.To) + 1)
+	var r dietzResult
+	r.v0, _ = h.value(p.From.AddDays(-1))
+	weighted := big.NewInt(r.v0 * CD) // V0 × CD + Σ F × days held
+	add := func(amount, days int64) {
+		r.paid += amount
+		weighted.Add(weighted, big.NewInt(amount*days))
+	}
+	if h.acc.OpeningBalance != 0 && p.has(h.acc.OpeningDate) {
+		add(h.acc.OpeningBalance, int64(civil.DaysBetween(h.acc.OpeningDate, p.To))+1)
+	}
+	for _, f := range paidIn {
+		if p.has(f.Date) {
+			add(f.Amount, int64(civil.DaysBetween(f.Date, p.To)))
+		}
+	}
+	r.end, r.last = h.value(p.To)
+	r.gain = r.end - r.v0 - r.paid
+	r.bp = ratioBPBig(new(big.Int).Mul(big.NewInt(r.gain), big.NewInt(CD)), weighted)
+	return r
 }

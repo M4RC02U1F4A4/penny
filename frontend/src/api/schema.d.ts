@@ -2233,7 +2233,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Return per investment account and calendar year (Modified Dietz), with management costs beside it */
+        /**
+         * Return per investment account and calendar year (Modified Dietz), with management costs beside it
+         * @description An account's opening balance is money paid in on its opening date, in
+         *     the year that holds that date, weighted from the start of that day.
+         *     The first year starts on the earliest of the opening (when its balance
+         *     is not 0), the account's transactions and its valuations.
+         */
         get: {
             parameters: {
                 query?: {

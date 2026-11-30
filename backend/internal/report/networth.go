@@ -1,8 +1,6 @@
 package report
 
 import (
-	"math/big"
-
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
@@ -127,7 +125,7 @@ func AccountValues(d Data, p Period) []AccountValue {
 		end, _ := h.value(p.To)
 		v := AccountValue{AccountID: h.acc.ID, Start: start, End: end}
 		if h.acc.Kind == ledger.Investment {
-			v.ChangeBP = periodReturnBP(d, h, p, start, end)
+			v.ChangeBP = periodReturnBP(d, h, p)
 		} else if start != 0 {
 			v.ChangeBP = ratioBP(end-start, abs(start))
 		}
@@ -138,25 +136,16 @@ func AccountValues(d Data, p Period) []AccountValue {
 
 // periodReturnBP is the Modified Dietz return of an investment account over
 // p (see Returns): the money that crossed its border through transfers is
-// paid in, weighted by the days it stayed; an opening balance inside the
-// period is paid in at its start.
-func periodReturnBP(d Data, h accountHistory, p Period, v0, end int64) *int {
-	CD := int64(civil.DaysBetween(p.From, p.To) + 1)
-	weighted := big.NewInt(v0 * CD)
-	var paid int64
-	if h.acc.OpeningDate >= p.From && h.acc.OpeningDate <= p.To {
-		paid += h.acc.OpeningBalance
-		weighted.Add(weighted, big.NewInt(h.acc.OpeningBalance*CD))
-	}
+// paid in, weighted by the days it stayed, and so is an opening balance
+// inside the period, from its date.
+func periodReturnBP(d Data, h accountHistory, p Period) *int {
+	var flows []ledger.Flow
 	for _, t := range d.Transactions {
-		if t.AccountID != h.acc.ID || !paidIn(t) || !p.has(t.Date) {
-			continue
+		if t.AccountID == h.acc.ID && paidIn(t) {
+			flows = append(flows, ledger.Flow{Date: t.Date, Amount: t.Amount})
 		}
-		paid += t.Amount
-		weighted.Add(weighted, big.NewInt(t.Amount*int64(civil.DaysBetween(t.Date, p.To))))
 	}
-	gain := end - v0 - paid
-	return ratioBPBig(new(big.Int).Mul(big.NewInt(gain), big.NewInt(CD)), weighted)
+	return h.dietz(flows, p).bp
 }
 
 func abs(v int64) int64 {
