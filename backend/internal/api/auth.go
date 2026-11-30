@@ -133,24 +133,22 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	// Failures count per existing user; every unknown username shares one
-	// key, so the limiter cannot be filled with invented names. A slot is
-	// reserved before the password is checked and given back on success:
-	// parallel attempts cannot exceed the limit.
-	u, err := a.store.UserByUsername(r.Context(), b.Username)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return err
-	}
-	userKey := "unknown"
-	if err == nil {
-		userKey = "user:" + u.ID
-	}
+	// Failures count per submitted username, whether it exists or not, so
+	// the limit says nothing about which names exist; key creation is bounded
+	// by the per-address limit, and a full limiter refuses. A slot is reserved
+	// before the password is checked and given back on success: parallel
+	// attempts cannot exceed the limit.
+	userKey := strings.ToLower(strings.TrimSpace(b.Username))
 	if ok, after := a.loginUser.Allow(userKey); !ok {
 		return rateLimited(after)
 	}
-	if userKey == "unknown" {
+	u, err := a.store.UserByUsername(r.Context(), b.Username)
+	if errors.Is(err, store.ErrNotFound) {
 		auth.DummyVerify(b.Password)
 		return errBadLogin
+	}
+	if err != nil {
+		return err
 	}
 	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
 	if err != nil {
