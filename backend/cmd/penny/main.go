@@ -20,6 +20,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/api"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/config"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/recurring"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
@@ -74,6 +75,16 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			log.Error("closing the database failed", "error", err)
 		}
 	}()
+
+	runner := &recurring.Runner{Store: st, Loc: cfg.Location, At: cfg.RecurringAt, Now: time.Now, Log: log}
+	background, cancel := context.WithCancel(ctx)
+	defer cancel()
+	jobDone := make(chan struct{})
+	go func() {
+		defer close(jobDone)
+		runner.Start(background)
+	}()
+	defer func() { cancel(); <-jobDone }()
 
 	handler := api.New(api.Options{Store: st, Config: cfg, Logger: log, Version: version})
 

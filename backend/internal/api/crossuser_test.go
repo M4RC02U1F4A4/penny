@@ -32,6 +32,9 @@ func seedWorld(c *client) world {
 	cash := c.account("Conto corrente", "cash", "current", 0).ID
 	w.ids["transaction"] = c.transaction(map[string]any{"account_id": cash, "date": "2026-11-29", "amount": -6412}).ID
 	w.ids["transfer"] = c.transfer(map[string]any{"from_account_id": cash, "to_account_id": w.ids["account"], "date": "2026-11-27", "amount": 40000, "fee": 295}).ID
+	s := c.series(map[string]any{"kind": "transaction", "account_id": cash, "amount": -1199, "start_date": "2026-11-30", "auto_post": false})
+	w.ids["series"] = s.ID
+	w.ids["occurrence"] = *s.Pending[0].ID
 	return w
 }
 
@@ -42,24 +45,31 @@ var crossUserCases = map[string]struct {
 	kind string
 	body any
 }{
-	"GET /accounts/{id}":             {"account", nil},
-	"PATCH /accounts/{id}":           {"account", map[string]any{"name": "Preso"}},
-	"DELETE /accounts/{id}":          {"account", nil},
-	"GET /accounts/{id}/valuations":  {"account", nil},
-	"POST /accounts/{id}/valuations": {"account", map[string]any{"date": "2026-11-28", "value": 1}},
-	"PATCH /valuations/{id}":         {"valuation", map[string]any{"value": 1}},
-	"DELETE /valuations/{id}":        {"valuation", nil},
-	"DELETE /tokens/{id}":            {"token", nil},
-	"PATCH /categories/{id}":         {"category", map[string]any{"name": "Preso"}},
-	"POST /categories/{id}/delete":   {"category", map[string]any{"move_to": nil}},
-	"PATCH /merchants/{id}":          {"merchant", map[string]any{"name": "Preso"}},
-	"POST /merchants/{id}/merge":     {"merchant", map[string]any{"into": "self"}},
-	"GET /transactions/{id}":         {"transaction", nil},
-	"PATCH /transactions/{id}":       {"transaction", map[string]any{"amount": -1}},
-	"DELETE /transactions/{id}":      {"transaction", nil},
-	"GET /transfers/{id}":            {"transfer", nil},
-	"PATCH /transfers/{id}":          {"transfer", map[string]any{"amount": 1}},
-	"DELETE /transfers/{id}":         {"transfer", nil},
+	"GET /accounts/{id}":               {"account", nil},
+	"PATCH /accounts/{id}":             {"account", map[string]any{"name": "Preso"}},
+	"DELETE /accounts/{id}":            {"account", nil},
+	"GET /accounts/{id}/valuations":    {"account", nil},
+	"POST /accounts/{id}/valuations":   {"account", map[string]any{"date": "2026-11-28", "value": 1}},
+	"PATCH /valuations/{id}":           {"valuation", map[string]any{"value": 1}},
+	"DELETE /valuations/{id}":          {"valuation", nil},
+	"DELETE /tokens/{id}":              {"token", nil},
+	"PATCH /categories/{id}":           {"category", map[string]any{"name": "Preso"}},
+	"POST /categories/{id}/delete":     {"category", map[string]any{"move_to": nil}},
+	"PATCH /merchants/{id}":            {"merchant", map[string]any{"name": "Preso"}},
+	"POST /merchants/{id}/merge":       {"merchant", map[string]any{"into": "self"}},
+	"GET /transactions/{id}":           {"transaction", nil},
+	"PATCH /transactions/{id}":         {"transaction", map[string]any{"amount": -1}},
+	"DELETE /transactions/{id}":        {"transaction", nil},
+	"GET /transfers/{id}":              {"transfer", nil},
+	"PATCH /transfers/{id}":            {"transfer", map[string]any{"amount": 1}},
+	"DELETE /transfers/{id}":           {"transfer", nil},
+	"GET /recurring/{id}":              {"series", nil},
+	"PATCH /recurring/{id}":            {"series", map[string]any{"amount": -1}},
+	"DELETE /recurring/{id}":           {"series", nil},
+	"GET /recurring/{id}/occurrences":  {"series", nil},
+	"POST /recurring/{id}/occurrences": {"series", map[string]any{"due_date": "2026-12-30"}},
+	"POST /occurrences/{id}/confirm":   {"occurrence", map[string]any{}},
+	"POST /occurrences/{id}/skip":      {"occurrence", nil},
 }
 
 var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}

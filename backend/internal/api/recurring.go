@@ -1,0 +1,346 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+const maxEveryN = 1000
+
+// seriesBody is a new series or a PATCH of one.
+type seriesBody struct {
+	Kind             *string      `json:"kind"`
+	AccountID        *string      `json:"account_id"`
+	ToAccountID      optionalID   `json:"to_account_id"`
+	Amount           *int64       `json:"amount"`
+	Fee              *int64       `json:"fee"`
+	FeeAccountID     optionalID   `json:"fee_account_id"`
+	FeeCostAccountID optionalID   `json:"fee_cost_account_id"`
+	Description      *string      `json:"description"`
+	CategoryID       optionalID   `json:"category_id"`
+	MerchantID       optionalID   `json:"merchant_id"`
+	Merchant         *string      `json:"merchant"`
+	Note             *string      `json:"note"`
+	EveryN           *int         `json:"every_n"`
+	Unit             *string      `json:"unit"`
+	AnchorDate       *civil.Date  `json:"anchor_date"`
+	StartDate        *civil.Date  `json:"start_date"`
+	EndDate          optionalDate `json:"end_date"`
+	Active           *bool        `json:"active"`
+	AutoPost         *bool        `json:"auto_post"`
+}
+
+// optionalDate is a date field that can be absent, null or a date.
+type optionalDate struct {
+	Set   bool
+	Value *civil.Date
+}
+
+func (o *optionalDate) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var d civil.Date
+	if err := d.UnmarshalJSON(b); err != nil {
+		return err
+	}
+	o.Value = &d
+	return nil
+}
+
+func seriesInput(s store.Series) store.SeriesInput {
+	return store.SeriesInput{
+		Kind: s.Kind, AccountID: s.AccountID, ToAccountID: s.ToAccountID, Amount: s.Amount, Fee: s.Fee,
+		FeeAccountID: s.FeeAccountID, FeeCostAccountID: s.FeeCostAccountID, Description: s.Description,
+		CategoryID: s.CategoryID, MerchantID: s.MerchantID, Note: s.Note, EveryN: s.EveryN, Unit: s.Unit,
+		AnchorDate: s.AnchorDate, StartDate: s.StartDate, EndDate: s.EndDate, Active: s.Active, AutoPost: s.AutoPost,
+	}
+}
+
+// apply lays the body over in and checks the result.
+func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput, error) {
+	set := func(dst *string, v *string) {
+		if v != nil {
+			*dst = *v
+		}
+	}
+	set(&in.Kind, b.Kind)
+	set(&in.AccountID, b.AccountID)
+	set(&in.Unit, b.Unit)
+	set(&in.Note, b.Note)
+	if b.Description != nil {
+		in.Description = strings.TrimSpace(*b.Description)
+	}
+	if b.ToAccountID.Set {
+		in.ToAccountID = b.ToAccountID.Value
+	}
+	if b.FeeAccountID.Set {
+		in.FeeAccountID = b.FeeAccountID.Value
+	}
+	if b.FeeCostAccountID.Set {
+		in.FeeCostAccountID = b.FeeCostAccountID.Value
+	}
+	if b.CategoryID.Set {
+		in.CategoryID = b.CategoryID.Value
+	}
+	if b.MerchantID.Set {
+		in.MerchantID = b.MerchantID.Value
+	}
+	if b.Merchant != nil {
+		name := strings.TrimSpace(*b.Merchant)
+		in.MerchantName = &name
+		in.MerchantID = nil
+	}
+	if b.Amount != nil {
+		in.Amount = *b.Amount
+	}
+	if b.Fee != nil {
+		in.Fee = *b.Fee
+	}
+	if b.EveryN != nil {
+		in.EveryN = *b.EveryN
+	}
+	if b.StartDate != nil {
+		in.StartDate = *b.StartDate
+		if create && b.AnchorDate == nil {
+			in.AnchorDate = *b.StartDate
+		}
+	}
+	if b.AnchorDate != nil {
+		in.AnchorDate = *b.AnchorDate
+	}
+	if b.EndDate.Set {
+		in.EndDate = b.EndDate.Value
+	}
+	if b.Active != nil {
+		in.Active = *b.Active
+	}
+	if b.AutoPost != nil {
+		in.AutoPost = *b.AutoPost
+	}
+
+	var fs []FieldError
+	if create && b.StartDate == nil {
+		fs = append(fs, field("start_date", "required"))
+	}
+	if in.AccountID == "" {
+		fs = append(fs, field("account_id", "required"))
+	}
+	switch in.Kind {
+	case store.SeriesTransaction:
+		if in.Amount == 0 {
+			fs = append(fs, field("amount", "zero"))
+		}
+		in.ToAccountID, in.Fee, in.FeeAccountID, in.FeeCostAccountID = nil, 0, nil, nil
+	case store.SeriesTransfer:
+		if in.Amount <= 0 {
+			fs = append(fs, field("amount", "not_positive"))
+		}
+		if in.ToAccountID == nil {
+			fs = append(fs, field("to_account_id", "required"))
+		}
+		if in.Fee < 0 {
+			fs = append(fs, field("fee", "negative"))
+		}
+		in.CategoryID, in.MerchantID, in.MerchantName = nil, nil, nil
+	default:
+		fs = append(fs, field("kind", "invalid"))
+	}
+	fs = append(fs, checkAmount("amount", in.Amount)...)
+	fs = append(fs, checkAmount("fee", in.Fee)...)
+	fs = append(fs, checkText("description", in.Description, maxDescription)...)
+	fs = append(fs, checkText("note", in.Note, maxNote)...)
+	if in.EveryN < 1 || in.EveryN > maxEveryN {
+		fs = append(fs, field("every_n", "invalid"))
+	}
+	if !schedule.ValidUnit(in.Unit) {
+		fs = append(fs, field("unit", "invalid"))
+	}
+	if in.EndDate != nil && *in.EndDate < in.StartDate {
+		fs = append(fs, field("end_date", "before_start"))
+	}
+	if in.MerchantName != nil && (*in.MerchantName == "" || len([]rune(*in.MerchantName)) > maxName) {
+		fs = append(fs, field("merchant", "invalid"))
+	}
+	if len(fs) > 0 {
+		return in, invalid(fs...)
+	}
+	return in, nil
+}
+
+func (a *api) listSeries(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	ss, err := a.store.ListSeries(r.Context(), c.UserID(), a.today())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": ss})
+	return nil
+}
+
+func (a *api) createSeries(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b seriesBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	in, err := b.apply(store.SeriesInput{EveryN: 1, Unit: schedule.Month, Active: true, AutoPost: true}, true)
+	if err != nil {
+		return err
+	}
+	s, err := a.store.CreateSeries(r.Context(), c.UserID(), in, a.today())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, s)
+	return nil
+}
+
+func (a *api) getSeries(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	s, err := a.store.GetSeries(r.Context(), c.UserID(), r.PathValue("id"), a.today())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, s)
+	return nil
+}
+
+func (a *api) patchSeries(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b seriesBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	id := r.PathValue("id")
+	cur, err := a.store.GetSeries(r.Context(), c.UserID(), id, a.today())
+	if err != nil {
+		return err
+	}
+	in, err := b.apply(seriesInput(cur), false)
+	if err != nil {
+		return err
+	}
+	s, err := a.store.UpdateSeries(r.Context(), c.UserID(), id, in, a.today())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, s)
+	return nil
+}
+
+func (a *api) deleteSeries(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	if err := a.store.DeleteSeries(r.Context(), c.UserID(), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (a *api) listOccurrences(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var fs []FieldError
+	today := a.today()
+	from := dateParam(r, "from", &fs)
+	to := dateParam(r, "to", &fs)
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	if from == nil {
+		d := today.AddMonths(-12, 1)
+		from = &d
+	}
+	if to == nil {
+		d := today.AddMonths(3, 31)
+		to = &d
+	}
+	if civil.DaysBetween(*from, *to) > 3660 {
+		return invalid(field("to", "range_too_long"))
+	}
+	os, err := a.store.ListOccurrences(r.Context(), c.UserID(), r.PathValue("id"), *from, *to, today)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": os})
+	return nil
+}
+
+type overrideBody struct {
+	DueDate *civil.Date `json:"due_date"`
+	Date    *civil.Date `json:"date"`
+	Amount  *int64      `json:"amount"`
+	Fee     *int64      `json:"fee"`
+}
+
+func (b overrideBody) check() error {
+	var fs []FieldError
+	if b.Amount != nil {
+		if *b.Amount == 0 {
+			fs = append(fs, field("amount", "zero"))
+		}
+		fs = append(fs, checkAmount("amount", *b.Amount)...)
+	}
+	if b.Fee != nil && (*b.Fee < 0 || !validFee(*b.Fee)) {
+		fs = append(fs, field("fee", "invalid"))
+	}
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	return nil
+}
+
+func validFee(f int64) bool { return len(checkAmount("fee", f)) == 0 }
+
+func (b overrideBody) override() store.Override {
+	return store.Override{Date: b.Date, Amount: b.Amount, Fee: b.Fee}
+}
+
+func (a *api) postOccurrence(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b overrideBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if b.DueDate == nil {
+		return invalid(field("due_date", "required"))
+	}
+	if err := b.check(); err != nil {
+		return err
+	}
+	o, err := a.store.PostByHand(r.Context(), c.UserID(), r.PathValue("id"), *b.DueDate, b.override())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, o)
+	return nil
+}
+
+func (a *api) confirmOccurrence(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b overrideBody
+	if r.ContentLength != 0 {
+		if err := decode(r, &b); err != nil {
+			return err
+		}
+	}
+	if b.DueDate != nil {
+		return invalid(field("due_date", "not_allowed"))
+	}
+	if err := b.check(); err != nil {
+		return err
+	}
+	o, err := a.store.ConfirmOccurrence(r.Context(), c.UserID(), r.PathValue("id"), b.override())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, o)
+	return nil
+}
+
+func (a *api) skipOccurrence(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	o, err := a.store.SkipOccurrence(r.Context(), c.UserID(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, o)
+	return nil
+}

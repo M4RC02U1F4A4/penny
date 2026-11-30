@@ -27,6 +27,7 @@ tags:
   - name: merchants
   - name: transactions
   - name: transfers
+  - name: recurring
 paths:
   /auth/config:
     get:
@@ -702,6 +703,120 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/Problem" }
+  /recurring:
+    get:
+      tags: [recurring]
+      summary: The caller's recurring series, each with its next due date and its pending occurrences
+      responses:
+        "200":
+          description: Series
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Series" } }
+    post:
+      tags: [recurring]
+      summary: Create a series; what is due from today on is posted (auto_post) or left to confirm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SeriesInput" }
+            example: { kind: transaction, account_id: 0193a8e2-7c00-7000-8000-000000000005, amount: -1199, description: Telefono, merchant: Operatore telefonico, every_n: 1, unit: month, start_date: "2026-01-05", auto_post: true }
+      responses:
+        "201": { $ref: "#/components/responses/Series" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /recurring/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [recurring]
+      summary: One series
+      responses:
+        "200": { $ref: "#/components/responses/Series" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [recurring]
+      summary: Change a series; only what is not posted yet follows the change
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SeriesInput" }
+            example: { active: false }
+      responses:
+        "200": { $ref: "#/components/responses/Series" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [recurring]
+      summary: Delete a series; what it posted stays
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
+  /recurring/{id}/occurrences:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [recurring]
+      summary: The due dates of a series in a range (default from a year ago to three months ahead)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Occurrences in date order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Occurrence" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [recurring]
+      summary: Post by hand a due date that was never stored (for example one before the series existed)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/OccurrenceOverride" }
+                - type: object
+                  required: [due_date]
+                  properties:
+                    due_date: { type: string, format: date }
+            example: { due_date: "2026-10-27", amount: 286000 }
+      responses:
+        "201": { $ref: "#/components/responses/Occurrence" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /occurrences/{id}/confirm:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [recurring]
+      summary: Post a pending occurrence, optionally with another date, amount or fee
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OccurrenceOverride" }
+            example: { amount: 291000 }
+      responses:
+        "200": { $ref: "#/components/responses/Occurrence" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /occurrences/{id}/skip:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [recurring]
+      summary: Skip a pending occurrence
+      responses:
+        "200": { $ref: "#/components/responses/Occurrence" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
@@ -770,6 +885,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Transfer" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000040, from_account_id: 0193a8e2-7c00-7000-8000-000000000002, to_account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", amount: 40000, fee: 295, fee_account_id: 0193a8e2-7c00-7000-8000-000000000002, fee_cost_account_id: 0193a8e2-7c00-7000-8000-000000000004, fee_category_id: 0193a8e2-7c00-7000-8000-000000000013, note: Versamento mensile, external_id: null, leg_ids: [0193a8e2-7c00-7000-8000-000000000041, 0193a8e2-7c00-7000-8000-000000000042, 0193a8e2-7c00-7000-8000-000000000043], created_at: "2026-11-27T08:00:00Z", updated_at: "2026-11-27T08:00:00Z" }
+    Series:
+      description: A recurring series
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Series" }
+    Occurrence:
+      description: An occurrence
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Occurrence" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000060, series_id: 0193a8e2-7c00-7000-8000-000000000050, due_date: "2026-11-27", state: posted, transaction_id: 0193a8e2-7c00-7000-8000-000000000061, transfer_id: null }
   schemas:
     Problem:
       type: object
@@ -812,6 +938,8 @@ components:
             - transfer_same_account
             - fee_payer_invalid
             - fee_cost_not_changeable
+            - occurrence_already_handled
+            - not_a_due_date
         detail: { type: string }
         errors:
           type: array
@@ -998,6 +1126,73 @@ components:
         fee_category_id: { type: [string, "null"] }
         note: { type: string }
         external_id: { type: [string, "null"] }
+    Series:
+      type: object
+      required: [id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, next_due, pending]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [transaction, transfer] }
+        account_id: { type: string, description: "the account of a transaction, the from account of a transfer" }
+        to_account_id: { type: [string, "null"] }
+        amount: { type: integer }
+        fee: { type: integer }
+        fee_account_id: { type: [string, "null"] }
+        fee_cost_account_id: { type: [string, "null"] }
+        description: { type: string }
+        category_id: { type: [string, "null"] }
+        merchant_id: { type: [string, "null"] }
+        note: { type: string }
+        every_n: { type: integer, minimum: 1 }
+        unit: { type: string, enum: [day, week, month, year] }
+        anchor_date: { type: string, format: date, description: "due dates are anchor + k × every_n units; months keep the anchor's day, clamped" }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, "null"], format: date }
+        active: { type: boolean }
+        auto_post: { type: boolean, description: "false leaves each due date pending until confirmed" }
+        created_on: { type: string, format: date, description: "due dates before it are only posted by hand" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        next_due: { type: [string, "null"], format: date }
+        pending: { type: array, items: { $ref: "#/components/schemas/Occurrence" } }
+    SeriesInput:
+      type: object
+      description: "On create, kind, account_id, amount and start_date are required (and to_account_id for a transfer); anchor_date defaults to start_date"
+      properties:
+        kind: { type: string, enum: [transaction, transfer] }
+        account_id: { type: string }
+        to_account_id: { type: [string, "null"] }
+        amount: { type: integer }
+        fee: { type: integer, minimum: 0 }
+        fee_account_id: { type: [string, "null"] }
+        fee_cost_account_id: { type: [string, "null"] }
+        description: { type: string }
+        category_id: { type: [string, "null"] }
+        merchant_id: { type: [string, "null"] }
+        merchant: { type: string }
+        note: { type: string }
+        every_n: { type: integer, minimum: 1, maximum: 1000 }
+        unit: { type: string, enum: [day, week, month, year] }
+        anchor_date: { type: string, format: date }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, "null"], format: date }
+        active: { type: boolean }
+        auto_post: { type: boolean }
+    Occurrence:
+      type: object
+      required: [id, series_id, due_date, state, transaction_id, transfer_id]
+      properties:
+        id: { type: [string, "null"], description: "null for computed dates (upcoming, none)" }
+        series_id: { type: string }
+        due_date: { type: string, format: date }
+        state: { type: string, enum: [pending, posted, skipped, upcoming, none] }
+        transaction_id: { type: [string, "null"] }
+        transfer_id: { type: [string, "null"] }
+    OccurrenceOverride:
+      type: object
+      properties:
+        date: { type: string, format: date, description: "the date recorded, if not the due date" }
+        amount: { type: integer }
+        fee: { type: integer, minimum: 0 }
 security:
   - session: []
   - token: []

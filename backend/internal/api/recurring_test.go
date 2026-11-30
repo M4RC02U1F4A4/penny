@@ -1,0 +1,240 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/recurring"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func (c *client) series(body map[string]any) store.Series {
+	c.ts.t.Helper()
+	var s store.Series
+	c.must(http.MethodPost, "/recurring", body, http.StatusCreated, &s)
+	return s
+}
+
+func (c *client) occurrences(seriesID, query string) []store.Occurrence {
+	c.ts.t.Helper()
+	var out struct{ Items []store.Occurrence }
+	c.must(http.MethodGet, "/recurring/"+seriesID+"/occurrences?"+query, nil, http.StatusOK, &out)
+	return out.Items
+}
+
+func (ts *testServer) runner() *recurring.Runner {
+	return &recurring.Runner{Store: ts.store, Loc: ts.api.cfg.Location, Now: ts.clock.Now, Log: slog.New(slog.DiscardHandler)}
+}
+
+func states(os []store.Occurrence) map[string]string {
+	out := map[string]string{}
+	for _, o := range os {
+		out[o.DueDate.String()] = o.State
+	}
+	return out
+}
+
+func TestAutoPostPosts(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	card := alice.account("Carta di credito", "cash", "credit_card", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": card.ID, "amount": -1199, "description": "Telefono", "start_date": "2026-11-30", "merchant": "Operatore telefonico"})
+	if s.NextDue == nil || s.NextDue.String() != "2026-12-30" {
+		t.Fatalf("next due %v", s.NextDue)
+	}
+	p := alice.list("account=" + card.ID)
+	if len(p.Items) != 1 || p.Items[0].Amount != -1199 || p.Items[0].Date.String() != "2026-11-30" {
+		t.Fatalf("not posted today: %+v", p.Items)
+	}
+	ts.clock.Advance(31 * 24 * time.Hour)
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 1 {
+		t.Fatalf("posted %d", posted)
+	}
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 0 {
+		t.Fatalf("second run posted %d", posted)
+	}
+}
+
+func TestManualStaysPending(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": 286000, "description": "Stipendio", "start_date": "2026-11-30", "auto_post": false})
+	if len(s.Pending) != 1 {
+		t.Fatalf("pending %+v", s.Pending)
+	}
+	if p := alice.list(""); len(p.Items) != 0 {
+		t.Fatal("posted although manual")
+	}
+	var o store.Occurrence
+	alice.must(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/confirm", map[string]any{"amount": 291000, "date": "2026-12-01"}, http.StatusOK, &o)
+	if o.State != store.OccurrencePosted || o.DueDate.String() != "2026-11-30" || o.TransactionID == nil {
+		t.Fatalf("%+v", o)
+	}
+	var tr store.Transaction
+	alice.must(http.MethodGet, "/transactions/"+*o.TransactionID, nil, http.StatusOK, &tr)
+	if tr.Amount != 291000 || tr.Date.String() != "2026-12-01" {
+		t.Fatalf("%+v", tr)
+	}
+	alice.wantProblem(http.MethodPost, "/occurrences/"+*o.ID+"/confirm", nil, http.StatusConflict, "occurrence_already_handled")
+	alice.wantProblem(http.MethodPost, "/occurrences/"+*o.ID+"/skip", nil, http.StatusConflict, "occurrence_already_handled")
+}
+
+func TestSkip(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -5000, "start_date": "2026-11-30", "auto_post": false})
+	var o store.Occurrence
+	alice.must(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/skip", nil, http.StatusOK, &o)
+	if o.State != store.OccurrenceSkipped {
+		t.Fatal(o.State)
+	}
+	if got := alice.occurrences(s.ID, "from=2026-11-01&to=2027-01-31"); len(got) != 3 || got[0].State != "skipped" || got[1].State != "upcoming" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestNeverBeforeCreation(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -40000, "description": "Affitto", "start_date": "2026-09-01"})
+	if n := ts.count(`SELECT COUNT(*) FROM occurrences`); n != 0 {
+		t.Fatalf("%d stored", n)
+	}
+	got := states(alice.occurrences(s.ID, "from=2026-08-01&to=2026-12-31"))
+	want := map[string]string{"2026-09-01": "none", "2026-10-01": "none", "2026-11-01": "none", "2026-12-01": "upcoming"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%v", got)
+		}
+	}
+	// By hand.
+	var o store.Occurrence
+	alice.must(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-01"}, http.StatusCreated, &o)
+	if o.State != store.OccurrencePosted {
+		t.Fatalf("%+v", o)
+	}
+	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-01"}, http.StatusConflict, "occurrence_already_handled")
+	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-02"}, http.StatusUnprocessableEntity, "not_a_due_date")
+	// The run does not post the older dates after a hand-posted one either.
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 0 {
+		t.Fatalf("run posted %d", posted)
+	}
+}
+
+func TestRunTwiceConcurrently(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -100, "start_date": "2026-11-30", "every_n": 1, "unit": "day"})
+	ts.clock.Advance(10 * 24 * time.Hour)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() { ts.runner().RunOnce(context.Background()) })
+	}
+	wg.Wait()
+	if n := ts.count(`SELECT COUNT(*) FROM transactions`); n != 11 {
+		t.Fatalf("%d transactions for 11 due dates", n)
+	}
+}
+
+func TestCatchUpAfterDowntime(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "start_date": "2026-11-05"})
+	script := alice.tokenClient("read") // the session would expire meanwhile
+	ts.clock.Advance(92 * 24 * time.Hour) // 2027-03-02
+	posted, _ := ts.runner().RunOnce(context.Background())
+	if posted != 3 {
+		t.Fatalf("posted %d", posted)
+	}
+	p := script.list("")
+	want := []string{"2027-02-05", "2027-01-05", "2026-12-05"}
+	for i, it := range p.Items {
+		if it.Date.String() != want[i] {
+			t.Fatalf("%d: %s", i, it.Date)
+		}
+	}
+}
+
+func TestRunUsesLocalToday(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -100, "start_date": "2026-12-01"})
+	ts.clock.Advance(13*time.Hour + 30*time.Minute) // 2026-11-30T23:30Z, 00:30 of the 1st in Rome
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 1 {
+		t.Fatalf("posted %d", posted)
+	}
+	if p := alice.list(""); p.Items[0].Date.String() != "2026-12-01" {
+		t.Fatalf("dated %s", p.Items[0].Date)
+	}
+}
+
+func TestPausedSeriesStops(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -100, "start_date": "2026-12-01"})
+	var paused store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"active": false}, http.StatusOK, &paused)
+	if paused.NextDue != nil {
+		t.Fatal("paused series has a next date")
+	}
+	ts.clock.Advance(60 * 24 * time.Hour)
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 0 {
+		t.Fatalf("paused series posted %d", posted)
+	}
+}
+
+func TestDeleteSeriesKeepsPosted(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -100, "start_date": "2026-11-30"})
+	alice.must(http.MethodDelete, "/recurring/"+s.ID, nil, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM transactions`); n != 1 {
+		t.Fatalf("%d transactions", n)
+	}
+}
+
+func TestTransferSeriesPostsTransferWithFee(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	pension := alice.account("Fondo pensione", "investment", "pension", 0)
+	alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": pension.ID, "amount": 20000, "fee": 100, "start_date": "2026-11-30", "note": "Versamento"})
+	var page store.TransferPage
+	alice.must(http.MethodGet, "/transfers", nil, http.StatusOK, &page)
+	if len(page.Items) != 1 || page.Items[0].Fee != 100 || len(page.Items[0].LegIDs) != 3 || *page.Items[0].FeeCostAccountID != pension.ID {
+		t.Fatalf("%+v", page.Items)
+	}
+	alice.wantProblem(http.MethodPost, "/recurring", map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": acc.ID, "amount": 1, "start_date": "2026-12-01"},
+		http.StatusUnprocessableEntity, "transfer_same_account")
+}
+
+func TestAccountInUseBySeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -100, "start_date": "2027-01-01"})
+	alice.wantProblem(http.MethodDelete, "/accounts/"+acc.ID, nil, http.StatusConflict, "account_in_use")
+}
+
+func TestSeriesValidation(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	p := alice.wantProblem(http.MethodPost, "/recurring", map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": 0, "unit": "fortnight", "every_n": 0},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 4 {
+		t.Fatalf("%+v", p.Errors)
+	}
+}

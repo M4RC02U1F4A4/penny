@@ -65,4 +65,14 @@ func (a *api) registerRoutes() {
 	a.handle(get, "/transfers/{id}", Data, a.getTransfer)
 	a.handle(patch, "/transfers/{id}", Data, a.patchTransfer)
 	a.handle(delete, "/transfers/{id}", Data, a.deleteTransfer)
+
+	a.handle(get, "/recurring", Data, a.listSeries)
+	a.handle(post, "/recurring", Data, a.createSeries)
+	a.handle(get, "/recurring/{id}", Data, a.getSeries)
+	a.handle(patch, "/recurring/{id}", Data, a.patchSeries)
+	a.handle(delete, "/recurring/{id}", Data, a.deleteSeries)
+	a.handle(get, "/recurring/{id}/occurrences", Data, a.listOccurrences)
+	a.handle(post, "/recurring/{id}/occurrences", Data, a.postOccurrence)
+	a.handle(post, "/occurrences/{id}/confirm", Data, a.confirmOccurrence)
+	a.handle(post, "/occurrences/{id}/skip", Data, a.skipOccurrence)
 }
