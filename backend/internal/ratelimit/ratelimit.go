@@ -110,16 +110,13 @@ func (l *Limiter) sweep(now time.Time) {
 	l.oldestEnds = oldest.Add(l.window)
 }
 
-// Exhausted reports, without counting anything, whether key has used its
-// whole window, and how long until that window ends. It lets a caller count
-// only failures (with Allow) and refuse before trying once the limit is hit.
-func (l *Limiter) Exhausted(key string) (bool, time.Duration) {
-	now := l.now()
+// Release gives back one request counted by Allow for key, for a caller
+// that reserves a slot before an attempt and returns it when the attempt
+// succeeds (so only failures stay counted).
+func (l *Limiter) Release(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	w := l.windows[key]
-	if w == nil || now.Sub(w.start) >= l.window || w.count < l.limit {
-		return false, 0
+	if w := l.windows[key]; w != nil && w.count > 0 {
+		w.count--
 	}
-	return true, w.start.Add(l.window).Sub(now)
 }

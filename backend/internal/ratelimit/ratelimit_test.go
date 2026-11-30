@@ -206,20 +206,19 @@ func TestDefaultCap(t *testing.T) {
 	}
 }
 
-func TestExhausted(t *testing.T) {
+func TestRelease(t *testing.T) {
 	now := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 	l := New(2, time.Minute, func() time.Time { return now })
-	if ex, _ := l.Exhausted("alice"); ex {
-		t.Fatal("fresh key exhausted")
+	for range 5 {
+		if ok, _ := l.Allow("alice"); !ok {
+			t.Fatal("refused although every slot was given back")
+		}
+		l.Release("alice")
 	}
 	l.Allow("alice")
 	l.Allow("alice")
-	ex, after := l.Exhausted("alice")
-	if !ex || after != time.Minute {
-		t.Fatalf("after two: %v %s", ex, after)
+	if ok, after := l.Allow("alice"); ok || after != time.Minute {
+		t.Fatalf("third: %v %s", ok, after)
 	}
-	now = now.Add(time.Minute)
-	if ex, _ := l.Exhausted("alice"); ex {
-		t.Fatal("still exhausted after the window")
-	}
+	l.Release("nobody")
 }

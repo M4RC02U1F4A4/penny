@@ -133,27 +133,33 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	userKey := strings.ToLower(strings.TrimSpace(b.Username))
-	if ex, after := a.loginUser.Exhausted(userKey); ex {
+	// Failures count per existing user; every unknown username shares one
+	// key, so the limiter cannot be filled with invented names. A slot is
+	// reserved before the password is checked and given back on success:
+	// parallel attempts cannot exceed the limit.
+	u, err := a.store.UserByUsername(r.Context(), b.Username)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	userKey := "unknown"
+	if err == nil {
+		userKey = "user:" + u.ID
+	}
+	if ok, after := a.loginUser.Allow(userKey); !ok {
 		return rateLimited(after)
 	}
-	u, err := a.store.UserByUsername(r.Context(), b.Username)
-	if errors.Is(err, store.ErrNotFound) {
+	if userKey == "unknown" {
 		auth.DummyVerify(b.Password)
-		a.loginUser.Allow(userKey)
 		return errBadLogin
-	}
-	if err != nil {
-		return err
 	}
 	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
 	if err != nil {
 		return err
 	}
 	if !ok || u.Disabled {
-		a.loginUser.Allow(userKey)
 		return errBadLogin
 	}
+	a.loginUser.Release(userKey)
 	if err := a.store.TouchLogin(r.Context(), u.ID); err != nil {
 		return err
 	}
