@@ -128,11 +128,14 @@ can only point at its owner's account, category and merchant.
   method. A token reaches the user's data, never the account itself:
   changing password or email, managing tokens and deleting the account
   need a browser session.
-- **Administrator**: manages users (create, disable, delete, reset a
-  password, open or close self-registration). The administrator has **no
-  way to read another user's data**: no endpoint returns it, and every data
-  query is filtered by the caller's own `user_id` taken from the session or
-  token, never from the request.
+- **Administrator**: manages users (create, disable, delete, give a
+  one-time code to reset a password, open or close self-registration). The
+  administrator has **no way to read another user's data**: no endpoint
+  returns it, every data query is filtered by the caller's own `user_id`
+  taken from the session or token, never from the request, and the
+  administrator never sets or learns a user's password: a reset is a code
+  valid 24 hours, which the user spends to choose a new password; every
+  session and API token of the user then ends (issue #101).
 
 ### Accounts
 
@@ -344,7 +347,7 @@ Resources (the exact shapes are the builder's, following the model above):
 
 | Area | Endpoints |
 |---|---|
-| Session | `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/password` |
+| Session | `POST /auth/login`, `POST /auth/logout`, `POST /auth/reset`, `GET /me`, `PATCH /me`, `POST /me/password` |
 | Tokens | `GET/POST /tokens`, `DELETE /tokens/{id}` |
 | Users (admin) | `GET/POST /users`, `PATCH/DELETE /users/{id}`, `GET/PATCH /settings/registration` |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `GET/POST /accounts/{id}/valuations`, `PATCH/DELETE /valuations/{id}` |
@@ -406,7 +409,9 @@ full list is the builder's, kept in one place in the code, in
 ## Security and privacy
 
 - Passwords hashed with Argon2id; login rate-limited per IP and per user.
-- Fixed-lifetime sessions, revoked on logout and on password change.
+- Fixed-lifetime sessions, revoked on logout and on password change; a
+  password change can revoke the API tokens too, a reset by code always
+  does.
 - Every data query filtered by the authenticated user; a test suite tries
   every endpoint with a second user's ids and expects 404.
 - Logs: method, route template, status, duration, user id. Never amounts,

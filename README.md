@@ -91,8 +91,8 @@ docker run -d --name penny \
 - **First start.** The first account created through the login page
   becomes the administrator, then self-registration is closed. Create it
   before exposing the instance. The administrator manages accounts
-  (create, disable, reset passwords, open registration) and cannot see
-  anyone's data.
+  (create, disable, give one-time codes to reset passwords, open
+  registration) and cannot see anyone's data or learn their password.
 - **Probes.** `GET /healthz` is the liveness probe: it answers
   `200 {"status":"ok","version":…}` as long as the process runs, and
   touches nothing. `GET /readyz` is the readiness probe: it runs
