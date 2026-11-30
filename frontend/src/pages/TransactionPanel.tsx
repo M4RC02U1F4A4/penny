@@ -205,7 +205,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const lastCashback = useTransactions({ account, cashback: true }, 1, canCashback && !!account).data?.pages[0]?.items[0]
   const cashbackBP = parsePercent(cashbackPct)
   const cents = parseEuro(amount)
-  const cashbackCents = cashbackBP !== null && cents ? Math.floor((Math.abs(cents) * cashbackBP + 5000) / 10000) : null
+  const cashbackCents = cashbackBP !== null && cents ? Math.floor((Math.abs(cents) * cashbackBP) / 10000) : null
   const cashbackDest = allAccounts.find((a) => a.id === cashbackTo)
   const toggleCashback = (on: boolean) => {
     setCashbackOn(on)

@@ -176,8 +176,8 @@ can only point at its owner's account, category and merchant.
   account can carry a cashback, a percentage (`cashback_bp`, basis points)
   and the account it goes to (`cashback_account_id`, any account, the same
   one included). The server keeps one linked transaction for it, like the
-  legs of a transfer: |expense| × percentage rounded half up to the cent
-  (none when it rounds to 0), the expense's date, category Cashback,
+  legs of a transfer: |expense| × percentage rounded down to the cent, as
+  banks credit it (issue #116; none when it rounds to 0), the expense's date, category Cashback,
   description "Cashback", on that account, a capital flow when the
   account is an investment (so it is income and money paid in, never
   gain). It follows its expense (amount, date, percentage, account), goes

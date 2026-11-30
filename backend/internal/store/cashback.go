@@ -11,7 +11,8 @@ import (
 // Cashback of an expense (issue #110). The expense keeps the percentage, in
 // basis points, and the account the cashback goes to; the server keeps one
 // linked transaction for it, like the legs of a transfer: amount = |expense|
-// × percentage rounded half up to the cent (none when it rounds to 0), the
+// × percentage rounded down to the cent, as banks credit it (issue #116;
+// none when it rounds to 0), the
 // expense's date, category Cashback, a capital flow when the account is an
 // investment. It changes and goes with its expense and is read-only alone.
 
@@ -23,9 +24,9 @@ const cashbackDescription = "Cashback"
 const MaxCashbackBP = 10000
 
 // CashbackAmount is the cashback of an expense (negative amount) at bp
-// basis points, rounded half up to the cent.
+// basis points, rounded down to the cent.
 func CashbackAmount(expense int64, bp int) int64 {
-	return (-expense*int64(bp) + MaxCashbackBP/2) / MaxCashbackBP
+	return -expense * int64(bp) / MaxCashbackBP
 }
 
 func errCashbackReadOnly() error {

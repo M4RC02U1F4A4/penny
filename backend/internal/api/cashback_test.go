@@ -31,7 +31,7 @@ func TestCashbackLinkedToItsExpense(t *testing.T) {
 		t.Fatalf("%+v", spesa)
 	}
 	cb := alice.tx(*spesa.CashbackTransactionID)
-	if cb.Amount != 63 || cb.AccountID != fondo.ID || !cb.CapitalFlow || *cb.CategoryID != cashback || cb.Date != spesa.Date || *cb.CashbackOf != spesa.ID || cb.NeedsReview {
+	if cb.Amount != 62 || cb.AccountID != fondo.ID || !cb.CapitalFlow || *cb.CategoryID != cashback || cb.Date != spesa.Date || *cb.CashbackOf != spesa.ID || cb.NeedsReview {
 		t.Fatalf("cashback %+v", cb)
 	}
 
@@ -90,13 +90,13 @@ func TestCashbackRules(t *testing.T) {
 	if small.CashbackBP == nil || small.CashbackTransactionID != nil {
 		t.Fatalf("%+v", small)
 	}
-	// Half up: 0,5 cents become 1.
-	half := alice.transaction(body(carta.ID, -50, 100, carta.ID))
-	if alice.tx(*half.CashbackTransactionID).Amount != 1 {
-		t.Fatal("not half up")
+	// Rounded down, as banks credit it: 49,90 € at 1 % is 0,49 €.
+	half := alice.transaction(body(carta.ID, -4990, 100, carta.ID))
+	if alice.tx(*half.CashbackTransactionID).Amount != 49 {
+		t.Fatal("not rounded down")
 	}
 	// An expense turned into income loses nothing silently: refused.
-	alice.wantProblem(http.MethodPatch, "/transactions/"+half.ID, map[string]any{"amount": 50}, http.StatusUnprocessableEntity, "cashback_not_expense")
+	alice.wantProblem(http.MethodPatch, "/transactions/"+half.ID, map[string]any{"amount": 4990}, http.StatusUnprocessableEntity, "cashback_not_expense")
 
 	// Cashback stays assignable by hand.
 	alice.transaction(map[string]any{"account_id": carta.ID, "date": "2026-11-30", "amount": 1200, "category_id": alice.systemCategory(ledger.KeyCashback).ID})
@@ -124,7 +124,7 @@ func TestCashbackRoundTrip(t *testing.T) {
 	_ = json.Unmarshal(b, &asMap)
 	asMap["format"], asMap["version"] = "penny", 1
 	bob.must(http.MethodPost, "/import", asMap, http.StatusOK, nil)
-	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND cashback_of IS NOT NULL AND amount = 63 AND capital_flow = 1`, bob.user.ID); n != 1 {
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND cashback_of IS NOT NULL AND amount = 62 AND capital_flow = 1`, bob.user.ID); n != 1 {
 		t.Fatalf("linked cashback %d", n)
 	}
 	again := exportOf(t, bob)

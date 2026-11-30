@@ -2921,7 +2921,7 @@ export interface components {
             cashback_bp: number | null;
             /** @description the account the cashback of this expense goes to */
             cashback_account_id: string | null;
-            /** @description the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded half up to the cent (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment */
+            /** @description the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment */
             cashback_transaction_id: string | null;
             /** @description on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense */
             cashback_of: string | null;

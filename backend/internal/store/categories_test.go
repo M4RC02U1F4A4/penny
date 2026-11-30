@@ -111,3 +111,31 @@ func must[T any](v T, err error) T {
 	}
 	return v
 }
+
+// TestCashbackRoundedDownOnUpgrade: cashbacks stored rounded half up
+// before issue #116 are computed again, rounded down; one that comes to
+// nothing goes.
+func TestCashbackRoundedDownOnUpgrade(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	rawUser(t, s, "alice")
+	rawAccount(t, s, "card", "alice")
+	mustExec(t, s, `INSERT INTO transactions (id, user_id, account_id, date, amount, cashback_bp, cashback_account_id, created_at, updated_at) VALUES
+		('e1', 'alice', 'card', '2026-11-29', -4990, 100, 'card', 'x', 'x'),
+		('e2', 'alice', 'card', '2026-11-29', -50, 100, 'card', 'x', 'x')`)
+	mustExec(t, s, `INSERT INTO transactions (id, user_id, account_id, date, amount, cashback_of, created_at, updated_at) VALUES
+		('c1', 'alice', 'card', '2026-11-29', 50, 'e1', 'x', 'x'),
+		('c2', 'alice', 'card', '2026-11-29', 1, 'e2', 'x', 'x')`)
+	mustExec(t, s, `DELETE FROM schema_migrations WHERE version = 8`)
+	if _, err := migrate(ctx, s.db); err != nil {
+		t.Fatal(err)
+	}
+	var amount int64
+	if err := s.db.QueryRow(`SELECT amount FROM transactions WHERE id = 'c1'`).Scan(&amount); err != nil || amount != 49 {
+		t.Fatalf("c1 %d %v", amount, err)
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM transactions WHERE id = 'c2'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("c2 left %d %v", n, err)
+	}
+}
