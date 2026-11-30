@@ -1,0 +1,17 @@
+# Keep the build context small, and keep anything personal out of it:
+# databases, exports and local notes never reach an image layer.
+.git
+.github
+local
+docs
+*.md
+**/node_modules
+frontend/dist
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.zip
+**/penny-export*.json
+.env
+.env.*
+.playwright-mcp

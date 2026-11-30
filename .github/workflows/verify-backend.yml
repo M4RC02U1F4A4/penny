@@ -1,0 +1,90 @@
+name: Verify backend
+
+# Nothing here publishes anything: it proves the API still formats, vets,
+# passes its tests (with the race detector) and has no known vulnerability
+# in what it calls, before a change lands.
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/verify-backend.yml"
+  # On main, release.yml calls this before it builds anything: a push does
+  # not start it on its own, so the tests run once and gate the release.
+  workflow_call: {}
+  # Weekly, so an advisory published against unchanged dependencies still
+  # fails the vulnerability check below.
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch: {}
+
+concurrency:
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-backend-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # govulncheck, pinned by version; `go run` checks it against go.sum's
+  # checksum database like any module.
+  GOVULNCHECK_VERSION: "v1.1.4"
+
+jobs:
+  test:
+    name: Format, vet, test
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Go version comes from go.mod alone, so it cannot drift from what
+      # the module declares. `-race` needs cgo, which the Dockerfile's builder
+      # does not have: hence the toolchain on the runner.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::These files are not gofmt-formatted:"
+            echo "$unformatted" | sed 's/^/  /'
+            exit 1
+          fi
+
+      - name: Check go.mod and go.sum are tidy
+        run: |
+          if ! go mod tidy -diff; then
+            echo "::error::go.mod or go.sum is not tidy: run go mod tidy"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      # The demo document is built from code: a change to the generator
+      # without -update-demo fails here (TestDemoDocument).
+      - name: Test
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -n 1 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cross-compile for arm64
+        # The image cross-compiles for linux/arm64: prove it still does
+        # without waiting for a release.
+        run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o /dev/null ./...
+
+      # Last, so a new advisory never hides a test result. It reports only
+      # vulnerabilities in code the binary actually reaches.
+      - name: Vulnerabilities
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...

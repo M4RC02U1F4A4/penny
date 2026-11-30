@@ -1,0 +1,71 @@
+name: Verify image
+
+# Publishes nothing. Builds the image of a pull request that touches what
+# goes into it, for both platforms, and runs the amd64 one the way
+# production does (smoke-test.sh). On main the release does the same on the
+# image it is about to publish.
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/scripts/smoke-test.sh"
+      - ".github/workflows/verify-image.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: verify-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  image:
+    name: Build and smoke-test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # arm64 is cross-compiled (see the Dockerfile): building it proves it
+      # still assembles; it cannot run on this machine without emulation.
+      - name: Build linux/arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          build-args: |
+            VERSION=ci-smoke
+          # A scope of its own: a release never reuses layers a pull request wrote.
+          cache-from: type=gha,scope=verify-arm64
+          cache-to: type=gha,mode=max,scope=verify-arm64
+          provenance: false
+          sbom: false
+
+      - name: Build linux/amd64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: penny:ci
+          build-args: |
+            VERSION=ci-smoke
+          cache-from: type=gha,scope=verify-amd64
+          cache-to: type=gha,mode=max,scope=verify-amd64
+          provenance: false
+          sbom: false
+
+      - name: Smoke-test the image
+        run: .github/scripts/smoke-test.sh penny:ci ci-smoke

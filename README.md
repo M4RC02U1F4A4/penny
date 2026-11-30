@@ -46,6 +46,28 @@ go test ./...
 PENNY_SECURE_COOKIES=false PENNY_DB_PATH=/tmp/penny-dev.db go run ./cmd/penny
 ```
 
+## Image and releases
+
+One image, `ghcr.io/m4rc02u1f4a4/penny`, for linux/amd64 and linux/arm64:
+the Go binary serves the built frontend. It runs as user 65532 with a
+read-only root; the database lives in `/data` (a volume), and it listens on
+`:8080`. `/healthz` answers `{"status":"ok","version":…}`.
+
+Every push to `main` is a release (`.github/workflows/release.yml`): the
+version comes from the commit types since the last tag (`feat:` minor,
+`type!:` major, anything else patch), the tests of what changed run first,
+the image is built for both platforms, run once the way production runs it
+(`.github/scripts/smoke-test.sh`), then tagged `<version>` and `latest`, and
+the git tag (no `v`) and the GitHub Release follow. When nothing that ends
+up in the image changed, the previous image is retagged. Push to `main` only
+when a release is wanted.
+
+Pull requests run `verify-backend.yml` (gofmt, tidy, vet, race tests,
+govulncheck), `verify-frontend.yml` (API types up to date, typecheck, tests,
+build, npm audit), `verify-image.yml` (both platforms build, smoke test),
+`verify-secrets.yml` (Gitleaks) and a check of the title. The backend and
+frontend checks also run weekly, for new advisories.
+
 ## Moving from Sure
 
 `penny-from-sure` turns a Sure export (the ZIP of "Export data", or its
