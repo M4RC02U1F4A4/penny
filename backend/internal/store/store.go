@@ -92,6 +92,12 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db: db, now: time.Now, wmu: make(chan struct{}, 1)}, nil
 }
 
+// Ping runs a query on the database (the readiness probe).
+func (s *Store) Ping(ctx context.Context) error {
+	var n int
+	return s.db.QueryRowContext(ctx, `SELECT 1`).Scan(&n)
+}
+
 // SetClock replaces the clock of the timestamps (tests).
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 

@@ -118,6 +118,7 @@ func build(o Options) *api {
 	}
 	a.registerRoutes()
 	a.mux.HandleFunc("GET /healthz", a.health)
+	a.mux.HandleFunc("GET /readyz", a.ready)
 	a.mux.HandleFunc("GET "+Prefix+"/openapi.json", a.openAPI)
 	a.mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, problem(http.StatusNotFound, codeNotFound, "no such route"))
@@ -155,8 +156,21 @@ func (a *api) handler() http.Handler {
 
 func (a *api) today() civil.Date { return civil.Today(a.cfg.Location, a.now()) }
 
+// health is the liveness probe: the process answers. It touches nothing.
 func (a *api) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": a.version})
+}
+
+// ready is the readiness probe: the database answers a query. It reads no
+// user's data.
+func (a *api) ready(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if err := a.store.Ping(r.Context()); err != nil {
+		a.log.Warn("readiness check failed", "error", err.Error())
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func isAPI(path string) bool { return path == Prefix || strings.HasPrefix(path, Prefix+"/") }

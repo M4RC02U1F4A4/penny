@@ -91,8 +91,12 @@ docker run -d --name penny \
   before exposing the instance. The administrator manages accounts
   (create, disable, reset passwords, open registration) and cannot see
   anyone's data.
-- **Probes.** `GET /healthz` answers `200 {"status":"ok","version":…}`
-  without touching any user's data; use it for liveness and readiness.
+- **Probes.** `GET /healthz` is the liveness probe: it answers
+  `200 {"status":"ok","version":…}` as long as the process runs, and
+  touches nothing. `GET /readyz` is the readiness probe: it runs
+  `SELECT 1` on the database and answers `200 {"status":"ok"}`, or
+  `503 {"status":"unavailable"}` when the database does not answer.
+  Neither reads any user's data.
 - **Recurring series** are posted by the server itself: once at startup and
   every day at `PENNY_RECURRING_TIME` in `PENNY_TIMEZONE`. Several replicas
   would each run them: run one replica (SQLite has one writer anyway). A
@@ -115,7 +119,8 @@ docker run -d --name penny \
 One image, `ghcr.io/m4rc02u1f4a4/penny`, for linux/amd64 and linux/arm64:
 the Go binary serves the built frontend. It runs as user 65532 with a
 read-only root; the database lives in `/data` (a volume), and it listens on
-`:8080`. `/healthz` answers `{"status":"ok","version":…}`.
+`:8080`. `/healthz` answers `{"status":"ok","version":…}` (liveness) and
+`/readyz` checks the database (readiness).
 
 Every push to `main` is a release (`.github/workflows/release.yml`): the
 version comes from the commit types since the last tag (`feat:` minor,

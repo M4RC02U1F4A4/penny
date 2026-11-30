@@ -92,6 +92,23 @@ func TestHealthz(t *testing.T) {
 	}
 }
 
+// Issue #84: readiness checks the database.
+func TestReadyz(t *testing.T) {
+	ts := newTestServer(t)
+	r := ts.browser().do(http.MethodGet, "/readyz", nil)
+	if r.status != http.StatusOK || !strings.Contains(string(r.body), `"status":"ok"`) || r.header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s %v", r.status, r.body, r.header)
+	}
+	_ = ts.store.Close()
+	r = ts.browser().do(http.MethodGet, "/readyz", nil)
+	if r.status != http.StatusServiceUnavailable || !strings.Contains(string(r.body), `"status":"unavailable"`) {
+		t.Fatalf("closed database: %d %s", r.status, r.body)
+	}
+	if r := ts.browser().do(http.MethodGet, "/healthz", nil); r.status != http.StatusOK {
+		t.Fatalf("liveness: %d", r.status)
+	}
+}
+
 func TestStaticFallsBackToIndex(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(dir+"/index.html", []byte("<!doctype html><title>Penny</title>"), 0o600); err != nil {

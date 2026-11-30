@@ -129,7 +129,7 @@ func (c *client) do(method, path string, body any) response {
 		}
 	}
 	url := path
-	if !strings.HasPrefix(path, "/healthz") && !strings.HasPrefix(path, Prefix) {
+	if !strings.HasPrefix(path, "/healthz") && !strings.HasPrefix(path, "/readyz") && !strings.HasPrefix(path, Prefix) {
 		url = Prefix + path
 	}
 	req, err := http.NewRequest(method, c.ts.srv.URL+url, rd)
