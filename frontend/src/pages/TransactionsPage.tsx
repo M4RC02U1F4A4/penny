@@ -143,7 +143,7 @@ export function TransactionsPage() {
         <>
           <SearchBox placeholder={it.actions.searchTransactions} value={q} onChange={setQ} />
           <PeriodPicker value={period} onChange={setPeriod} />
-          <button type="button" className="btn dark" onClick={() => open(null)}>
+          <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
             {it.actions.newTransaction}
           </button>

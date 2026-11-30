@@ -281,7 +281,7 @@ export function OverviewPage() {
         <>
           <SearchBox />
           <PeriodPicker value={period} onChange={setPeriod} />
-          <button type="button" className="btn dark" onClick={() => open(null)}>
+          <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
             {it.actions.newTransaction}
           </button>

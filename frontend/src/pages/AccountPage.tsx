@@ -238,7 +238,7 @@ export function AccountPage() {
               {it.investments.updateValue}
             </button>
           ) : (
-            <button type="button" className="btn dark" onClick={() => openTx(null, { kind: 'expense', account: account.id })}>
+            <button type="button" className="btn dark new-tx" onClick={() => openTx(null, { kind: 'expense', account: account.id })}>
               <Plus />
               {it.actions.newTransaction}
             </button>
