@@ -93,6 +93,18 @@ func (a *api) reportNetWorth(w http.ResponseWriter, r *http.Request, c *Caller) 
 	if err != nil {
 		return err
 	}
+	if only := r.URL.Query().Get("account"); only != "" {
+		var kept []report.Account
+		for _, acc := range d.Accounts {
+			if acc.ID == only {
+				kept = append(kept, acc)
+			}
+		}
+		if kept == nil {
+			return problem(http.StatusNotFound, codeNotFound, "no such account")
+		}
+		d.Accounts = kept
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "items": report.NetWorth(d, p)})
 	return nil
 }

@@ -930,8 +930,11 @@ paths:
   /reports/net-worth:
     get:
       tags: [reports]
-      summary: Net worth at the end of each day (up to 92 days), week (up to two years) or month
-      parameters: [{ $ref: "#/components/parameters/from" }, { $ref: "#/components/parameters/to" }]
+      summary: Net worth at the end of each day (up to 92 days), week (up to two years) or month; with account, that account's value
+      parameters:
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: account, in: query, schema: { type: string }, description: "one account only (its balance or value over time)" }
       responses:
         "200":
           description: Points
@@ -949,6 +952,7 @@ paths:
                       properties:
                         date: { type: string, format: date }
                         value: { type: integer }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/investments:
     get:

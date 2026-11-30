@@ -48,6 +48,10 @@ func TestReportsEndToEnd(t *testing.T) {
 	if last := nw.Items[len(nw.Items)-1]; last.Value != 500000+286000-6412-3850-40000-295+41000 {
 		t.Fatalf("%+v", last)
 	}
+	alice.must(http.MethodGet, "/reports/net-worth?from=2026-11-30&to=2026-11-30&account="+broker.ID, nil, http.StatusOK, &nw)
+	if len(nw.Items) != 1 || nw.Items[0].Value != 41000 {
+		t.Fatalf("one account: %+v", nw.Items)
+	}
 
 	var inv struct{ Items []report.AccountReturn }
 	alice.must(http.MethodGet, "/reports/investments", nil, http.StatusOK, &inv)
@@ -71,4 +75,5 @@ func TestReportsAreOwnDataOnly(t *testing.T) {
 		t.Fatalf("alice sees bob: %+v", sum.Summary)
 	}
 	alice.wantProblem(http.MethodGet, "/reports/investments?account="+bobBroker.ID, nil, http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodGet, "/reports/net-worth?account="+bobAcc.ID, nil, http.StatusNotFound, codeNotFound)
 }
