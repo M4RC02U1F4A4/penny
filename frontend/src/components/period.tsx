@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Calendar, ChevronDown } from 'lucide-react'
 import { useFirstOpening } from '../api/queries'
 import { MONTHS, addMonths, endOfMonth, today } from '../lib/dates'
+import { usePopover } from '../lib/usePopover'
 
 /** A month ("2026-11") or a year ("2026"). */
 export type PeriodValue = { kind: 'month' | 'year'; value: string }
@@ -57,16 +58,7 @@ export function usePeriod() {
 /** The "Novembre 2026" button: months of this and last year, and every year
  * from the first account's on. */
 export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange: (p: PeriodValue) => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
+  const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
   const first = Math.min(y, Number((useFirstOpening() ?? now).slice(0, 4)))

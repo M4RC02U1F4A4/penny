@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Calendar, Check, ChevronDown } from 'lucide-react'
 import { it } from '../i18n/it'
 import { addDays, addMonths, daysBetween, formatDayMonth, shortMonth, startOfMonth } from '../lib/dates'
+import { usePopover } from '../lib/usePopover'
 
 /** The period of a net worth chart (issue #19): a rolling window, a whole
  * calendar year ("y2026"), or everything. */
@@ -72,16 +73,7 @@ export function useChartRange(now: string): [ChartRange, (r: ChartRange) => void
 /** The dropdown of frame 26: Ultimi 30 giorni / 6 mesi / 12 mesi, every
  * year from the first one to now, Tutto. */
 export function ChartRangePicker({ value, onChange, now, first }: { value: ChartRange; onChange: (r: ChartRange) => void; now: string; first?: string }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
+  const { open, setOpen, ref } = usePopover()
   const last = Number(now.slice(0, 4))
   const firstYear = Math.min(last, Number((first ?? now).slice(0, 4)))
   const years: ChartRange[] = []

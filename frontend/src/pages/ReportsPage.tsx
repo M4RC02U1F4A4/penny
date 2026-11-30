@@ -9,12 +9,13 @@ import { Sankey, type DrawnNode } from '../components/charts/Sankey'
 import { it } from '../i18n/it'
 import { csvAmount, csvBlob, toCSV } from '../lib/csv'
 import { downloadFile } from '../lib/download'
-import { formatBP, formatCents } from '../lib/money'
+import { formatCents } from '../lib/money'
 import { Page } from './panels'
 import { usePhone } from '../lib/usePhone'
 import { CategoryTab } from './reports/CategoryTab'
 import { MonthlyTab } from './reports/MonthlyTab'
 import { NetWorthTab } from './reports/NetWorthTab'
+import { SummaryCards } from './reports/SummaryCards'
 import '../styles/reports.css'
 
 type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth'
@@ -91,27 +92,7 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
   const s = data.summary
   return (
     <>
-      <div className="rep-cards">
-        <div className="card">
-          <div className="lbl">{it.reports.income}</div>
-          <div className="big num">{formatCents(s.income, { currency: true })}</div>
-        </div>
-        <div className="card">
-          <div className="lbl">{it.reports.expenses}</div>
-          <div className="big num">{formatCents(s.expenses, { currency: true })}</div>
-        </div>
-        <div className="card">
-          <div className="lbl">{it.reports.invested}</div>
-          <div className="big num teal">{formatCents(s.invested, { currency: true })}</div>
-          {s.investment_fees > 0 && <div className="small muted num">{it.reports.plusInvestmentFees(formatCents(s.investment_fees, { currency: true }))}</div>}
-        </div>
-        <div className="card">
-          <div className="lbl">{it.reports.leftOver}</div>
-          <div className={`big num ${s.left_over >= 0 ? 'up' : 'down'}`}>
-            {formatCents(s.left_over, { currency: true })} <span className="pct">{formatBP(s.left_over_bp).replace(',0%', '%')}</span>
-          </div>
-        </div>
-      </div>
+      <SummaryCards s={s} />
       <div className="card">
         <div className="card-hd">
           <h2>{it.reports.cashflowOf(label)}</h2>
