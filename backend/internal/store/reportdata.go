@@ -38,10 +38,11 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
 			var cat, tr sql.NullString
-			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg)
-			t.CategoryID, t.TransferID = strPtr(cat), strPtr(tr)
+			var capital int
+			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital)
+			t.CategoryID, t.TransferID, t.CapitalFlow = strPtr(cat), strPtr(tr), capital == 1
 			return t, err
-		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, '')
+		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow
 			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
 		if err != nil {
 			return err

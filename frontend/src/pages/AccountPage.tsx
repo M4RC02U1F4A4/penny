@@ -98,7 +98,16 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   const cat = categories.find((c) => c.id === t.category_id)
   const title = t.merchant_name || t.description || it.tx.uncategorised
   const sub = invest
-    ? [formatDayMonth(t.date, year), amount > 0 ? it.accountPage.insideIn : it.accountPage.insideOut].join(' · ')
+    ? [
+        formatDayMonth(t.date, year),
+        t.capital_flow
+          ? amount > 0
+            ? it.accountPage.capitalIn
+            : it.accountPage.capitalOut
+          : amount > 0
+            ? it.accountPage.insideIn
+            : it.accountPage.insideOut,
+      ].join(' · ')
     : t.merchant_name
       ? t.description || t.note
       : t.note
@@ -114,6 +123,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
       <span className="tx-main">
         <b>
           <span className="tx-title">{title}</span>
+          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? it.tx.capitalOut : it.tx.capitalIn}</span>}
           {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
         </b>
         {sub && <small>{sub}</small>}
@@ -129,9 +139,11 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
 function Valuations({ account }: { account: Account }) {
   const vals = (useValuations(account.id).data ?? []).slice(0, 6)
   const oldest = vals[vals.length - 1]?.date
-  const legs = useTransactions({ account: account.id, kind: 'transfer', from: oldest }, 200, !!oldest)
+  // Money paid in or taken out between two valuations: transfer legs and
+  // capital flows; the account's other movements are part of the gain.
+  const moves = useTransactions({ account: account.id, from: oldest }, 200, !!oldest)
   const remove = useWrite((id: string) => del(`/valuations/${id}`))
-  const flows = legs.data?.pages.flatMap((p) => p.items) ?? []
+  const flows = (moves.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => t.transfer_id !== null || t.capital_flow)
   return (
     <div className="card acc-card">
       <div className="card-hd pad">

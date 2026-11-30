@@ -59,6 +59,14 @@ a { color: inherit; text-decoration: none; }
 .tag.blue { background: color-mix(in srgb, var(--blue) var(--tint), var(--container)); color: var(--blue); }
 .tag.system { background: color-mix(in srgb, #7c3aed var(--tint), var(--container)); color: color-mix(in srgb, #7c3aed 70%, var(--ink)); display: inline-flex; align-items: center; gap: 3px; }
 .tag.system svg { width: 11px; height: 11px; }
+.tag.capital { background: color-mix(in srgb, #0d9488 var(--tint), var(--container)); color: color-mix(in srgb, #0d9488 75%, var(--ink)); }
+.toggle-row { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.toggle-row b { display: block; font-weight: 500; font-size: 13px; }
+.toggle-row small { display: block; font-size: 12px; line-height: 1.4; }
+.switch { appearance: none; -webkit-appearance: none; width: 32px; height: 18px; border-radius: 999px; background: var(--line); position: relative; flex: none; margin-top: 2px; cursor: pointer; transition: background 0.15s; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: left 0.15s; }
+.switch:checked { background: var(--green); }
+.switch:checked::after { left: 16px; }
 
 /* Round icon on a tint */
 .ic {

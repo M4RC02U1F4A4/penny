@@ -7,7 +7,8 @@ the product: anything the web interface does, a script with a token can do.
 ![Penny's Panoramica page, with invented data](docs/images/panoramica.png)
 
 - Accounts: cash-like (current account, credit card, cash, savings) and
-  investments valued from time to time.
+  investments valued from time to time; money paid into an investment from
+  outside (a pension fund's contributions) counts as capital, not gain.
 - Transactions with categories (two levels, refunds netted), merchants and
   notes; transfers as one operation with an optional fee.
 - Recurring series that post themselves on their due date.

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
 // Transaction kinds, derived: a transfer leg, money in, money out.
@@ -31,11 +32,15 @@ type Transaction struct {
 	Note         string     `json:"note"`
 	NeedsReview  bool       `json:"needs_review"`
 	ExternalID   *string    `json:"external_id"`
-	TransferID   *string    `json:"transfer_id"`
-	Leg          *string    `json:"leg"`
-	Kind         string     `json:"kind"`
-	CreatedAt    string     `json:"created_at"`
-	UpdatedAt    string     `json:"updated_at"`
+	// CapitalFlow marks money paid into (positive) or taken out of
+	// (negative) an investment account from outside Penny: capital, like a
+	// transfer leg, not gain; income or expense in its category.
+	CapitalFlow bool    `json:"capital_flow"`
+	TransferID  *string `json:"transfer_id"`
+	Leg         *string `json:"leg"`
+	Kind        string  `json:"kind"`
+	CreatedAt   string  `json:"created_at"`
+	UpdatedAt   string  `json:"updated_at"`
 	// Transfer is the whole transfer, on its legs and on the one item that
 	// stands for it in a collapsed list.
 	Transfer *Transfer `json:"transfer,omitempty"`
@@ -54,18 +59,19 @@ type TransactionInput struct {
 	Note         string
 	NeedsReview  *bool
 	ExternalID   *string
+	CapitalFlow  bool
 }
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
-	t.note, t.needs_review, t.external_id, t.transfer_id, t.leg, t.created_at, t.updated_at
+	t.note, t.needs_review, t.external_id, t.capital_flow, t.transfer_id, t.leg, t.created_at, t.updated_at
 	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
 
 func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
 	var cat, mer, merName, ext, tr, leg sql.NullString
-	var review int
+	var review, capital int
 	err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
-		&t.Note, &review, &ext, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
+		&t.Note, &review, &ext, &capital, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
@@ -74,7 +80,7 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	}
 	t.CategoryID, t.MerchantID, t.MerchantName = strPtr(cat), strPtr(mer), strPtr(merName)
 	t.ExternalID, t.TransferID, t.Leg = strPtr(ext), strPtr(tr), strPtr(leg)
-	t.NeedsReview = review == 1
+	t.NeedsReview, t.CapitalFlow = review == 1, capital == 1
 	switch {
 	case t.TransferID != nil:
 		t.Kind = KindTransfer
@@ -98,6 +104,19 @@ func checkAssignable(ctx context.Context, q querier, userID, categoryID, fieldNa
 	}
 	if c.SystemKey != nil {
 		return invalid(fieldName, "category_not_assignable", "this category is assigned by the server only")
+	}
+	return nil
+}
+
+// checkCapitalFlow refuses a capital flow on an account that is not an
+// investment.
+func checkCapitalFlow(ctx context.Context, q querier, userID, accountID string) error {
+	a, err := getAccount(ctx, q, userID, accountID)
+	if err != nil {
+		return err
+	}
+	if a.Kind != ledger.Investment {
+		return invalid("capital_flow", "capital_flow_on_cash_account", "only a movement of an investment account can be a capital flow")
 	}
 	return nil
 }
@@ -126,6 +145,11 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	if _, err := getAccount(ctx, tx, userID, in.AccountID); err != nil {
 		return "", err
 	}
+	if in.CapitalFlow {
+		if err := checkCapitalFlow(ctx, tx, userID, in.AccountID); err != nil {
+			return "", err
+		}
+	}
 	if in.CategoryID != nil {
 		if err := checkAssignable(ctx, tx, userID, *in.CategoryID, "category_id"); err != nil {
 			return "", err
@@ -150,8 +174,9 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	id := NewID()
 	now := s.stamp()
 	_, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
-		note, needs_review, external_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
-		id, userID, in.AccountID, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID, now)
+		note, needs_review, external_id, capital_flow, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)`,
+		id, userID, in.AccountID, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID,
+		b2i(in.CapitalFlow), now)
 	return id, duplicateExternal(err, "transactions")
 }
 
@@ -251,6 +276,7 @@ type TransactionPatch struct {
 	NeedsReview  *bool
 	ExternalSet  bool
 	ExternalID   *string
+	CapitalFlow  *bool
 }
 
 func errLegReadOnly() error {
@@ -315,10 +341,18 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if p.ExternalSet {
 			cur.ExternalID = p.ExternalID
 		}
+		if p.CapitalFlow != nil {
+			cur.CapitalFlow = *p.CapitalFlow
+		}
+		if cur.CapitalFlow && (p.CapitalFlow != nil || p.AccountID != nil) {
+			if err := checkCapitalFlow(ctx, tx, userID, cur.AccountID); err != nil {
+				return err
+			}
+		}
 		_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
-			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, updated_at = $10 WHERE id = $11 AND user_id = $12`,
+			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, capital_flow = $10, updated_at = $11 WHERE id = $12 AND user_id = $13`,
 			cur.AccountID, cur.Date, cur.Amount, cur.Description, cur.CategoryID, cur.MerchantID, cur.Note, b2i(cur.NeedsReview),
-			cur.ExternalID, s.stamp(), id, userID)
+			cur.ExternalID, b2i(cur.CapitalFlow), s.stamp(), id, userID)
 		if err != nil {
 			return duplicateExternal(err, "transactions")
 		}
@@ -374,11 +408,12 @@ type TransactionPage struct {
 }
 
 // counted is the condition of a transaction the reports count as income or
-// expense: one that is not a transfer leg, on a cash account, or the fee leg
-// of a transfer whose fee is nobody's management cost (between two cash
-// accounts). Transactions on investment accounts are part of their return,
-// and the other legs move money between the user's own accounts.
-const counted = `((t.transfer_id IS NULL AND EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash'))
+// expense: one that is not a transfer leg, on a cash account or a capital
+// flow, or the fee leg of a transfer whose fee is nobody's management cost
+// (between two cash accounts). Other transactions on investment accounts are
+// part of their return, and the other legs move money between the user's
+// own accounts.
+const counted = `((t.transfer_id IS NULL AND (t.capital_flow = 1 OR EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash')))
 	OR (t.leg = 'fee' AND EXISTS (SELECT 1 FROM transfers ct WHERE ct.id = t.transfer_id AND ct.fee_cost_account_id IS NULL)))`
 
 func likeEscape(s string) string {

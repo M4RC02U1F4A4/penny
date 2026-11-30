@@ -62,6 +62,13 @@ func (b *book) transfer(from, to, date string, amount, fee int64, payer, cost, f
 	}
 }
 
+// capital adds a capital flow: money paid into (or taken out of) an
+// investment from outside.
+func (b *book) capital(account, date string, amount int64, category string) {
+	b.tx(account, date, amount, category)
+	b.Transactions[len(b.Transactions)-1].CapitalFlow = true
+}
+
 func (b *book) valuation(account, date string, value int64) {
 	b.Valuations = append(b.Valuations, Valuation{AccountID: account, Date: d(date), Value: value})
 }
@@ -330,11 +337,13 @@ func TestEveryNodeBalances(t *testing.T) {
 		b := newBook()
 		for range 40 {
 			day := fmt.Sprintf("2026-11-%02d", 1+r.IntN(30))
-			switch r.IntN(4) {
+			switch r.IntN(5) {
 			case 0:
 				b.tx("corrente", day, int64(r.IntN(300000)), cats[r.IntN(len(cats))])
 			case 1, 2:
 				b.tx(accounts[r.IntN(2)], day, -int64(1+r.IntN(50000)), cats[r.IntN(len(cats))])
+			case 3:
+				b.capital(accounts[2+r.IntN(2)], day, int64(r.IntN(60000))-20000, cats[r.IntN(len(cats))])
 			default:
 				from, to := accounts[r.IntN(4)], accounts[r.IntN(4)]
 				if from == to {
@@ -733,5 +742,81 @@ func TestAccountChange(t *testing.T) {
 	// pensione: nothing to compare with
 	if bp("pensione") != nil {
 		t.Errorf("pensione %v", bp("pensione"))
+	}
+}
+
+func TestCapitalFlowIsPaidIn(t *testing.T) {
+	// The same year as TestModifiedDietz, with the deposit coming from
+	// outside instead of a transfer: same paid in, same gain, same return.
+	b := investmentBook("2024-12-31", 1000000)
+	b.valuation("titoli", "2024-12-31", 1000000)
+	b.capital("titoli", "2025-07-01", 100000, "stipendio")
+	b.valuation("titoli", "2025-12-31", 1150000)
+	r := Returns(b.Data, "titoli", d("2026-11-30"))
+	y := yearOf(r, 2025)
+	if y.StartValue != 1000000 || y.NetPaidIn != 100000 || y.EndValue != 1150000 || y.Gain != 50000 || *y.ReturnBP != 476 {
+		t.Fatalf("%+v %d", y, *y.ReturnBP)
+	}
+	if r.Total.NetPaidIn != 1100000 || r.Total.Gain != 50000 {
+		t.Fatalf("total %+v", r.Total)
+	}
+
+	// The same movement without the mark is gain.
+	b.Transactions[len(b.Transactions)-1].CapitalFlow = false
+	if y := yearOf(Returns(b.Data, "titoli", d("2026-11-30")), 2025); y.NetPaidIn != 0 || y.Gain != 150000 {
+		t.Fatalf("not a capital flow %+v", y)
+	}
+}
+
+func TestCapitalFlowOutIsTakenOut(t *testing.T) {
+	b := investmentBook("2026-01-01", 1000000)
+	b.capital("titoli", "2026-04-01", 100000, "stipendio")
+	b.capital("titoli", "2026-09-01", -300000, "banca")
+	b.valuation("titoli", "2026-11-30", 830000)
+	y := Returns(b.Data, "titoli", d("2026-11-30")).Years[0]
+	if y.NetPaidIn != 1000000+100000-300000 || y.EndValue != 830000 || y.Gain != 30000 {
+		t.Fatalf("%+v", y)
+	}
+}
+
+func TestCapitalFlowInReports(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-27", 200000, "stipendio")
+	b.tx("corrente", "2026-11-05", -50000, "spesa")
+	b.capital("pensione", "2026-11-10", 30000, "stipendio")
+	b.tx("pensione", "2026-11-15", 1000, "") // a return, not income
+	sum := Summarise(b.Data, november)
+	if sum.Income != 230000 || sum.Expenses != 50000 || sum.Invested != 30000 || sum.LeftOver != 150000 {
+		t.Fatalf("%+v", sum)
+	}
+	sk := Cashflow(b.Data, november)
+	if n := nodeBy(sk, "in:stipendio"); n == nil || n.Value != 230000 {
+		t.Fatalf("income %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "investments"); n == nil || n.Value != 30000 {
+		t.Fatalf("investments %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "left_over"); n == nil || n.Value != 150000 {
+		t.Fatalf("left over %+v", sk.Nodes)
+	}
+
+	// Taken out outside Penny: from investments to an expense, left over
+	// as before.
+	b = newBook()
+	b.tx("corrente", "2026-11-27", 200000, "stipendio")
+	b.capital("pensione", "2026-11-10", -80000, "banca")
+	sum = Summarise(b.Data, november)
+	if sum.Income != 200000 || sum.Expenses != 80000 || sum.Invested != -80000 || sum.LeftOver != 200000 {
+		t.Fatalf("%+v", sum)
+	}
+	sk = Cashflow(b.Data, november)
+	if n := nodeBy(sk, "from_investments"); n == nil || n.Value != 80000 {
+		t.Fatalf("from investments %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "group:banca"); n == nil || n.Value != 80000 {
+		t.Fatalf("expense %+v", sk.Nodes)
+	}
+	if n := nodeBy(sk, "left_over"); n == nil || n.Value != 200000 {
+		t.Fatalf("left over %+v", sk.Nodes)
 	}
 }

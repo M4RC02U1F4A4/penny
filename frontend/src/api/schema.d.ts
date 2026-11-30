@@ -1480,10 +1480,10 @@ export interface paths {
          * Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached
          * @description Income and expenses (the `kind` filter and the totals) are what the
          *     reports count: transactions on cash accounts that are not transfer
-         *     legs, and the fee leg of a transfer between two cash accounts (an
-         *     expense). Transactions on investment accounts are part of their
-         *     return and management costs go with the money invested: neither is
-         *     income or expense. `kind=transfer` lists every transfer leg, fee legs
+         *     legs, capital flows (`capital_flow`), and the fee leg of a transfer
+         *     between two cash accounts (an expense). Other transactions on
+         *     investment accounts are part of their return and management costs go
+         *     with the money invested: neither is income or expense. `kind=transfer` lists every transfer leg, fee legs
          *     included; an item's own `kind` is `transfer` for every leg.
          */
         get: {
@@ -2246,15 +2246,18 @@ export interface paths {
         };
         /**
          * Income, expenses net of refunds, invested, put aside and left over in a period
-         * @description Income and expenses are non-transfer transactions on cash accounts plus
-         *     the fees of transfers between two cash accounts, netted per leaf (a
+         * @description Income and expenses are non-transfer transactions on cash accounts,
+         *     capital flows on investment accounts (`capital_flow`) and the fees of
+         *     transfers between two cash accounts, netted per leaf (a
          *     subcategory, a parent's own transactions, a category without
          *     children, the uncategorised): a leaf with a positive net is income, a
          *     negative one an expense. The fees of transfers with an investment are
          *     management costs, investment_fees, whichever account paid them, and
          *     never expenses. Invested is money moved from cash accounts to
          *     investments minus what came back and minus fees paid by investment
-         *     accounts. put_aside = income − expenses; left_over = put_aside −
+         *     accounts, plus capital flows (paid in from outside, or taken out when
+         *     negative): a capital flow changes income or expenses and invested
+         *     alike, so it never changes left_over. put_aside = income − expenses; left_over = put_aside −
          *     invested − investment_fees; the _bp fields are their share of income
          *     in basis points. With by=month, months holds the same summary for
          *     each month of the period.
@@ -2539,8 +2542,11 @@ export interface paths {
         };
         /**
          * Return per investment account and calendar year (Modified Dietz), with management costs beside it
-         * @description An account's opening balance is money paid in on its opening date, in
-         *     the year that holds that date, weighted from the start of that day.
+         * @description Money paid in is the transfer legs to and from the account (and fees
+         *     it paid) plus its capital flows (`capital_flow`); its other
+         *     transactions are gain. An account's opening balance is money paid in
+         *     on its opening date, in the year that holds that date, weighted from
+         *     the start of that day.
          *     The first year starts on the earliest of the opening (when its balance
          *     is not 0), the account's transactions and its valuations.
          */
@@ -2729,7 +2735,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -2901,6 +2907,8 @@ export interface components {
             note: string;
             needs_review: boolean;
             external_id: string | null;
+            /** @description money paid into (positive) or taken out of (negative) an investment account from outside Penny: capital paid in, like a transfer, not gain; income or expense in its category */
+            capital_flow: boolean;
             transfer_id: string | null;
             /** @enum {string|null} */
             leg: "out" | "in" | "fee" | null;
@@ -2926,6 +2934,8 @@ export interface components {
             note?: string;
             needs_review?: boolean;
             external_id?: string | null;
+            /** @description default false; only on an investment account (capital_flow_on_cash_account otherwise). A PATCH turns a movement already recorded into a capital flow, or back */
+            capital_flow?: boolean;
         };
         Transfer: {
             id: string;
@@ -3141,6 +3151,8 @@ export interface components {
                 note?: string;
                 needs_review?: boolean;
                 external_id?: string | null;
+                /** @description left out when false; absent reads as false */
+                capital_flow?: boolean;
             }[];
             transfers: {
                 key: string;
@@ -3416,6 +3428,7 @@ export interface components {
                  *       "note": "",
                  *       "needs_review": false,
                  *       "external_id": null,
+                 *       "capital_flow": false,
                  *       "transfer_id": null,
                  *       "leg": null,
                  *       "kind": "expense",

@@ -100,7 +100,8 @@ point of the product, an API good enough to be the only way in.
   category).
 - Investment returns: what happens inside an investment account
   (dividends, its own fees, taxes) is part of its return and never income
-  or expense; only transfers count as money paid in or taken out. The fee
+  or expense; only transfers, and capital flows from outside Penny
+  (issue #106), count as money paid in or taken out. The fee
   of a transfer to or from an investment is paid and recorded on the cash
   account, is not subtracted from the return, and is shown in a dedicated
   "Spese di gestione" box on the investment page.
@@ -169,7 +170,21 @@ can only point at its owner's account, category and merchant.
 
 - **Transaction**: account, date, signed amount, description, optional
   category, optional merchant, optional note, `needs_review` flag,
-  optional `external_id`.
+  optional `external_id`, `capital_flow` flag.
+- `capital_flow` (issue #106, false by default) marks money paid into an
+  investment account (positive) or taken out of it (negative) from outside
+  Penny, without any cash account of the user: the employer's contribution,
+  the severance pay (TFR) or the member's own contribution withheld from
+  the payslip that reach a pension fund, a redemption paid out elsewhere.
+  It is allowed only on a transaction of an investment account that is not
+  a transfer leg (`capital_flow_on_cash_account` otherwise). It counts as
+  money paid in or taken out, like a transfer leg, for every return, and
+  as income or expense in its category, like a transaction on a cash
+  account; the account's value is the same either way. A PATCH turns a
+  movement already recorded into a capital flow, or back. The interface
+  shows it as a switch in the movement panel ("Versamento esterno" or
+  "Riscatto esterno") and as a tag on the row. Recurring series do not
+  carry it: contributions are recorded by hand (maintainer's choice).
 - `needs_review` marks what a person should look at (shown as "da
   rivedere"). The API sets it on a transaction created without a category,
   a client may set it explicitly, and saving the transaction from the
@@ -265,11 +280,12 @@ all the caller's accounts, archived ones included (see Accounts), unless
 filtered.
 
 - **Income and expenses**: non-transfer transactions on **cash accounts**,
-  plus the fee legs of transfers between two cash accounts, grouped by
+  capital flows on investment accounts (`capital_flow`, issue #106), plus
+  the fee legs of transfers between two cash accounts, grouped by
   category. A management cost of an investment ("Spese di gestione") is
   **not an expense** (maintainer's choice, issue #15): it stays out of the
   expenses, the expenses by category and the monthly trend, and goes with
-  the money invested. Transactions on investment accounts (dividends,
+  the money invested. Other transactions on investment accounts (dividends,
   the account's own fees, taxes withheld) are never income or expense:
   they are part of that account's return. A category's **net** is the sum of its signed
   amounts; a parent's net includes its children's. A category with a
@@ -278,8 +294,11 @@ filtered.
   income. Uncategorised transactions form their own group.
 - **Invested**: the money moved from cash accounts to investments in the
   period, minus what came back: transfer amounts only, minus the fees the
-  investment accounts paid (they are "Spese di gestione"). It is not an
-  expense.
+  investment accounts paid (they are "Spese di gestione"), plus the capital
+  flows (paid in from outside, or taken out when negative). It is not an
+  expense. A capital flow therefore raises income (or expenses) and
+  invested (or lowers it) by the same amount: left over never moves
+  (maintainer's choice, issue #106).
 - **Investment fees**: the management costs of the period, whichever
   account paid them.
 - **Put aside** ("Messo da parte" on Panoramica): income − expenses, with
@@ -310,9 +329,10 @@ filtered.
 - **Investment return** (frame 3), per investment account and per
   calendar year, the current year up to today:
   - net paid in = the amounts transferred into the account minus the
-    amounts transferred out, **transfers only, fees excluded**.
-    Transactions on the account itself (dividends, its own fees, taxes)
-    are not paid in: they are part of the gain (maintainer's choice);
+    amounts transferred out, **transfers only, fees excluded**, plus its
+    capital flows (issue #106). Other transactions on the account itself
+    (dividends, its own fees, taxes) are not paid in: they are part of the
+    gain (maintainer's choice);
   - management costs ("Spese di gestione": the fees of the transfers to
     and from the account) are reported per year and in total next to the
     return, **never subtracted from it** (maintainer's choice);

@@ -32,6 +32,9 @@ type Txn struct {
 	CategoryID *string
 	TransferID *string
 	Leg        string
+	// CapitalFlow is money paid into or taken out of an investment from
+	// outside Penny (see paidIn).
+	CapitalFlow bool
 }
 
 // Transfer is what reports need of a transfer.
@@ -85,17 +88,18 @@ func (d Data) managementCosts() map[string]bool {
 }
 
 // counter says whether a transaction is income or expense: a non-transfer
-// transaction on a cash account, or the fee leg of a transfer between two
-// cash accounts. Transactions on investment accounts are part of their
-// return, and management costs (the fees of transfers with an investment)
-// go with the money invested: neither is income or expense.
+// transaction on a cash account, a capital flow, or the fee leg of a
+// transfer between two cash accounts. Other transactions on investment
+// accounts are part of their return, and management costs (the fees of
+// transfers with an investment) go with the money invested: neither is
+// income or expense.
 func (d Data) counter() func(Txn) bool {
 	kinds, mgmt := d.kinds(), d.managementCosts()
 	return func(t Txn) bool {
 		if t.TransferID != nil {
 			return t.Leg == "fee" && !mgmt[*t.TransferID]
 		}
-		return kinds[t.AccountID] == ledger.Cash
+		return t.CapitalFlow || kinds[t.AccountID] == ledger.Cash
 	}
 }
 
@@ -114,12 +118,21 @@ func investmentFees(d Data, p Period) int64 {
 
 // invested is the money moved from cash accounts into investments in the
 // period, minus what came back, minus the fees investment accounts paid
-// (that money went to management costs, not into the investment). Transfer
-// amounts only: fees paid by cash accounts are management costs too.
+// (that money went to management costs, not into the investment), plus the
+// capital flows (money paid in from outside, counted as income; or taken
+// out, counted as expense). Transfer amounts only: fees paid by cash
+// accounts are management costs too.
 func invested(d Data, p Period, kinds map[string]ledger.Kind) int64 {
 	var total int64
 	for _, t := range d.Transactions {
-		if t.TransferID == nil || !p.has(t.Date) {
+		if !p.has(t.Date) {
+			continue
+		}
+		if t.CapitalFlow {
+			total += t.Amount
+			continue
+		}
+		if t.TransferID == nil {
 			continue
 		}
 		if kinds[t.AccountID] == ledger.Investment && t.Leg == "fee" {

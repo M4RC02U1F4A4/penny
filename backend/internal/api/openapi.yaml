@@ -707,10 +707,10 @@ paths:
       description: |
         Income and expenses (the `kind` filter and the totals) are what the
         reports count: transactions on cash accounts that are not transfer
-        legs, and the fee leg of a transfer between two cash accounts (an
-        expense). Transactions on investment accounts are part of their
-        return and management costs go with the money invested: neither is
-        income or expense. `kind=transfer` lists every transfer leg, fee legs
+        legs, capital flows (`capital_flow`), and the fee leg of a transfer
+        between two cash accounts (an expense). Other transactions on
+        investment accounts are part of their return and management costs go
+        with the money invested: neither is income or expense. `kind=transfer` lists every transfer leg, fee legs
         included; an item's own `kind` is `transfer` for every leg.
       parameters:
         - { name: account, in: query, schema: { type: string } }
@@ -1064,15 +1064,18 @@ paths:
       tags: [reports]
       summary: Income, expenses net of refunds, invested, put aside and left over in a period
       description: |
-        Income and expenses are non-transfer transactions on cash accounts plus
-        the fees of transfers between two cash accounts, netted per leaf (a
+        Income and expenses are non-transfer transactions on cash accounts,
+        capital flows on investment accounts (`capital_flow`) and the fees of
+        transfers between two cash accounts, netted per leaf (a
         subcategory, a parent's own transactions, a category without
         children, the uncategorised): a leaf with a positive net is income, a
         negative one an expense. The fees of transfers with an investment are
         management costs, investment_fees, whichever account paid them, and
         never expenses. Invested is money moved from cash accounts to
         investments minus what came back and minus fees paid by investment
-        accounts. put_aside = income − expenses; left_over = put_aside −
+        accounts, plus capital flows (paid in from outside, or taken out when
+        negative): a capital flow changes income or expenses and invested
+        alike, so it never changes left_over. put_aside = income − expenses; left_over = put_aside −
         invested − investment_fees; the _bp fields are their share of income
         in basis points. With by=month, months holds the same summary for
         each month of the period.
@@ -1239,8 +1242,11 @@ paths:
       tags: [reports]
       summary: Return per investment account and calendar year (Modified Dietz), with management costs beside it
       description: |
-        An account's opening balance is money paid in on its opening date, in
-        the year that holds that date, weighted from the start of that day.
+        Money paid in is the transfer legs to and from the account (and fees
+        it paid) plus its capital flows (`capital_flow`); its other
+        transactions are gain. An account's opening balance is money paid in
+        on its opening date, in the year that holds that date, weighted from
+        the start of that day.
         The first year starts on the earliest of the opening (when its balance
         is not 0), the account's transactions and its valuations.
       parameters:
@@ -1438,7 +1444,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Transaction" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, capital_flow: false, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
     Transfer:
       description: A transfer
       content:
@@ -1491,6 +1497,7 @@ components:
             - account_in_use
             - account_kind_locked
             - valuation_on_cash_account
+            - capital_flow_on_cash_account
             - valuation_date_taken
             - category_depth_exceeded
             - system_category_locked
@@ -1680,7 +1687,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, transfer_id, leg, kind, created_at, updated_at]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, transfer_id, leg, kind, created_at, updated_at]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -1693,6 +1700,9 @@ components:
         note: { type: string }
         needs_review: { type: boolean }
         external_id: { type: [string, "null"] }
+        capital_flow:
+          type: boolean
+          description: "money paid into (positive) or taken out of (negative) an investment account from outside Penny: capital paid in, like a transfer, not gain; income or expense in its category"
         transfer_id: { type: [string, "null"] }
         leg: { type: [string, "null"], enum: [out, in, fee, null] }
         kind: { type: string, enum: [expense, income, transfer] }
@@ -1713,6 +1723,9 @@ components:
         note: { type: string, maxLength: 2000 }
         needs_review: { type: boolean }
         external_id: { type: [string, "null"], maxLength: 200 }
+        capital_flow:
+          type: boolean
+          description: "default false; only on an investment account (capital_flow_on_cash_account otherwise). A PATCH turns a movement already recorded into a capital flow, or back"
     Transfer:
       type: object
       required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]
@@ -1910,6 +1923,7 @@ components:
               note: { type: string }
               needs_review: { type: boolean }
               external_id: { type: [string, "null"] }
+              capital_flow: { type: boolean, description: "left out when false; absent reads as false" }
         transfers:
           type: array
           items:

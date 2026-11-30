@@ -108,6 +108,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [category, setCategory] = useState(tx?.category_id ?? '')
   const [merchant, setMerchant] = useState(tx?.merchant_name ?? '')
   const [note, setNote] = useState(tr?.note ?? tx?.note ?? '')
+  const [capital, setCapital] = useState(tx?.capital_flow ?? false)
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
@@ -146,6 +147,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       }
       return tr ? writes.updateTransfer({ id: tr.id, ...body }) : writes.createTransfer(body)
     }
+    const invest = allAccounts.find((a) => a.id === account)?.kind === 'investment'
     const body = {
       account_id: account,
       date,
@@ -154,6 +156,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       category_id: category || null,
       note,
       needs_review: false,
+      capital_flow: invest && capital,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
@@ -178,7 +181,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'merchant', 'category_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
@@ -293,6 +296,16 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
+            {fromAcc?.kind === 'investment' && (
+              <label className="toggle-row capital-row">
+                <input type="checkbox" role="switch" className="switch" checked={capital} onChange={(e) => setCapital(e.target.checked)} />
+                <span>
+                  <b>{kind === 'expense' ? it.form.capitalOut : it.form.capitalIn}</b>
+                  <small className="muted">{kind === 'expense' ? it.form.capitalOutHelp : it.form.capitalInHelp}</small>
+                  {fieldErr('capital_flow') && <span className="field-error">{fieldErr('capital_flow')}</span>}
+                </span>
+              </label>
+            )}
             <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
               <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>

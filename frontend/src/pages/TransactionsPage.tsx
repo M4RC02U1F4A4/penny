@@ -144,6 +144,7 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
       <span className="tx-main">
         <b>
           <span className="tx-title">{title}</span>
+          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? it.tx.capitalOut : it.tx.capitalIn}</span>}
           {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
         </b>
         {subtitle && <small className="d-only">{subtitle}</small>}

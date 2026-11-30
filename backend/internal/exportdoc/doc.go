@@ -91,6 +91,9 @@ type Transaction struct {
 	Note        string     `json:"note"`
 	NeedsReview bool       `json:"needs_review"`
 	ExternalID  *string    `json:"external_id"`
+	// CapitalFlow is left out when false, so a document without capital
+	// flows reads as one written before they existed.
+	CapitalFlow bool `json:"capital_flow,omitempty"`
 }
 
 type Transfer struct {

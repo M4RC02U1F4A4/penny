@@ -40,12 +40,13 @@ type AccountReturn struct {
 	Total     TotalReturn  `json:"total"`
 }
 
-// paidIn: the money that crossed the account's border through transfers.
-// Transfer legs in and out count, and so does a fee the account itself
-// paid (money taken out to pay a cost, so the fee never lowers the gain).
-// Transactions on the account (dividends, its own fees, taxes) are not
-// paid in: they are the gain.
-func paidIn(t Txn) bool { return t.TransferID != nil }
+// paidIn: the money that crossed the account's border, through transfers
+// or from outside Penny. Transfer legs in and out count, and so does a fee
+// the account itself paid (money taken out to pay a cost, so the fee never
+// lowers the gain), and so do capital flows (contributions paid in, or
+// redemptions paid out, outside Penny). Other transactions on the account
+// (dividends, its own fees, taxes) are not paid in: they are the gain.
+func paidIn(t Txn) bool { return t.TransferID != nil || t.CapitalFlow }
 
 // Returns computes the yearly returns of an investment account with the
 // Modified Dietz method, up to today.

@@ -17,10 +17,13 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
   const current = investments.find((a) => a.id === accountId) ?? account
   const [date, setDate] = useState(today())
   // The comparison is with the last valuation before the chosen date, and
-  // the money moved in or out between the two (newest valuation first).
+  // the money moved in or out between the two (newest valuation first):
+  // transfer legs and capital flows.
   const last = useValuations(accountId || undefined).data?.find((v) => v.date < date)
-  const after = useTransactions({ account: accountId, kind: 'transfer', from: last ? addDays(last.date, 1) : undefined, to: date }, 200, !!last && !!date)
-  const flows = last ? (after.data?.pages.flatMap((p) => p.items) ?? []).reduce((s, t) => s + t.amount, 0) : 0
+  const after = useTransactions({ account: accountId, from: last ? addDays(last.date, 1) : undefined, to: date }, 200, !!last && !!date)
+  const flows = last
+    ? (after.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => t.transfer_id !== null || t.capital_flow).reduce((s, t) => s + t.amount, 0)
+    : 0
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const save = useWrite(writes.createValuation)
