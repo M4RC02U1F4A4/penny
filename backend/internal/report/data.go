@@ -22,6 +22,8 @@ type Account struct {
 type Category struct {
 	ID       string
 	ParentID *string
+	// SystemKey names a system category (ledger keys), empty otherwise.
+	SystemKey string
 }
 
 // Txn is a transaction or a transfer leg ("out", "in", "fee").

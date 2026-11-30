@@ -27,6 +27,7 @@ function combine(rs: AccountReturn[]): AccountReturn {
       cur.end_value += y.end_value
       cur.gain += y.gain
       cur.fees += y.fees
+      cur.cashback += y.cashback
       cur.last_valuation = !cur.last_valuation || (y.last_valuation && y.last_valuation > cur.last_valuation) ? y.last_valuation : cur.last_valuation
     }
   }
@@ -36,9 +37,10 @@ function combine(rs: AccountReturn[]): AccountReturn {
       value: t.value + r.total.value,
       gain: t.gain + r.total.gain,
       fees: t.fees + r.total.fees,
+      cashback: t.cashback + r.total.cashback,
       return_bp: null as number | null,
     }),
-    { net_paid_in: 0, value: 0, gain: 0, fees: 0, return_bp: null as number | null },
+    { net_paid_in: 0, value: 0, gain: 0, fees: 0, cashback: 0, return_bp: null as number | null },
   )
   total.return_bp = total.net_paid_in > 0 ? Math.round((total.gain / total.net_paid_in) * 10000) : null
   return { account_id: '', years: [...years.values()].sort((a, b) => a.year - b.year), total }
@@ -111,6 +113,7 @@ export function InvestmentsPage() {
                   <div className="lbl">{it.investments.paidIn}</div>
                   <div className="big num">{formatCents(r.total.net_paid_in, { currency: true })}</div>
                   <div className="small muted">{first && it.investments.paidInSince(shortMonth(first.from, true))}</div>
+                  {r.total.cashback > 0 && <div className="small muted">{it.investments.ofWhichCashback(formatCents(r.total.cashback))}</div>}
                 </div>
                 <div className="card">
                   <div className="lbl">{it.investments.totalGain}</div>

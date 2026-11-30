@@ -326,6 +326,12 @@ export function AccountPage() {
               <>
                 <dt>{it.accountPage.paidIn}</dt>
                 <dd className="num">{formatMaybe(returns?.total.net_paid_in, { currency: true })}</dd>
+                {(returns?.total.cashback ?? 0) > 0 && (
+                  <>
+                    <dt className="sub">{it.accountPage.ofWhichCashback}</dt>
+                    <dd className="num sub">{formatCents(returns!.total.cashback, { currency: true })}</dd>
+                  </>
+                )}
                 <dt>{it.accountPage.gain}</dt>
                 <dd className={`num ${(returns?.total.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatMaybe(returns?.total.gain, { sign: true, currency: true })}</dd>
               </>

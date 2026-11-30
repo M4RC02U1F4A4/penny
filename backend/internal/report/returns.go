@@ -23,6 +23,8 @@ type YearReturn struct {
 	// LastValuation is the valuation the end value rests on: the year a
 	// gain lands in follows the valuations.
 	LastValuation *civil.Date `json:"last_valuation"`
+	// Cashback is the part of NetPaidIn that is cashback (issue #118).
+	Cashback int64 `json:"cashback"`
 }
 
 // TotalReturn is the account's whole life.
@@ -32,6 +34,7 @@ type TotalReturn struct {
 	Gain      int64 `json:"gain"`
 	ReturnBP  *int  `json:"return_bp"`
 	Fees      int64 `json:"fees"`
+	Cashback  int64 `json:"cashback"`
 }
 
 // AccountReturn is the return of one investment account.
@@ -94,6 +97,24 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 		return f
 	}
 
+	// Cashback paid into the account (issue #118): its capital flows in the
+	// system category Cashback, a part of the money paid in.
+	cashbackCat := map[string]bool{}
+	for _, c := range d.Categories {
+		if c.SystemKey == ledger.KeyCashback {
+			cashbackCat[c.ID] = true
+		}
+	}
+	cashbackIn := func(p Period) int64 {
+		var sum int64
+		for _, t := range d.Transactions {
+			if t.AccountID == accountID && t.CapitalFlow && t.CategoryID != nil && cashbackCat[*t.CategoryID] && p.has(t.Date) && t.Date <= today {
+				sum += t.Amount
+			}
+		}
+		return sum
+	}
+
 	start, found := h.acc.OpeningDate, h.acc.OpeningBalance != 0
 	first := func(day civil.Date) {
 		if !found || day < start {
@@ -116,12 +137,12 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 		r := h.dietz(flows, Period{S, E})
 		out.Years = append(out.Years, YearReturn{
 			Year: year, From: S, To: E, StartValue: r.v0, NetPaidIn: r.paid, EndValue: r.end, Gain: r.gain,
-			ReturnBP: r.bp, Fees: feesIn(Period{S, E}), LastValuation: r.last,
+			ReturnBP: r.bp, Fees: feesIn(Period{S, E}), LastValuation: r.last, Cashback: cashbackIn(Period{S, E}),
 		})
 	}
 
 	value, _ := h.value(today)
-	total := TotalReturn{Value: value, Fees: feesIn(Period{start, today})}
+	total := TotalReturn{Value: value, Fees: feesIn(Period{start, today}), Cashback: cashbackIn(Period{start, today})}
 	if h.acc.OpeningDate <= today {
 		total.NetPaidIn = h.acc.OpeningBalance
 	}

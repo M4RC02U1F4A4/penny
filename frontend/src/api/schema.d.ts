@@ -2592,6 +2592,8 @@ export interface paths {
                                     fees?: number;
                                     /** Format: date */
                                     last_valuation?: string | null;
+                                    /** @description the part of net_paid_in that is cashback: capital flows in the system category Cashback */
+                                    cashback?: number;
                                 }[];
                                 total?: {
                                     net_paid_in?: number;
@@ -2599,6 +2601,8 @@ export interface paths {
                                     gain?: number;
                                     return_bp?: number | null;
                                     fees?: number;
+                                    /** @description the part of net_paid_in that is cashback */
+                                    cashback?: number;
                                 };
                             }[];
                         };

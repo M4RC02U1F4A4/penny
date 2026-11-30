@@ -79,10 +79,12 @@ export interface YearReturn {
   return_bp: number | null
   fees: number
   last_valuation: string | null
+  /** The part of net_paid_in that is cashback (issue #118). */
+  cashback: number
 }
 
 export interface AccountReturn {
   account_id: string
   years: YearReturn[]
-  total: { net_paid_in: number; value: number; gain: number; return_bp: number | null; fees: number }
+  total: { net_paid_in: number; value: number; gain: number; return_bp: number | null; fees: number; cashback: number }
 }

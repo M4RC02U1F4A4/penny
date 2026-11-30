@@ -1285,6 +1285,7 @@ paths:
                               return_bp: { type: [integer, "null"] }
                               fees: { type: integer, description: "management costs of the year: fees of transfers with the account and transactions naming it as fee_cost_account_id; never subtracted from the return" }
                               last_valuation: { type: [string, "null"], format: date }
+                              cashback: { type: integer, description: "the part of net_paid_in that is cashback: capital flows in the system category Cashback" }
                         total:
                           type: object
                           properties:
@@ -1293,6 +1294,7 @@ paths:
                             gain: { type: integer }
                             return_bp: { type: [integer, "null"] }
                             fees: { type: integer }
+                            cashback: { type: integer, description: "the part of net_paid_in that is cashback" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
   /export:

@@ -26,11 +26,11 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 
 		d.Categories, err = queryAll(ctx, tx, func(row scanner) (report.Category, error) {
 			var c report.Category
-			var parent sql.NullString
-			err := row.Scan(&c.ID, &parent)
-			c.ParentID = strPtr(parent)
+			var parent, system sql.NullString
+			err := row.Scan(&c.ID, &parent, &system)
+			c.ParentID, c.SystemKey = strPtr(parent), system.String
 			return c, err
-		}, `SELECT id, parent_id FROM categories WHERE user_id = $1`, userID)
+		}, `SELECT id, parent_id, system_key FROM categories WHERE user_id = $1`, userID)
 		if err != nil {
 			return err
 		}

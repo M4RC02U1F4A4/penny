@@ -864,3 +864,15 @@ func TestCostOnCashAccountInFees(t *testing.T) {
 		t.Fatalf("%+v", r.Total)
 	}
 }
+
+func TestCashbackPartOfPaidIn(t *testing.T) {
+	b := investmentBook("2026-01-01", 0)
+	b.Categories = append(b.Categories, Category{ID: "cb", SystemKey: ledger.KeyCashback})
+	b.transfer("corrente", "titoli", "2026-02-01", 150000, 0, "", "", "")
+	b.capital("titoli", "2026-03-01", 1240, "cb")
+	b.capital("titoli", "2026-04-01", 5000, "stipendio") // a contribution, not cashback
+	r := Returns(b.Data, "titoli", d("2026-11-30"))
+	if r.Total.NetPaidIn != 156240 || r.Total.Cashback != 1240 || r.Years[0].Cashback != 1240 {
+		t.Fatalf("%+v %+v", r.Total, r.Years[0])
+	}
+}
