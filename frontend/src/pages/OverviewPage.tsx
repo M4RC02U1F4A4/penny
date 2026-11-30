@@ -12,11 +12,11 @@ import { Page } from './panels'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
 import { accountName } from '../lib/accounts'
-import { addMonths, endOfMonth, formatShortDay, relativeDay, today } from '../lib/dates'
+import { formatLong, formatShortDay, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
 import { withFeesUnderTransfers } from './TransactionsPage'
-import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
+import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/overview.css'
 
 function NetWorthCard() {
@@ -26,10 +26,11 @@ function NetWorthCard() {
   const win = chartWindow(range, now, first)
   const chart = useNetWorth({ from: win.from, to: win.to })
   const points = chart.data ?? []
-  const prevEnd = endOfMonth(addMonths(now, -1))
-  const before = useNetWorth({ from: prevEnd, to: prevEnd }).data?.[0]?.value
-  // The headline is always today's net worth, whatever period the chart shows.
-  const headline = useNetWorth({ from: now, to: now })
+  // The headline and its change follow the chart's period (issue #108).
+  const change = chartChange(range, now, first)
+  const base = change.base ?? change.at
+  const before = useNetWorth({ from: base, to: base }, undefined, change.base !== null).data?.[0]?.value
+  const headline = useNetWorth({ from: change.at, to: change.at })
   const current = headline.data?.[0]?.value
   const delta = before === undefined || current === undefined ? 0 : current - before
   const bp = before ? Math.round((delta / Math.abs(before)) * 10000) : null
@@ -37,14 +38,17 @@ function NetWorthCard() {
     <div className="card nw">
       <div className="nw-hd">
         <div>
-          <div className="lbl">{it.overview.netWorth}</div>
+          <div className="lbl">
+            {it.overview.netWorth}
+            {change.past && ` ${it.chartRange.at(formatLong(change.at))}`}
+          </div>
           <div className="big num">{formatMaybe(current, { currency: true })}</div>
-          {before !== undefined && current !== undefined && (
+          {change.base !== null && before !== undefined && current !== undefined && (
             <div className="nw-delta">
               <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>
                 {formatCents(delta, { sign: true, currency: true })} ({formatBP(bp, { sign: true })})
               </span>{' '}
-              <span className="muted">{it.overview.comparedTo(it.time.endOf(monthName(prevEnd)))}</span>
+              <span className="muted">{change.label}</span>
             </div>
           )}
         </div>
@@ -57,10 +61,6 @@ function NetWorthCard() {
       )}
     </div>
   )
-}
-
-function monthName(date: string): string {
-  return periodLabel({ kind: 'month', value: date.slice(0, 7) }).split(' ')[0]!.toLowerCase()
 }
 
 function MonthCard() {

@@ -344,6 +344,18 @@ filtered.
   frontend only draws them.
 - **Net worth over time**: the sum of all account values, sampled per day,
   week or month depending on the range.
+- **The headline and its change follow the chart's period** (issue #108,
+  maintainer's choices), on Panoramica and on an account's page alike.
+  The headline is the value at the end of the window: today, or 31
+  December of a past year ("Patrimonio netto al 31 dicembre 2025"). The
+  change is that value minus the value on the day before the window
+  starts, labelled by that day: "rispetto a fine 2025" for a year,
+  "rispetto a 30 giorni fa", "6 mesi fa", "fine novembre 2025" for the
+  last 12 months. When the window starts before the first opening (the
+  first account's on Panoramica, the account's own on its page), and
+  always for "Tutto", there is nothing to compare with and no change is
+  shown. An investment account's page keeps, for the current period, the
+  note on its last valuation instead of the change.
 - **Investment return** (frame 3), per investment account and per
   calendar year, the current year up to today:
   - net paid in = the amounts transferred into the account minus the

@@ -11,13 +11,13 @@ import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
 import { accountName } from '../lib/accounts'
-import { addMonths, endOfMonth, formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
+import { formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
 import { withFeesUnderTransfers, type ListRow } from './TransactionsPage'
-import { ChartRangePicker, axisLabels, chartWindow, useChartRange } from '../components/ChartRange'
+import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/account.css'
 
 /** A movement of the account as one line. A transfer's fee paid by this
@@ -187,8 +187,11 @@ export function AccountPage() {
   const [range, setRange] = useChartRange(now)
   const win = chartWindow(range, now, account?.opening_date)
   const points = useNetWorth({ from: win.from, to: win.to }, id).data ?? []
-  const prevEnd = endOfMonth(addMonths(now, -1))
-  const before = useNetWorth({ from: prevEnd, to: prevEnd }, id).data?.[0]?.value
+  // The headline and its change follow the chart's period (issue #108).
+  const change = chartChange(range, now, account?.opening_date)
+  const base = change.base ?? change.at
+  const before = useNetWorth({ from: base, to: base }, id, change.base !== null).data?.[0]?.value
+  const atEnd = useNetWorth({ from: change.at, to: change.at }, id, change.past).data?.[0]?.value
   const query = useTransactions({ account: id }, 100)
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const count = query.data?.pages[0]?.totals.count
@@ -216,7 +219,8 @@ export function AccountPage() {
     d.total += l.t.amount
   }
   const seriesCount = series.filter((s) => [s.account_id, s.to_account_id].includes(account.id)).length
-  const delta = before === undefined ? null : account.balance - before
+  const value = change.past ? atEnd : account.balance
+  const delta = change.base === null || before === undefined || value === undefined ? null : value - before
   const open = (t: Transaction) => openTx(t)
 
   return (
@@ -263,10 +267,16 @@ export function AccountPage() {
         <div className={`card nw ${invest ? 'invest' : 'cash'}`}>
           <div className="nw-hd">
             <div>
-              <div className="lbl">{invest ? it.accountPage.valueToday : it.accountPage.balanceToday}</div>
-              <div className={`big num ${account.balance < 0 ? 'down' : ''}`}>{formatCents(account.balance, { currency: true })}</div>
+              <div className="lbl">
+                {change.past
+                  ? (invest ? it.accountPage.valueAt : it.accountPage.balanceAt)(formatLong(change.at))
+                  : invest
+                    ? it.accountPage.valueToday
+                    : it.accountPage.balanceToday}
+              </div>
+              <div className={`big num ${(value ?? 0) < 0 ? 'down' : ''}`}>{formatMaybe(value, { currency: true })}</div>
               <div className="nw-delta">
-                {invest ? (
+                {invest && !change.past ? (
                   <span className="muted">
                     {account.last_valuation_date
                       ? `${it.accountPage.valuationOf(formatLong(account.last_valuation_date).split(' ').slice(0, 2).join(' '))} · ${
@@ -278,7 +288,7 @@ export function AccountPage() {
                   delta !== null && (
                     <>
                       <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>{formatCents(delta, { sign: true, currency: true })}</span>{' '}
-                      <span className="muted">{it.overview.comparedTo(it.time.endOf(formatLong(prevEnd).split(' ')[1]!))}</span>
+                      <span className="muted">{change.label}</span>
                     </>
                   )
                 )}

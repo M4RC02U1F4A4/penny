@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Calendar, Check, ChevronDown } from 'lucide-react'
 import { it } from '../i18n/it'
-import { addDays, addMonths, daysBetween, formatDayMonth, shortMonth, startOfMonth } from '../lib/dates'
+import { addDays, addMonths, daysBetween, formatDayMonth, formatLong, shortMonth, startOfMonth } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
 /** The period of a net worth chart (issue #19): a rolling window, a whole
@@ -22,6 +22,30 @@ export function chartWindow(r: ChartRange, now: string, first?: string): { from:
   const from =
     r === 'd30' ? addDays(now, -29) : r === 'm6' ? addMonths(now, -6) : r === 'm12' ? addMonths(startOfMonth(now), -11) : (first ?? addMonths(now, -12))
   return { from: from < now ? from : addDays(now, -1), to: now, axisTo: now }
+}
+
+/** The headline and its change for a chart period (issue #108): the value
+ * at `at` (the end of the window: today, or 31 December of a past year)
+ * against the value at `base`, the day before the window starts. `base` is
+ * null when the window starts before `first` (the first opening): there is
+ * nothing to compare with, so no change is shown. `label` names `base`. */
+export interface ChartChange {
+  at: string
+  past: boolean
+  base: string | null
+  label: string
+}
+
+export function chartChange(r: ChartRange, now: string, first?: string): ChartChange {
+  const win = chartWindow(r, now, first)
+  const day = addDays(win.from, -1)
+  const base = r === 'all' || (first !== undefined && day < first) ? null : day
+  const when = r.startsWith('y')
+    ? it.time.endOf(String(Number(r.slice(1)) - 1))
+    : r === 'm12'
+      ? it.time.endOf(formatLong(day).split(' ').slice(1).join(' '))
+      : it.chartRange.ago[r] ?? ''
+  return { at: win.to, past: win.to < now, base, label: it.overview.comparedTo(when) }
 }
 
 export function chartRangeLabel(r: ChartRange): string {

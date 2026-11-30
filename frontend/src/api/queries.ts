@@ -129,9 +129,10 @@ export const useCategoryReport = (p: Period, by?: 'month' | 'year') =>
     queryFn: () => get<{ items: CategoryRow[] }>('/reports/categories' + qs({ ...p, by })).then((r) => r.items),
   })
 
-export const useNetWorth = (p: Period, account?: string) =>
+export const useNetWorth = (p: Period, account?: string, enabled = true) =>
   useQuery({
     queryKey: ['reports', 'net-worth', p, account],
+    enabled,
     queryFn: () => get<{ items: Point[] }>('/reports/net-worth' + qs({ ...p, account })).then((r) => r.items),
   })
 

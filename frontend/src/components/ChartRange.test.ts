@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axisLabels, chartWindow } from './ChartRange'
+import { axisLabels, chartChange, chartWindow } from './ChartRange'
 
 describe('chartWindow', () => {
   const now = '2026-11-30'
@@ -26,5 +26,26 @@ describe('axisLabels', () => {
     expect(axisLabels('2026-01-01', '2026-12-31')[3]).toBe('ott')
     // twelve months from December: quarters fall on 1 Mar, 31 May, 30 Aug
     expect(axisLabels('2025-12-01', '2026-11-30')).toEqual(['dic 2025', 'mar', 'giu', 'set', 'nov 2026'])
+  })
+})
+
+describe('chartChange', () => {
+  const now = '2026-11-30'
+  const first = '2024-03-15'
+  it('compares the current year with the end of the previous one, up to today', () => {
+    expect(chartChange('y2026', now, first)).toEqual({ at: '2026-11-30', past: false, base: '2025-12-31', label: 'rispetto a fine 2025' })
+  })
+  it('gives a past year at its end, against the end of the year before', () => {
+    expect(chartChange('y2025', now, first)).toEqual({ at: '2025-12-31', past: true, base: '2024-12-31', label: 'rispetto a fine 2024' })
+  })
+  it('compares a rolling window with the day before it starts', () => {
+    expect(chartChange('d30', now, first)).toMatchObject({ at: now, past: false, base: '2026-10-31', label: 'rispetto a 30 giorni fa' })
+    expect(chartChange('m6', now, first)).toMatchObject({ base: '2026-05-29', label: 'rispetto a 6 mesi fa' })
+    expect(chartChange('m12', now, first)).toMatchObject({ base: '2025-11-30', label: 'rispetto a fine novembre 2025' })
+  })
+  it('shows no change when the window starts before the first opening', () => {
+    expect(chartChange('y2024', now, first).base).toBeNull()
+    expect(chartChange('m12', now, '2026-01-01').base).toBeNull()
+    expect(chartChange('all', now, first).base).toBeNull()
   })
 })

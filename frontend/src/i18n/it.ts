@@ -60,6 +60,8 @@ export const it = {
     wholeYear: 'Anno intero',
     untilToday: 'gen – oggi',
     allHint: 'dal primo conto',
+    ago: { d30: '30 giorni fa', m6: '6 mesi fa' } as Record<string, string>,
+    at: (date: string) => `al ${date}`,
   },
   tx: {
     account: 'Conto',
@@ -437,6 +439,8 @@ export const it = {
     unarchive: 'Riattiva',
     balanceToday: 'Saldo di oggi',
     valueToday: 'Valore di oggi',
+    balanceAt: (date: string) => `Saldo al ${date}`,
+    valueAt: (date: string) => `Valore al ${date}`,
     valuationLegend: 'valutazione',
     valuationOf: (d: string) => `valutazione del ${d}`,
     noMovesAfter: 'nessun movimento dopo',
