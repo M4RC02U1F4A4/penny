@@ -9,7 +9,10 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
-.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+/* Amounts in Geist Mono (frame 1b), except the big figures of the cards,
+   which stay in Geist like the rest of the headings. */
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; letter-spacing: -0.01em; }
+.big, .big .num, .big.num { font-family: var(--font); letter-spacing: -0.02em; }
 .up { color: var(--green); }
 .down { color: var(--red); }
 .muted { color: var(--s); }
