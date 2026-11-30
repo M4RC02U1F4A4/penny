@@ -64,8 +64,10 @@ type api struct {
 	// guessing from many addresses.
 	loginUser    *ratelimit.Limiter
 	loginUserAny *ratelimit.Limiter
-	// loginUnknown counts failures on usernames that do not exist.
-	loginUnknown *ratelimit.Limiter
+	// loginUnknown and loginUnknownAny do the same for usernames that do
+	// not exist, so both cases answer 429 at the same counts.
+	loginUnknown    *ratelimit.Limiter
+	loginUnknownAny *ratelimit.Limiter
 
 	mux    *http.ServeMux
 	routes []Route
@@ -95,16 +97,17 @@ func build(o Options) *api {
 		o.Version = "dev"
 	}
 	a := &api{
-		store:        o.Store,
-		cfg:          o.Config,
-		log:          o.Logger,
-		now:          o.Now,
-		version:      o.Version,
-		loginIP:      ratelimit.New(loginPerIP, loginIPWindow, o.Now),
-		loginUser:    ratelimit.New(loginFailures, loginUserWindow, o.Now),
-		loginUserAny: ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
-		loginUnknown: ratelimit.New(loginFailures, loginUserWindow, o.Now),
-		mux:          http.NewServeMux(),
+		store:           o.Store,
+		cfg:             o.Config,
+		log:             o.Logger,
+		now:             o.Now,
+		version:         o.Version,
+		loginIP:         ratelimit.New(loginPerIP, loginIPWindow, o.Now),
+		loginUser:       ratelimit.New(loginFailures, loginUserWindow, o.Now),
+		loginUserAny:    ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
+		loginUnknown:    ratelimit.New(loginFailures, loginUserWindow, o.Now),
+		loginUnknownAny: ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
+		mux:             http.NewServeMux(),
 	}
 	a.registerRoutes()
 	a.mux.HandleFunc("GET /healthz", a.health)

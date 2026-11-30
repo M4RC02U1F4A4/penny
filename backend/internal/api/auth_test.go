@@ -218,20 +218,7 @@ func TestLoginLockoutIsPerAddress(t *testing.T) {
 	ts := newTestServer(t)
 	ts.register("alice")
 	ts.api.cfg.ClientIPHeader = "X-Forwarded-For"
-	login := func(from, password string) int {
-		t.Helper()
-		body := strings.NewReader(`{"username":"alice","password":"` + password + `"}`)
-		req, _ := http.NewRequest(http.MethodPost, ts.srv.URL+"/api/v1/auth/login", body)
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Origin", ts.srv.URL)
-		req.Header.Set("X-Forwarded-For", from)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		return res.StatusCode
-	}
+	login := func(from, password string) int { return loginFrom(t, ts, from, "alice", password) }
 	for i := range loginFailures {
 		if got := login("203.0.113.7", "sbagliata!!"); got != http.StatusUnauthorized {
 			t.Fatalf("attempt %d: %d", i, got)
@@ -243,4 +230,41 @@ func TestLoginLockoutIsPerAddress(t *testing.T) {
 	if got := login("198.51.100.4", testPassword); got != http.StatusOK {
 		t.Fatalf("the user's own address: %d", got)
 	}
+}
+
+// Issue #23: an unknown name reaches 429 at the same counts as an existing
+// user, so the limit does not tell which names exist.
+func TestLoginLimitsSameForUnknownNames(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	ts.api.cfg.ClientIPHeader = "X-Forwarded-For"
+	for _, name := range []string{"alice", "nessuno"} {
+		for i := range loginFailures {
+			if got := loginFrom(t, ts, "203.0.113.9", name, "sbagliata!!"); got != http.StatusUnauthorized {
+				t.Fatalf("%s attempt %d: %d", name, i, got)
+			}
+		}
+		if got := loginFrom(t, ts, "203.0.113.9", name, "sbagliata!!"); got != http.StatusTooManyRequests {
+			t.Fatalf("%s 6th: %d", name, got)
+		}
+		if got := loginFrom(t, ts, "198.51.100.9", name, "sbagliata!!"); got != http.StatusUnauthorized {
+			t.Fatalf("%s from another address: %d", name, got)
+		}
+		ts.clock.Advance(time.Minute) // stay under the per-address limit
+	}
+}
+
+func loginFrom(t *testing.T, ts *testServer, from, username, password string) int {
+	t.Helper()
+	body := strings.NewReader(`{"username":"` + username + `","password":"` + password + `"}`)
+	req, _ := http.NewRequest(http.MethodPost, ts.srv.URL+"/api/v1/auth/login", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", ts.srv.URL)
+	req.Header.Set("X-Forwarded-For", from)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res.StatusCode
 }

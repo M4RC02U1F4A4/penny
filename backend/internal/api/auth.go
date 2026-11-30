@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/auth"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ratelimit"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
@@ -135,16 +137,22 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	// Failures count per existing user and client address, with a looser
-	// cap per user (issue #23: a stranger cannot lock a user out), and per
-	// unknown name, by its hash so a long name costs nothing to remember.
-	// Both answer the same way, so the limit says nothing about which names
-	// exist. A slot is reserved before the password is checked and given
-	// back on success: parallel attempts cannot exceed the limit.
+	// Failures count per user and client address (issue #23: a stranger
+	// cannot lock a user out), with a looser cap per user against guessing
+	// from many addresses. The cap is checked first, so once it is reached
+	// no new per-address key is made: the keys stay bounded by the users.
+	// Unknown names go through two limiters of their own with the same
+	// counts, keyed by the name's hash so a long name costs nothing to
+	// remember: both cases answer the same way at the same moment, and the
+	// limit says nothing about which names exist. A slot is reserved
+	// before the password is checked and given back on success: parallel
+	// attempts cannot exceed the limit.
+	addr := a.clientAddress(r)
 	u, err := a.store.UserByUsername(r.Context(), b.Username)
 	if errors.Is(err, store.ErrNotFound) {
 		sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(b.Username))))
-		if ok, after := a.loginUnknown.Allow(hex.EncodeToString(sum[:])); !ok {
+		name := hex.EncodeToString(sum[:])
+		if ok, after := reserve(a.loginUnknownAny, name, a.loginUnknown, name+"|"+addr); !ok {
 			return rateLimited(after)
 		}
 		auth.DummyVerify(b.Password)
@@ -153,12 +161,8 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err != nil {
 		return err
 	}
-	userKey := u.ID + "|" + a.clientAddress(r)
-	if ok, after := a.loginUser.Allow(userKey); !ok {
-		return rateLimited(after)
-	}
-	if ok, after := a.loginUserAny.Allow(u.ID); !ok {
-		a.loginUser.Release(userKey)
+	userKey := u.ID + "|" + addr
+	if ok, after := reserve(a.loginUserAny, u.ID, a.loginUser, userKey); !ok {
 		return rateLimited(after)
 	}
 	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
@@ -182,6 +186,19 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	}
 	writeJSON(w, http.StatusOK, u)
 	return nil
+}
+
+// reserve takes a slot in the overall limiter, then in the per-address one,
+// giving the first back when the second refuses.
+func reserve(all *ratelimit.Limiter, allKey string, one *ratelimit.Limiter, oneKey string) (bool, time.Duration) {
+	if ok, after := all.Allow(allKey); !ok {
+		return false, after
+	}
+	if ok, after := one.Allow(oneKey); !ok {
+		all.Release(allKey)
+		return false, after
+	}
+	return true, 0
 }
 
 func (a *api) logout(w http.ResponseWriter, r *http.Request, c *Caller) error {
