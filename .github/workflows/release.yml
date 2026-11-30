@@ -4,8 +4,9 @@
 #      CHANGE footer: major, feat: minor, anything else: patch — see
 #      .github/scripts/next-version.sh), and what changed since the previous
 #      release;
-#   2. run the tests of what changed (verify-backend.yml, verify-frontend.yml):
-#      a red suite stops here and nothing is published;
+#   2. run the tests of what changed (verify-backend.yml, verify-frontend.yml)
+#      and, always, the Gitleaks scan (verify-secrets.yml): a red suite or a
+#      finding stops here and nothing is published;
 #   3. build the image for linux/amd64 and linux/arm64 in one job (the
 #      Dockerfile cross-compiles: no emulation), push it by digest, and run
 #      the amd64 one the way production does (smoke-test.sh) — when nothing
@@ -153,11 +154,21 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify-frontend.yml
 
+  # Always, whatever changed: a commit with a secret or with something shaped
+  # like real financial data is never released, not even as a retag.
+  verify-secrets:
+    name: Verify secrets
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-secrets.yml
+
   # One gate for build AND publish: a retag-only release (nothing rebuilt)
   # still waits for the tests that ran.
   verified:
     name: Tests passed
-    needs: [version, verify-backend, verify-frontend]
+    needs: [version, verify-backend, verify-frontend, verify-secrets]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: ubuntu-24.04
     steps:
