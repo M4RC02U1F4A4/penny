@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,6 +78,88 @@ func migrate(ctx context.Context, db *sql.DB) (int, error) {
 		}
 	}
 	return applied, nil
+}
+
+// keepCopies is how many copies taken before migrating stay next to the
+// database.
+const keepCopies = 3
+
+// copyBeforeMigrating writes a copy of the database at path, next to it, as
+// penny-pre-<schema version>.db, when it has a schema and migrations are
+// pending, then keeps only the keepCopies most recent copies. A copy of
+// that version already there is kept as it is: it was taken before the
+// same migrations, which rolled back.
+//
+// SQLite-only: sqlite_master and VACUUM INTO.
+func copyBeforeMigrating(ctx context.Context, db *sql.DB, path string) error {
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'`).Scan(&tables); err != nil {
+		return err
+	}
+	if tables == 0 {
+		return nil // a new database
+	}
+	applied := map[int]bool{}
+	current := 0
+	rows, err := db.QueryContext(ctx, `SELECT version FROM schema_migrations`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var v int
+		if err := rows.Scan(&v); err != nil {
+			rows.Close()
+			return err
+		}
+		applied[v] = true
+		current = max(current, v)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	all, err := migrations()
+	if err != nil {
+		return err
+	}
+	pending := false
+	for _, m := range all {
+		pending = pending || !applied[m.version]
+	}
+	if current == 0 || !pending {
+		return nil
+	}
+
+	dir := filepath.Dir(path)
+	target := filepath.Join(dir, fmt.Sprintf("penny-pre-%04d.db", current))
+	switch _, err := os.Stat(target); {
+	case errors.Is(err, fs.ErrNotExist):
+		if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, target); err != nil {
+			return fmt.Errorf("copy to %s: %w", target, err)
+		}
+	case err != nil:
+		return err
+	}
+
+	copies, err := filepath.Glob(filepath.Join(dir, "penny-pre-*.db"))
+	if err != nil {
+		return err
+	}
+	mtime := map[string]int64{}
+	for _, c := range copies {
+		info, err := os.Stat(c)
+		if err != nil {
+			return err
+		}
+		mtime[c] = info.ModTime().UnixNano()
+	}
+	sort.Slice(copies, func(i, j int) bool { return mtime[copies[i]] > mtime[copies[j]] })
+	for _, old := range copies[min(keepCopies, len(copies)):] {
+		if err := os.Remove(old); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func applyMigration(ctx context.Context, db *sql.DB, m migration) (bool, error) {

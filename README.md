@@ -102,7 +102,12 @@ docker run -d --name penny \
   would each run them: run one replica (SQLite has one writer anyway). A
   restart catches up missed due dates (up to 400 days back).
 - **Upgrades.** Migrations run at startup, forward only; stop the old
-  container before starting the new one on the same volume.
+  container before starting the new one on the same volume. Before
+  applying new migrations to an existing database, Penny writes a copy of
+  it next to it, `penny-pre-<schema version>.db` (for example
+  `/data/penny-pre-0002.db`), and keeps the 3 most recent copies: to go
+  back, stop Penny and put the copy in place of `penny.db` with the old
+  image. Leave room on the volume for one more database.
 - **Backups.** Either copy the volume while the container is stopped, or let
   each user download their own data with `GET /api/v1/export` (Impostazioni
   › Importa ed esporta), which `POST /api/v1/import` loads back into an empty

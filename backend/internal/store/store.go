@@ -81,6 +81,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
+	if err := copyBeforeMigrating(ctx, db, path); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("copy before migrating %s: %w", path, err)
+	}
 	if _, err := migrate(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)

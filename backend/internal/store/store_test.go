@@ -4,6 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
 	"testing"
 	"time"
 )
@@ -68,6 +73,77 @@ func TestWriteLockRespectsContext(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the write waited past its context")
+	}
+}
+
+// Issue #85: a copy of the database before pending migrations, the three
+// most recent copies kept.
+func TestCopyBeforeMigrating(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "penny.db")
+	s, err := Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawUser(t, s, "alice")
+	copies := func() []string {
+		m, _ := filepath.Glob(filepath.Join(dir, "penny-pre-*.db"))
+		return m
+	}
+	if c := copies(); len(c) != 0 {
+		t.Fatalf("a new database was copied: %v", c)
+	}
+	// Three older copies, oldest first.
+	for i, name := range []string{"penny-pre-old-a.db", "penny-pre-old-b.db", "penny-pre-old-c.db"} {
+		f := filepath.Join(dir, name)
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		when := time.Now().Add(time.Duration(i-10) * time.Hour)
+		if err := os.Chtimes(f, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The last migration is pending again (it can run twice).
+	mustExec(t, s, `DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations)`)
+	var before int
+	if err := s.db.QueryRow(`SELECT MAX(version) FROM schema_migrations`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+
+	s, err = Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	want := filepath.Join(dir, fmt.Sprintf("penny-pre-%04d.db", before))
+	got := copies()
+	sort.Strings(got)
+	if len(got) != 3 || !slices.Contains(got, want) || slices.Contains(got, filepath.Join(dir, "penny-pre-old-a.db")) {
+		t.Fatalf("copies %v, want %s and the two newest old ones", got, want)
+	}
+	c, err := sql.Open("sqlite", "file:"+want+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var users, version int
+	if err := c.QueryRow(`SELECT (SELECT COUNT(*) FROM users), (SELECT MAX(version) FROM schema_migrations)`).Scan(&users, &version); err != nil || users != 1 || version != before {
+		t.Fatalf("copy: %d users, version %d, %v", users, version, err)
+	}
+
+	// Nothing pending: no new copy.
+	_ = s.Close()
+	if err := os.Remove(want); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(copies(), want) {
+		t.Fatal("copied with nothing to migrate")
 	}
 }
 
