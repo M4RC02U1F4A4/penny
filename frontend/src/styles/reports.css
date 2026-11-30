@@ -1,0 +1,8 @@
+.rep-tabs { display: flex; align-items: center; justify-content: space-between; }
+.rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.rep-cards .big { font-size: 22px; }
+.teal { color: #0d9488; }
+.sankey-label { font-size: 11px; fill: var(--p); }
+.sankey-label .strong { font-weight: 500; }
+.sankey-value { fill: var(--s); }
+.sankey-link:hover { stroke-opacity: 0.4; }

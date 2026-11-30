@@ -1,0 +1,126 @@
+// Dates are YYYY-MM-DD strings with no time and no zone, as the API sends
+// them. Nothing here goes through new Date("YYYY-MM-DD"), which reads UTC
+// and shows the day before in western zones.
+
+export const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+const MONTHS_SHORT = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
+const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
+const DAYS_SHORT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
+
+export interface YMD {
+  y: number
+  m: number // 1–12
+  d: number
+}
+
+export function parse(date: string): YMD {
+  const [y, m, d] = date.split('-').map(Number)
+  return { y: y!, m: m!, d: d! }
+}
+
+export function iso({ y, m, d }: YMD): string {
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+function utc(date: string): Date {
+  const { y, m, d } = parse(date)
+  return new Date(Date.UTC(y, m - 1, d))
+}
+
+function fromUTC(t: Date): string {
+  return iso({ y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() })
+}
+
+export function weekday(date: string): number {
+  return utc(date).getUTCDay()
+}
+
+export function addDays(date: string, n: number): string {
+  const t = utc(date)
+  t.setUTCDate(t.getUTCDate() + n)
+  return fromUTC(t)
+}
+
+export function daysBetween(a: string, b: string): number {
+  return Math.round((utc(b).getTime() - utc(a).getTime()) / 86400000)
+}
+
+export function daysInMonth(y: number, m: number): number {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate()
+}
+
+export function startOfMonth(date: string): string {
+  const { y, m } = parse(date)
+  return iso({ y, m, d: 1 })
+}
+
+export function endOfMonth(date: string): string {
+  const { y, m } = parse(date)
+  return iso({ y, m, d: daysInMonth(y, m) })
+}
+
+export function addMonths(date: string, n: number): string {
+  const { y, m, d } = parse(date)
+  const total = y * 12 + (m - 1) + n
+  const ny = Math.floor(total / 12)
+  const nm = (total % 12) + 1
+  return iso({ y: ny, m: nm, d: Math.min(d, daysInMonth(ny, nm)) })
+}
+
+/** Today in the browser's zone, as a date. */
+export function today(now: Date = new Date()): string {
+  return iso({ y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() })
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** "Sabato 29 novembre" */
+export function formatDayHeading(date: string): string {
+  const { m, d } = parse(date)
+  return `${cap(DAYS[weekday(date)]!)} ${d} ${MONTHS[m - 1]}`
+}
+
+/** "lun 1 dic" */
+export function formatShortDay(date: string): string {
+  const { m, d } = parse(date)
+  return `${DAYS_SHORT[weekday(date)]} ${d} ${MONTHS_SHORT[m - 1]}`
+}
+
+/** "27 nov", or "27 nov 2025" outside the given year. */
+export function formatDayMonth(date: string, currentYear?: number): string {
+  const { y, m, d } = parse(date)
+  const base = `${d} ${MONTHS_SHORT[m - 1]}`
+  return currentYear !== undefined && y !== currentYear ? `${base} ${y}` : base
+}
+
+/** "27 novembre 2026" */
+export function formatLong(date: string): string {
+  const { y, m, d } = parse(date)
+  return `${d} ${MONTHS[m - 1]} ${y}`
+}
+
+/** "27/11/2026" */
+export function formatNumeric(date: string): string {
+  const { y, m, d } = parse(date)
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`
+}
+
+/** "Novembre 2026" */
+export function monthLabel(date: string): string {
+  const { y, m } = parse(date)
+  return `${cap(MONTHS[m - 1]!)} ${y}`
+}
+
+/** "nov 2026" / "mar" for chart axes. */
+export function shortMonth(date: string, withYear = false): string {
+  const { y, m } = parse(date)
+  return withYear ? `${MONTHS_SHORT[m - 1]} ${y}` : MONTHS_SHORT[m - 1]!
+}
+
+/** "oggi", "ieri", or "27 nov". */
+export function relativeDay(date: string, todayDate: string): string {
+  const diff = daysBetween(date, todayDate)
+  if (diff === 0) return 'oggi'
+  if (diff === 1) return 'ieri'
+  return formatDayMonth(date, parse(todayDate).y)
+}

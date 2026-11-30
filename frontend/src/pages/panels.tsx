@@ -1,0 +1,58 @@
+// The side panel of the pages: one at a time, to the right of the page's
+// body, under the top bar (frames 2 and 4).
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { TopBar } from '../components/Shell'
+import type { Transaction } from '../api/types'
+import { TransactionPanel, type Preset } from './TransactionPanel'
+
+type PanelState = { kind: 'transaction'; tx: Transaction | null; preset?: Preset } | { kind: 'custom'; node: ReactNode } | null
+
+const Ctx = createContext<{ state: PanelState; set: (s: PanelState) => void } | null>(null)
+
+export function PanelProvider({ children }: { children: ReactNode }) {
+  const [state, set] = useState<PanelState>(null)
+  return <Ctx.Provider value={{ state, set }}>{children}</Ctx.Provider>
+}
+
+function usePanelCtx() {
+  const c = useContext(Ctx)
+  if (!c) throw new Error('panel outside PanelProvider')
+  return c
+}
+
+/** Opens the transaction panel: an existing transaction (or transfer leg),
+ * or a new one (null), possibly preset. */
+export function useTransactionPanel() {
+  const { set } = usePanelCtx()
+  return (tx: Transaction | null, preset?: Preset) => set({ kind: 'transaction', tx, preset })
+}
+
+export function useCustomPanel() {
+  const { set } = usePanelCtx()
+  return { open: (node: ReactNode) => set({ kind: 'custom', node }), close: () => set(null) }
+}
+
+export function useOpenTransactionId(): string | undefined {
+  const { state } = usePanelCtx()
+  return state?.kind === 'transaction' ? state.tx?.transfer_id ?? state.tx?.id : undefined
+}
+
+export function CurrentPanel() {
+  const { state, set } = usePanelCtx()
+  if (!state) return null
+  if (state.kind === 'custom') return <>{state.node}</>
+  return <TransactionPanel key={state.tx?.id ?? 'new'} tx={state.tx} preset={state.preset} onClose={() => set(null)} />
+}
+
+/** A page: its top bar, its body, and the side panel when one is open. */
+export function Page({ title, actions, children, bodyClass = '' }: { title: ReactNode; actions?: ReactNode; children: ReactNode; bodyClass?: string }) {
+  return (
+    <>
+      <TopBar title={title}>{actions}</TopBar>
+      <div className="content">
+        <div className={`body ${bodyClass}`}>{children}</div>
+        <CurrentPanel />
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,296 @@
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { ArrowDown, ArrowLeftRight, Trash2 } from 'lucide-react'
+import { ApiError } from '../api/client'
+import { useAccounts, useCategories, useMerchants, useWrite, writes } from '../api/queries'
+import type { Account, Category, Transaction } from '../api/types'
+import { Tinted, categoryColor } from '../components/CategoryPill'
+import { Panel } from '../components/Shell'
+import { errorText, fieldText, it } from '../i18n/it'
+import { today } from '../lib/dates'
+import { formatCents, parseEuro } from '../lib/money'
+
+type Kind = 'expense' | 'income' | 'transfer'
+
+export interface Preset {
+  kind?: Kind
+  account?: string
+  to?: string
+}
+
+function amountText(cents: number): string {
+  return formatCents(Math.abs(cents))
+}
+
+export function AccountSelect({ id, value, onChange, accounts, exclude }: {
+  id: string
+  value: string
+  onChange: (v: string) => void
+  accounts: Account[]
+  exclude?: string
+}) {
+  return (
+    <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="" disabled>
+        —
+      </option>
+      {accounts
+        .filter((a) => a.id !== exclude)
+        .map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+    </select>
+  )
+}
+
+/** Categories grouped under their parents; the server-only one is left out. */
+export function CategorySelect({ id, value, onChange, categories }: { id: string; value: string; onChange: (v: string) => void; categories: Category[] }) {
+  const pickable = categories.filter((c) => c.system_key !== 'investment_fees')
+  const tops = pickable.filter((c) => !c.parent_id)
+  return (
+    <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{it.form.noCategory}</option>
+      {tops.map((p) => {
+        const kids = pickable.filter((c) => c.parent_id === p.id)
+        if (kids.length === 0)
+          return (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          )
+        return (
+          <optgroup key={p.id} label={p.name}>
+            <option value={p.id}>{p.name}</option>
+            {kids.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+        )
+      })}
+    </select>
+  )
+}
+
+function Field({ label, htmlFor, error, children }: { label: string; htmlFor: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <label htmlFor={htmlFor}>{label}</label>
+      {children}
+      {error && <span className="field-error">{error}</span>}
+    </div>
+  )
+}
+
+export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | null; preset?: Preset; onClose: () => void }) {
+  const accounts = useAccounts().data ?? []
+  const allAccounts = useAccounts(true).data ?? accounts
+  const categories = useCategories().data ?? []
+  const merchants = useMerchants().data ?? []
+  const tr = tx?.transfer ?? null
+  const editing = tx !== null
+  const initialKind: Kind = tr ? 'transfer' : tx ? (tx.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
+
+  const [kind, setKind] = useState<Kind>(initialKind)
+  const [account, setAccount] = useState(tr?.from_account_id ?? tx?.account_id ?? preset?.account ?? '')
+  const [to, setTo] = useState(tr?.to_account_id ?? preset?.to ?? '')
+  const [amount, setAmount] = useState(tr ? amountText(tr.amount) : tx ? amountText(tx.amount) : '')
+  const [date, setDate] = useState(tr?.date ?? tx?.date ?? today())
+  const [description, setDescription] = useState(tx && !tr ? tx.description : '')
+  const [category, setCategory] = useState(tx?.category_id ?? '')
+  const [merchant, setMerchant] = useState(tx?.merchant_name ?? '')
+  const [note, setNote] = useState(tr?.note ?? tx?.note ?? '')
+  const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
+  const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
+  const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
+  const [error, setError] = useState<ApiError | null>(null)
+  const [local, setLocal] = useState<Record<string, string>>({})
+
+  const save = useWrite(async () => {
+    const cents = parseEuro(amount)
+    const feeCents = fee.trim() === '' ? 0 : parseEuro(fee)
+    const bad: Record<string, string> = {}
+    if (cents === null || cents === 0) bad.amount = fieldText('invalid')
+    if (feeCents === null || (feeCents ?? 0) < 0) bad.fee = fieldText('invalid')
+    if (!account) bad.account = fieldText('required')
+    if (kind === 'transfer' && !to) bad.to = fieldText('required')
+    setLocal(bad)
+    if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
+    const abs = Math.abs(cents!)
+    if (kind === 'transfer') {
+      const fromAcc = allAccounts.find((a) => a.id === account)
+      const toAcc = allAccounts.find((a) => a.id === to)
+      const bothInvest = fromAcc?.kind === 'investment' && toAcc?.kind === 'investment'
+      const body = {
+        from_account_id: account,
+        to_account_id: to,
+        date,
+        amount: abs,
+        fee: feeCents ?? 0,
+        fee_account_id: payer === 'from' ? account : to,
+        fee_cost_account_id: bothInvest ? (costOf === 'from' ? account : to) : null,
+        note,
+      }
+      return tr ? writes.updateTransfer({ id: tr.id, ...body }) : writes.createTransfer(body)
+    }
+    const body = {
+      account_id: account,
+      date,
+      amount: kind === 'expense' ? -abs : abs,
+      description,
+      category_id: category || null,
+      note,
+      needs_review: false,
+      ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
+    }
+    return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
+  })
+  const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : writes.deleteTransaction(tx!.id)))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    save.mutate(undefined, {
+      onSuccess: onClose,
+      onError: (err) => setError(err instanceof ApiError ? err : new ApiError(0, 'fallback', '')),
+    })
+  }
+  const fieldErr = (name: string) => local[name] ?? (error?.fieldCode(name) ? fieldText(error.fieldCode(name)) : undefined)
+
+  const fromAcc = allAccounts.find((a) => a.id === account)
+  const toAcc = allAccounts.find((a) => a.id === to)
+  const bothInvest = fromAcc?.kind === 'investment' && toAcc?.kind === 'investment'
+  const cat = categories.find((c) => c.id === category)
+
+  const title = kind === 'transfer' ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
+  const icon =
+    kind === 'transfer' ? (
+      <span className="ic" style={{ '--c': '#d97706' } as CSSProperties}>
+        <ArrowLeftRight />
+      </span>
+    ) : (
+      <Tinted color={cat ? categoryColor(cat, categories) : '#94a3b8'} icon={cat?.icon ?? 'tag'} />
+    )
+
+  return (
+    <form className="panel-form" onSubmit={submit} noValidate>
+      <Panel
+        title={title}
+        icon={icon}
+        onClose={onClose}
+        footer={
+          <>
+            {editing ? (
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  if (window.confirm(it.form.confirmDelete)) remove.mutate(undefined, { onSuccess: onClose })
+                }}
+              >
+                <Trash2 />
+                {it.actions.delete}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="submit" className="btn dark" disabled={save.isPending}>
+              {editing ? it.actions.saveChanges : it.actions.save}
+            </button>
+          </>
+        }
+      >
+        {!tr && (
+          <div className="seg wide" role="group">
+            {(['expense', 'income', 'transfer'] as Kind[])
+              .filter((k) => !editing || k !== 'transfer')
+              .map((k) => (
+                <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>
+                  {k === 'expense' ? it.form.expense : k === 'income' ? it.form.income : it.form.transfer}
+                </button>
+              ))}
+          </div>
+        )}
+        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+
+        {kind === 'transfer' ? (
+          <>
+            <Field label={it.form.from} htmlFor="tp-from" error={fieldErr('from_account_id') ?? local.account}>
+              <AccountSelect id="tp-from" value={account} onChange={setAccount} accounts={accounts} exclude={to} />
+            </Field>
+            <div className="swap" aria-hidden>
+              <ArrowDown />
+            </div>
+            <Field label={it.form.to} htmlFor="tp-to" error={fieldErr('to_account_id') ?? local.to}>
+              <AccountSelect id="tp-to" value={to} onChange={setTo} accounts={accounts} exclude={account} />
+            </Field>
+            <div className="row2">
+              <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
+                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
+              </Field>
+              <Field label={it.form.date} htmlFor="tp-date">
+                <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+              </Field>
+            </div>
+            <div className="row2">
+              <Field label={it.form.fee} htmlFor="tp-fee" error={fieldErr('fee')}>
+                <input id="tp-fee" className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0,00" />
+              </Field>
+              <Field label={it.form.paidBy} htmlFor="tp-payer" error={fieldErr('fee_account_id')}>
+                <select id="tp-payer" className="input" value={payer} onChange={(e) => setPayer(e.target.value as 'from' | 'to')}>
+                  <option value="from">{fromAcc?.name ?? it.form.from}</option>
+                  <option value="to">{toAcc?.name ?? it.form.to}</option>
+                </select>
+              </Field>
+            </div>
+            {bothInvest && (
+              <Field label={it.form.feeCostOf} htmlFor="tp-cost">
+                <select id="tp-cost" className="input" value={costOf} onChange={(e) => setCostOf(e.target.value as 'from' | 'to')}>
+                  <option value="to">{toAcc?.name}</option>
+                  <option value="from">{fromAcc?.name}</option>
+                </select>
+              </Field>
+            )}
+            <Field label={it.form.note} htmlFor="tp-note">
+              <input id="tp-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+            <div className="note-box">{it.form.transferHelp}</div>
+          </>
+        ) : (
+          <>
+            <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
+              <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} />
+            </Field>
+            <div className="row2">
+              <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
+                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
+              </Field>
+              <Field label={it.form.date} htmlFor="tp-date">
+                <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+              </Field>
+            </div>
+            <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
+              <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+            <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
+              <CategorySelect id="tp-cat" value={category} onChange={setCategory} categories={categories} />
+            </Field>
+            <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
+              <input id="tp-merchant" className="input" list="tp-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+              <datalist id="tp-merchants">
+                {merchants.map((m) => (
+                  <option key={m.id} value={m.name} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label={it.form.note} htmlFor="tp-note" error={fieldErr('note')}>
+              <textarea id="tp-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+          </>
+        )}
+      </Panel>
+    </form>
+  )
+}

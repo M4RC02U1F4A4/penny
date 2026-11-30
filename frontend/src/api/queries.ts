@@ -1,0 +1,141 @@
+// Data hooks. Every write invalidates everything but the caller: the data
+// of one person is small, and stale totals are worse than a refetch.
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { del, get, patch, post, qs } from './client'
+import type {
+  Account,
+  AccountReturn,
+  Cashflow,
+  Category,
+  CategoryRow,
+  Merchant,
+  Occurrence,
+  Point,
+  Series,
+  Summary,
+  Token,
+  Transaction,
+  TransactionPage,
+  Transfer,
+  User,
+  Valuation,
+} from './types'
+
+export interface Period {
+  from: string
+  to: string
+}
+
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<User>('/me'), retry: false, staleTime: 60_000 })
+
+export const useAuthConfig = () =>
+  useQuery({ queryKey: ['auth-config'], queryFn: () => get<{ registration: 'first_user' | 'open' | 'closed' }>('/auth/config') })
+
+export const useAccounts = (archived = false) =>
+  useQuery({ queryKey: ['accounts', archived], queryFn: () => get<{ items: Account[] }>('/accounts' + qs({ archived })).then((r) => r.items) })
+
+export const useCategories = () =>
+  useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items) })
+
+export const useMerchants = () =>
+  useQuery({ queryKey: ['merchants'], queryFn: () => get<{ items: Merchant[] }>('/merchants').then((r) => r.items) })
+
+export const useValuations = (accountId: string | undefined) =>
+  useQuery({
+    queryKey: ['valuations', accountId],
+    enabled: !!accountId,
+    queryFn: () => get<{ items: Valuation[] }>(`/accounts/${accountId}/valuations`).then((r) => r.items),
+  })
+
+export interface TransactionFilter {
+  account?: string
+  category?: string
+  merchant?: string
+  from?: string
+  to?: string
+  needs_review?: boolean
+  kind?: string
+  q?: string
+}
+
+export const useTransactions = (f: TransactionFilter, limit = 50) =>
+  useInfiniteQuery({
+    queryKey: ['transactions', f, limit],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => get<TransactionPage>('/transactions' + qs({ ...f, limit, cursor: pageParam })),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+
+export const useReviewCount = () =>
+  useQuery({
+    queryKey: ['transactions', 'review-count'],
+    queryFn: () => get<TransactionPage>('/transactions' + qs({ needs_review: true, limit: 1 })).then((r) => r.totals.count),
+  })
+
+export const useSeries = () =>
+  useQuery({ queryKey: ['recurring'], queryFn: () => get<{ items: Series[] }>('/recurring').then((r) => r.items) })
+
+export const useOccurrences = (seriesId: string | undefined, from?: string, to?: string) =>
+  useQuery({
+    queryKey: ['occurrences', seriesId, from, to],
+    enabled: !!seriesId,
+    queryFn: () => get<{ items: Occurrence[] }>(`/recurring/${seriesId}/occurrences` + qs({ from, to })).then((r) => r.items),
+  })
+
+export const useSummary = (p: Period) =>
+  useQuery({ queryKey: ['reports', 'summary', p], queryFn: () => get<{ summary: Summary }>('/reports/summary' + qs({ ...p })).then((r) => r.summary) })
+
+export const useCashflow = (p: Period) =>
+  useQuery({ queryKey: ['reports', 'cashflow', p], queryFn: () => get<Cashflow>('/reports/cashflow' + qs({ ...p })) })
+
+export const useCategoryReport = (p: Period, by?: 'month' | 'year') =>
+  useQuery({
+    queryKey: ['reports', 'categories', p, by],
+    queryFn: () => get<{ items: CategoryRow[] }>('/reports/categories' + qs({ ...p, by })).then((r) => r.items),
+  })
+
+export const useNetWorth = (p: Period) =>
+  useQuery({ queryKey: ['reports', 'net-worth', p], queryFn: () => get<{ items: Point[] }>('/reports/net-worth' + qs({ ...p })).then((r) => r.items) })
+
+export const useInvestments = () =>
+  useQuery({
+    queryKey: ['reports', 'investments'],
+    queryFn: () => get<{ today: string; items: AccountReturn[] }>('/reports/investments'),
+  })
+
+export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<{ items: Token[] }>('/tokens').then((r) => r.items) })
+
+export const useUsers = (enabled: boolean) =>
+  useQuery({ queryKey: ['users'], enabled, queryFn: () => get<{ items: User[] }>('/users').then((r) => r.items) })
+
+export const useRegistration = (enabled: boolean) =>
+  useQuery({ queryKey: ['registration'], enabled, queryFn: () => get<{ open: boolean }>('/settings/registration') })
+
+/** A mutation that refreshes the data afterwards. */
+export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'auth-config' }),
+  })
+}
+
+export const writes = {
+  createTransaction: (body: object) => post<Transaction>('/transactions', body),
+  updateTransaction: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Transaction>(`/transactions/${id}`, body),
+  deleteTransaction: (id: string) => del(`/transactions/${id}`),
+  createTransfer: (body: object) => post<Transfer>('/transfers', body),
+  updateTransfer: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Transfer>(`/transfers/${id}`, body),
+  deleteTransfer: (id: string) => del(`/transfers/${id}`),
+  createAccount: (body: object) => post<Account>('/accounts', body),
+  updateAccount: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Account>(`/accounts/${id}`, body),
+  createValuation: ({ account, ...body }: { account: string; date: string; value: number }) => post<Valuation>(`/accounts/${account}/valuations`, body),
+  createCategory: (body: object) => post<Category>('/categories', body),
+  updateCategory: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Category>(`/categories/${id}`, body),
+  deleteCategory: ({ id, move_to }: { id: string; move_to: string | null }) => post<void>(`/categories/${id}/delete`, { move_to }),
+  createToken: (body: { name: string; scope: string }) => post<Token & { token: string }>('/tokens', body),
+  deleteToken: (id: string) => del(`/tokens/${id}`),
+  createUser: (body: object) => post<User>('/users', body),
+  updateUser: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<User>(`/users/${id}`, body),
+  setRegistration: (open: boolean) => patch<{ open: boolean }>('/settings/registration', { open }),
+}

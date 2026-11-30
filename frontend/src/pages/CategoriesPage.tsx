@@ -1,0 +1,308 @@
+import { useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
+import { GripVertical, Plus, Search, Trash2, Zap } from 'lucide-react'
+import { ApiError } from '../api/client'
+import { useCategories, useCategoryReport, useWrite, writes } from '../api/queries'
+import type { Category } from '../api/types'
+import { Tinted, categoryColor } from '../components/CategoryPill'
+import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
+import { Panel } from '../components/Shell'
+import { errorText, fieldText, it } from '../i18n/it'
+import { relativeDay, today } from '../lib/dates'
+import { formatCents } from '../lib/money'
+import { Page, useCustomPanel } from './panels'
+import '../styles/categories.css'
+
+function lastUsed(d: string | null, now: string): string {
+  if (!d) return it.categories.never
+  return relativeDay(d, now)
+}
+
+function CategoryPanel({ category, all, counts, onClose, parentFor }: {
+  category: Category | null
+  all: Category[]
+  counts: Record<string, number>
+  onClose: () => void
+  parentFor?: string
+}) {
+  const system = !!category?.system_key
+  const children = category ? all.filter((c) => c.parent_id === category.id) : []
+  const [name, setName] = useState(category?.name ?? '')
+  const [color, setColor] = useState(category?.color ?? COLORS[1]!)
+  const [icon, setIcon] = useState(category?.icon ?? 'tag')
+  const [parent, setParent] = useState(category?.parent_id ?? parentFor ?? '')
+  const [moveTo, setMoveTo] = useState('')
+  const [error, setError] = useState<ApiError | null>(null)
+  const save = useWrite(async () => {
+    const body = system ? { color, icon } : { name: name.trim(), color, icon, parent_id: parent || null }
+    return category ? writes.updateCategory({ id: category.id, ...body }) : writes.createCategory(body)
+  })
+  const remove = useWrite(writes.deleteCategory)
+  const count = category ? (counts[category.id] ?? 0) : 0
+  const tops = all.filter((c) => !c.parent_id && !c.system_key && c.id !== category?.id)
+  const fail = (e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, 'fallback', ''))
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    save.mutate(undefined, { onSuccess: onClose, onError: fail })
+  }
+  const shownColor = parent ? (all.find((c) => c.id === parent)?.color ?? color) : color
+  return (
+    <form className="panel-form" onSubmit={submit}>
+      <Panel
+        title={category ? category.name : it.categories.new}
+        icon={<Tinted color={shownColor} icon={icon} />}
+        onClose={onClose}
+        footer={
+          <>
+            {category && !system ? (
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() =>
+                  window.confirm(it.form.confirmDelete) &&
+                  remove.mutate({ id: category.id, move_to: moveTo || null }, { onSuccess: onClose, onError: fail })
+                }
+              >
+                <Trash2 />
+                {it.actions.delete}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="submit" className="btn dark" disabled={save.isPending}>
+              {it.actions.save}
+            </button>
+          </>
+        }
+      >
+        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        <div className="field">
+          <label htmlFor="c-name">{it.categories.name}</label>
+          <input id="c-name" className="input" value={name} onChange={(e) => setName(e.target.value)} readOnly={system} aria-invalid={!!error?.fieldCode('name')} />
+          {error?.fieldCode('name') && <span className="field-error">{fieldText(error.fieldCode('name'))}</span>}
+          {system && (
+            <span className="small muted">
+              <span className="tag system">
+                <Zap />
+                {it.categories.automatic}
+              </span>{' '}
+              {it.categories.systemNote}
+            </span>
+          )}
+        </div>
+        {!system && !category?.parent_id && children.length === 0 && (
+          <div className="field">
+            <label htmlFor="c-parent">{it.categories.parent}</label>
+            <select id="c-parent" className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
+              <option value="">{it.categories.noParent}</option>
+              {tops.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {!parent && (
+          <div className="field">
+            <span className="label">{it.categories.color}</span>
+            <div className="swatches">
+              {COLORS.map((c) => (
+                <button type="button" key={c} className="swatch" style={{ '--c': c } as CSSProperties} aria-pressed={c === color} aria-label={c} onClick={() => setColor(c)} />
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="field">
+          <span className="label">{it.categories.icon}</span>
+          <div className="icons">
+            {CATEGORY_ICONS.map((n) => (
+              <button type="button" key={n} className="icon-choice" aria-pressed={n === icon} aria-label={n} onClick={() => setIcon(n)}
+                style={{ '--c': shownColor } as CSSProperties}>
+                <Icon name={n} />
+              </button>
+            ))}
+          </div>
+        </div>
+        {category && !category.parent_id && !system && (
+          <div className="field">
+            <span className="label">{it.categories.subcategories}</span>
+            <div className="subs">
+              {children.map((c) => (
+                <div key={c.id} className="sub">
+                  <GripVertical className="grip" />
+                  {c.name}
+                  <span className="faint">{it.categories.movements(c.transaction_count)}</span>
+                </div>
+              ))}
+              <SubAdd parent={category} />
+            </div>
+          </div>
+        )}
+        {category && !system && (
+          <div className="field">
+            <label htmlFor="c-move">{it.categories.mergeOrDelete}</label>
+            <select id="c-move" className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+              <option value="">{it.categories.moveTo(count)} {it.categories.moveToNone.toLowerCase()}</option>
+              {all
+                .filter((c) => c.id !== category.id && c.parent_id !== category.id && c.system_key !== 'investment_fees')
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {it.categories.moveTo(count)} {c.parent_id ? `${all.find((p) => p.id === c.parent_id)?.name} › ` : ''}
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+      </Panel>
+    </form>
+  )
+}
+
+function SubAdd({ parent }: { parent: Category }) {
+  const [name, setName] = useState('')
+  const [adding, setAdding] = useState(false)
+  const add = useWrite(writes.createCategory)
+  if (!adding)
+    return (
+      <button type="button" className="sub add" onClick={() => setAdding(true)}>
+        <Plus />
+        {it.categories.addSub}
+      </button>
+    )
+  return (
+    <div className="sub">
+      <input
+        className="input"
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            if (name.trim()) add.mutate({ name: name.trim(), parent_id: parent.id, icon: parent.icon, color: parent.color }, { onSuccess: () => { setName(''); setAdding(false) } })
+          }
+          if (e.key === 'Escape') setAdding(false)
+        }}
+      />
+    </div>
+  )
+}
+
+export function CategoriesPage() {
+  const categories = useCategories().data ?? []
+  const now = today()
+  const year = now.slice(0, 4)
+  const report = useCategoryReport({ from: `${year}-01-01`, to: `${year}-12-31` }).data ?? []
+  const [q, setQ] = useState('')
+  const [dragged, setDragged] = useState<string | null>(null)
+  const panel = useCustomPanel()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const reorder = useWrite(async (ids: string[]) => {
+    for (let i = 0; i < ids.length; i++) await writes.updateCategory({ id: ids[i]!, sort_order: i })
+  })
+
+  const net = (id: string) => report.find((r) => r.category_id === id)?.net
+  const counts: Record<string, number> = {}
+  for (const c of categories) {
+    counts[c.id] = c.transaction_count + categories.filter((k) => k.parent_id === c.id).reduce((s, k) => s + k.transaction_count, 0)
+  }
+  const lastOf = (c: Category) =>
+    [c.last_used, ...categories.filter((k) => k.parent_id === c.id).map((k) => k.last_used)].filter(Boolean).sort().pop() ?? null
+  const match = (c: Category) => c.name.toLowerCase().includes(q.toLowerCase())
+  const tops = categories.filter((c) => !c.parent_id)
+  const visible = tops.filter((p) => match(p) || categories.some((c) => c.parent_id === p.id && match(c)))
+
+  const open = (c: Category | null, parentFor?: string) => {
+    setOpenId(c?.id ?? null)
+    panel.open(
+      <CategoryPanel key={c?.id ?? 'new' + (parentFor ?? '')} category={c} all={categories} counts={counts} parentFor={parentFor}
+        onClose={() => { setOpenId(null); panel.close() }} />,
+    )
+  }
+
+  const drop = (e: DragEvent, target: Category) => {
+    e.preventDefault()
+    if (!dragged || dragged === target.id) return
+    const siblings = categories.filter((c) => c.parent_id === target.parent_id)
+    const from = siblings.findIndex((c) => c.id === dragged)
+    const to = siblings.findIndex((c) => c.id === target.id)
+    if (from < 0 || to < 0) return
+    const ids = siblings.map((c) => c.id)
+    ids.splice(to, 0, ...ids.splice(from, 1))
+    reorder.mutate(ids)
+    setDragged(null)
+  }
+
+  const row = (c: Category, child: boolean) => {
+    const kids = categories.filter((k) => k.parent_id === c.id)
+    const n = net(c.id)
+    const selected = openId === c.id || (openId !== null && c.parent_id === openId)
+    return (
+      <tr
+        key={c.id}
+        className={`${child ? 'child' : ''} ${selected ? 'selected' : ''}`}
+        draggable={!c.system_key}
+        onDragStart={() => setDragged(c.id)}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => drop(e, c)}
+        onClick={() => open(c)}
+      >
+        <td className="grip-cell">{!c.system_key && !child && <GripVertical className="grip" />}</td>
+        <td>
+          <span className="cat-name">
+            {child && <span className="elbow" />}
+            <Tinted color={categoryColor(c, categories)} icon={c.icon} className={child ? 'small-ic' : ''} />
+            <b>{c.name}</b>
+            {kids.length > 0 && <span className="faint">{it.categories.subcount(kids.length)}</span>}
+            {c.system_key && (
+              <span className="tag system">
+                <Zap />
+                {it.categories.automatic}
+              </span>
+            )}
+          </span>
+        </td>
+        <td className="num">{counts[c.id]}</td>
+        <td className={`num ${n && n > 0 ? 'up' : ''}`}>{n ? formatCents(n, { sign: n > 0 }) : '—'}</td>
+        <td className="muted">{lastUsed(lastOf(c), now)}</td>
+      </tr>
+    )
+  }
+
+  return (
+    <Page
+      title={it.categories.title}
+      actions={
+        <>
+          <label className="btn search">
+            <Search />
+            <input className="search-input" placeholder={it.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <button type="button" className="btn dark" onClick={() => open(null)}>
+            <Plus />
+            {it.categories.new}
+          </button>
+        </>
+      }
+    >
+      <div className="card cat-card">
+        <table className="cat-table">
+          <thead>
+            <tr>
+              <th />
+              <th>{it.categories.cols.name}</th>
+              <th>{it.categories.cols.count}</th>
+              <th>{it.categories.cols.net(Number(year))}</th>
+              <th>{it.categories.cols.last}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.flatMap((p) => [row(p, false), ...categories.filter((c) => c.parent_id === p.id).map((c) => row(c, true))])}
+          </tbody>
+        </table>
+      </div>
+    </Page>
+  )
+}

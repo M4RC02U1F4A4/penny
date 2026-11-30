@@ -1,0 +1,21 @@
+.inv-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.inv-cards .big { font-size: 24px; }
+.inv-cards .small { line-height: 1.4; }
+.card.fees { background: var(--amber-bg); box-shadow: 0 0 0 1px var(--amber-line); }
+.card.fees .big { color: var(--amber); }
+.card.fees .small { color: var(--s); }
+.inv-grid { display: grid; grid-template-columns: 1fr 1.7fr; gap: 16px; align-items: start; }
+.barchart .axis { font-size: 11px; fill: var(--t); }
+.barchart .bar-value { font-size: 12px; font-weight: 600; fill: var(--p); }
+.barchart .bar-label { font-size: 12px; fill: var(--s); }
+.barchart .bar-sub { font-size: 10px; fill: var(--t); }
+.inv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inv-table th { font-weight: 500; color: var(--s); text-align: right; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
+.inv-table th:first-child, .inv-table td:first-child { text-align: left; }
+.inv-table td { text-align: right; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.inv-table td small { display: block; color: var(--t); font-size: 11px; }
+.inv-table tr.total td { font-weight: 600; border-bottom: 0; }
+.ret { display: inline-block; padding: 2px 6px; border-radius: 6px; font-weight: 500; font-size: 12px; background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 80%, var(--ink)); }
+.ret.neg { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: var(--red); }
+.footnote { margin-top: 16px; font-size: 12px; color: var(--s); line-height: 1.5; }
+.card-hd .link { font-size: 12px; }

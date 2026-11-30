@@ -1,0 +1,143 @@
+import { useState } from 'react'
+import { Download } from 'lucide-react'
+import { useCashflow, useCategories } from '../api/queries'
+import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
+import { categoryColor } from '../components/CategoryPill'
+import { PeriodPicker, periodLabel, periodRange, type PeriodValue } from '../components/period'
+import { Sankey, type DrawnNode } from '../components/charts/Sankey'
+import { it } from '../i18n/it'
+import { csvAmount, download, toCSV } from '../lib/csv'
+import { today } from '../lib/dates'
+import { formatBP, formatCents } from '../lib/money'
+import { Page } from './panels'
+import '../styles/reports.css'
+
+type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth'
+
+/** The name and colour of a node of the cash flow. */
+export function describeNode(n: SankeyNode, categories: Category[]): { label: string; color: string } {
+  const cat = categories.find((c) => c.id === n.category_id)
+  switch (n.kind) {
+    case 'income_total':
+      return { label: it.reports.nodes.income_total, color: '#0f9d58' }
+    case 'invested':
+      return { label: it.reports.nodes.invested, color: '#0d9488' }
+    case 'left_over':
+      return { label: it.reports.nodes.left_over, color: '#10a861' }
+    case 'from_savings':
+      return { label: it.reports.nodes.from_savings, color: '#9e9e9e' }
+    case 'from_investments':
+      return { label: it.reports.nodes.from_investments, color: '#0d9488' }
+  }
+  if (n.leaf === 'uncategorised') return { label: it.reports.nodes.uncategorised, color: '#9e9e9e' }
+  if (!cat) return { label: '', color: '#9e9e9e' }
+  const color = n.kind === 'income_leaf' ? '#10a861' : categoryColor(cat, categories)
+  if (n.leaf === 'other_of_parent') return { label: it.reports.nodes.other(cat.name), color }
+  return { label: cat.name, color }
+}
+
+/**
+ * Folds expense groups smaller than a share of the income into one
+ * "Altre categorie" node, as frame 5 does, so their labels stay legible.
+ * Only the drawing changes: the merged node carries the sum of the groups
+ * it replaces, so every node still balances.
+ */
+export function foldSmallGroups(nodes: DrawnNode[], links: SankeyLink[], share = 0.025): { nodes: DrawnNode[]; links: SankeyLink[] } {
+  const total = nodes.find((n) => n.kind === 'income_total')?.value ?? 0
+  const small = new Set(nodes.filter((n) => n.kind === 'expense_group' && n.value < total * share).map((n) => n.id))
+  if (small.size < 2) return { nodes, links }
+  const value = nodes.filter((n) => small.has(n.id)).reduce((s, n) => s + n.value, 0)
+  const leaves = new Set(links.filter((l) => small.has(l.source)).map((l) => l.target))
+  const other: DrawnNode = { id: 'group:small', kind: 'expense_group', category_id: null, parent_id: null, column: 3, value, label: it.reports.nodes.smallGroups, color: '#9e9e9e' }
+  const kept = nodes.filter((n) => !small.has(n.id) && !leaves.has(n.id))
+  const at = kept.findIndex((n) => n.kind === 'invested' || n.kind === 'left_over')
+  kept.splice(at < 0 ? kept.length : at, 0, other)
+  const keptLinks = links.filter((l) => !small.has(l.target) && !small.has(l.source))
+  keptLinks.push({ source: 'total', target: other.id, value })
+  return { nodes: kept, links: keptLinks }
+}
+
+function CashflowView({ data, categories, label }: { data: Cashflow; categories: Category[]; label: string }) {
+  const folded = foldSmallGroups(
+    data.nodes.map((n) => ({ ...n, ...describeNode(n, categories) })),
+    data.links,
+  )
+  const nodes = folded.nodes
+  const s = data.summary
+  return (
+    <>
+      <div className="rep-cards">
+        <div className="card">
+          <div className="lbl">{it.reports.income}</div>
+          <div className="big num">{formatCents(s.income, { currency: true })}</div>
+        </div>
+        <div className="card">
+          <div className="lbl">{it.reports.expenses}</div>
+          <div className="big num">{formatCents(s.expenses, { currency: true })}</div>
+        </div>
+        <div className="card">
+          <div className="lbl">{it.reports.invested}</div>
+          <div className="big num teal">{formatCents(s.invested, { currency: true })}</div>
+        </div>
+        <div className="card">
+          <div className="lbl">{it.reports.leftOver}</div>
+          <div className={`big num ${s.left_over >= 0 ? 'up' : 'down'}`}>
+            {formatCents(s.left_over, { currency: true })} <span className="pct">{formatBP(s.left_over_bp).replace(',0%', '%')}</span>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-hd">
+          <h2>{it.reports.cashflowOf(label)}</h2>
+          <span className="link">{it.reports.hover}</span>
+        </div>
+        {nodes.length === 0 ? <div className="empty">{it.overview.nothingYet}</div> : <Sankey nodes={nodes} links={folded.links} />}
+      </div>
+    </>
+  )
+}
+
+export function cashflowCSV(data: Cashflow, categories: Category[]): string {
+  const name = (id: string) => {
+    const n = data.nodes.find((x) => x.id === id)
+    return n ? describeNode(n, categories).label : id
+  }
+  return toCSV([it.reports.csvHeader, ...data.links.map((l) => [name(l.source), name(l.target), csvAmount(l.value)])])
+}
+
+export function ReportsPage() {
+  const [tab, setTab] = useState<Tab>('cashflow')
+  const [period, setPeriod] = useState<PeriodValue>({ kind: 'year', value: today().slice(0, 4) })
+  const range = periodRange(period)
+  const data = useCashflow(range).data
+  const categories = useCategories().data ?? []
+  const label = periodLabel(period)
+  return (
+    <Page
+      title={it.nav.reports}
+      actions={
+        <>
+          <button type="button" className="btn" disabled={!data || tab !== 'cashflow'}
+            onClick={() => data && download(`flusso-di-cassa-${range.from}-${range.to}.csv`, cashflowCSV(data, categories))}>
+            <Download />
+            {it.actions.exportCSV}
+          </button>
+          <PeriodPicker value={period} onChange={setPeriod} />
+        </>
+      }
+    >
+      <div className="rep-tabs">
+        <div className="tabs" role="tablist">
+          {(Object.keys(it.reports.tabs) as Tab[]).map((t) => (
+            <button type="button" role="tab" key={t} aria-selected={tab === t} onClick={() => setTab(t)}>
+              {it.reports.tabs[t]}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">{it.reports.allAccounts}</span>
+      </div>
+      {tab === 'cashflow' && data && <CashflowView data={data} categories={categories} label={label} />}
+      {tab !== 'cashflow' && <div className="card empty">{it.reports.notDrawn}</div>}
+    </Page>
+  )
+}
