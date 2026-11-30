@@ -160,3 +160,7 @@ func nullStr(n sql.NullString) string { return n.String }
 
 // key is the case-insensitive form of a name.
 func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
+
+// DB exposes the database to tests of other packages that check what was
+// (not) stored. Production code never uses it.
+func (s *Store) DB() *sql.DB { return s.db }

@@ -1,0 +1,106 @@
+package api
+
+import (
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestNoStoreOnEveryAPIResponse(t *testing.T) {
+	ts := newTestServer(t)
+	anon := ts.browser()
+	for _, path := range []string{"/auth/config", "/me", "/nothing-here", "/openapi.json"} {
+		r := anon.do(http.MethodGet, path, nil)
+		if r.header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s (%d): Cache-Control %q", path, r.status, r.header.Get("Cache-Control"))
+		}
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	ts := newTestServer(t)
+	r := ts.browser().do(http.MethodGet, "/auth/config", nil)
+	csp := r.header.Get("Content-Security-Policy")
+	if !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "http") {
+		t.Errorf("CSP %q", csp)
+	}
+	if r.header.Get("X-Content-Type-Options") != "nosniff" || r.header.Get("Referrer-Policy") != "no-referrer" {
+		t.Errorf("headers %v", r.header)
+	}
+}
+
+func TestUnknownRouteIsProblemJSON(t *testing.T) {
+	ts := newTestServer(t)
+	ts.browser().wantProblem(http.MethodGet, "/nothing-here", nil, http.StatusNotFound, codeNotFound)
+}
+
+func TestLogsCarryNoQueryOrBody(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.do(http.MethodGet, "/me?q=Supermercato", nil)
+	alice.do(http.MethodPatch, "/me", map[string]any{"display_name": "Pizzeria Il Forno"})
+	logs := ts.logs.String()
+	if strings.Contains(logs, "Supermercato") || strings.Contains(logs, "Pizzeria") || strings.Contains(logs, testPassword) {
+		t.Fatalf("logs leak data: %s", logs)
+	}
+	if !strings.Contains(logs, `"route":"PATCH /api/v1/me"`) || !strings.Contains(logs, `"user":"`+alice.user.ID+`"`) {
+		t.Fatalf("logs miss route or user: %s", logs)
+	}
+}
+
+func TestHealthz(t *testing.T) {
+	ts := newTestServer(t)
+	r := ts.browser().do(http.MethodGet, "/healthz", nil)
+	if r.status != http.StatusOK || !strings.Contains(string(r.body), `"status":"ok"`) {
+		t.Fatalf("%d %s", r.status, r.body)
+	}
+}
+
+func TestStaticFallsBackToIndex(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/index.html", []byte("<!doctype html><title>Penny</title>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ts := newTestServer(t)
+	ts.api.cfg.StaticDir = dir
+	ts.api.mux.HandleFunc("/", ts.api.serveStatic)
+	for _, path := range []string{"/", "/movimenti", "/conti/123"} {
+		res, err := http.Get(ts.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+			t.Errorf("%s: %d %s", path, res.StatusCode, res.Header.Get("Content-Type"))
+		}
+	}
+	res, _ := http.Get(ts.srv.URL + "/assets/missing.js")
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("missing asset: %d", res.StatusCode)
+	}
+}
+
+func TestCSRF(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	req, _ := http.NewRequest(http.MethodPatch, ts.srv.URL+Prefix+"/me", strings.NewReader(`{"display_name":"x"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://evil.example.org")
+	res, err := alice.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-origin PATCH: %d", res.StatusCode)
+	}
+	req, _ = http.NewRequest(http.MethodPatch, ts.srv.URL+Prefix+"/me", strings.NewReader(`display_name=x`))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, _ = alice.http.Do(req)
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("form PATCH: %d", res.StatusCode)
+	}
+}

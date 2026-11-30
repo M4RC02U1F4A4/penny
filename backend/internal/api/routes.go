@@ -1,0 +1,35 @@
+package api
+
+import "net/http"
+
+// registerRoutes is the list of operations of the API. Every one of them is
+// in openapi.yaml (TestOpenAPIMatchesRoutes).
+func (a *api) registerRoutes() {
+	const (
+		get    = http.MethodGet
+		post   = http.MethodPost
+		patch  = http.MethodPatch
+		delete = http.MethodDelete
+	)
+
+	a.handle(get, "/auth/config", Public, a.authConfig)
+	a.handle(post, "/auth/register", Public, a.register)
+	a.handle(post, "/auth/login", Public, a.login)
+	a.handle(post, "/auth/logout", Public, a.logout)
+
+	a.handle(get, "/me", Data, a.getMe)
+	a.handle(patch, "/me", Session, a.patchMe)
+	a.handle(delete, "/me", Session, a.deleteMe)
+	a.handle(post, "/me/password", Session, a.changePassword)
+
+	a.handle(get, "/tokens", Session, a.listTokens)
+	a.handle(post, "/tokens", Session, a.createToken)
+	a.handle(delete, "/tokens/{id}", Session, a.deleteToken)
+
+	a.handle(get, "/users", Admin, a.listUsers)
+	a.handle(post, "/users", Admin, a.createUser)
+	a.handle(patch, "/users/{id}", Admin, a.patchUser)
+	a.handle(delete, "/users/{id}", Admin, a.deleteUser)
+	a.handle(get, "/settings/registration", Admin, a.getRegistration)
+	a.handle(patch, "/settings/registration", Admin, a.patchRegistration)
+}

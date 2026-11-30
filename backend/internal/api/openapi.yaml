@@ -1,0 +1,381 @@
+openapi: 3.1.0
+info:
+  title: Penny API
+  version: "1"
+  description: |
+    The whole of Penny: the web interface uses nothing else.
+
+    - Authentication: the `penny_session` cookie (browser) or
+      `Authorization: Bearer pny_…` (scripts). A `read` token is refused
+      every non-safe method (`token_read_only`). Tokens reach the user's
+      data, never the account itself: profile, password, tokens and the
+      administrator's routes need a browser session (`session_required`).
+    - Money is an integer number of euro **cents**; a transaction's amount
+      is negative when money leaves the account.
+    - Dates are `YYYY-MM-DD` with no time and no zone.
+    - Errors are `application/problem+json` with a stable `code`.
+    - Lists are newest first with cursor pagination (`limit`, `cursor`).
+    - Every response carries `Cache-Control: no-store`.
+servers:
+  - url: /api/v1
+tags:
+  - name: session
+  - name: tokens
+  - name: users
+paths:
+  /auth/config:
+    get:
+      tags: [session]
+      summary: Whether registration is open, closed, or waiting for the first user
+      security: []
+      responses:
+        "200":
+          description: Registration state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registration]
+                properties:
+                  registration: { type: string, enum: [first_user, open, closed] }
+              example: { registration: closed }
+  /auth/register:
+    post:
+      tags: [session]
+      summary: Create an account (the first one becomes the administrator) and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewUser" }
+            example: { username: alice, password: "una password lunga", display_name: Alice, email: alice@penny.example.org }
+      responses:
+        "201": { $ref: "#/components/responses/User" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /auth/login:
+    post:
+      tags: [session]
+      summary: Sign in and receive the session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+            example: { username: alice, password: "una password lunga" }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /auth/logout:
+    post:
+      tags: [session]
+      summary: End the current session
+      security: []
+      responses:
+        "204": { description: Signed out }
+  /me:
+    get:
+      tags: [session]
+      summary: The caller
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "401": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [session]
+      summary: Change display name or email (session only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string, maxLength: 60 }
+                email: { type: string }
+            example: { display_name: Alice }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [session]
+      summary: Delete the caller's account and all its data (session only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+            example: { password: "una password lunga" }
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /me/password:
+    post:
+      tags: [session]
+      summary: Change the password; every session ends and this browser gets a new one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 10, maxLength: 256 }
+            example: { current_password: "una password lunga", new_password: "un'altra password lunga" }
+      responses:
+        "204": { description: Changed }
+        "422": { $ref: "#/components/responses/Problem" }
+  /tokens:
+    get:
+      tags: [tokens]
+      summary: The caller's API tokens (session only)
+      responses:
+        "200":
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Token" } }
+              example:
+                items:
+                  - { id: 0193a8e2-7c00-7000-8000-000000000001, name: importer, scope: read-write, hint: pny_Ab3d…x9Zq, created_at: "2026-11-12T09:00:00Z", last_used_at: "2026-11-28T06:00:00Z" }
+    post:
+      tags: [tokens]
+      summary: Create a token; the token itself is returned only here
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope]
+              properties:
+                name: { type: string, maxLength: 60 }
+                scope: { type: string, enum: [read, read-write] }
+            example: { name: importer, scope: read-write }
+      responses:
+        "201":
+          description: The new token
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Token"
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string, description: "pny_ followed by 43 characters" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /tokens/{id}:
+    delete:
+      tags: [tokens]
+      summary: Revoke a token
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/Problem" }
+  /users:
+    get:
+      tags: [users]
+      summary: Every user of the installation (administrators, session only); no data of theirs
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/User" } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [users]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/NewUser"
+                - type: object
+                  properties:
+                    role: { type: string, enum: [admin, user] }
+            example: { username: bob, password: "una password lunga", role: user }
+      responses:
+        "201": { $ref: "#/components/responses/User" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /users/{id}:
+    patch:
+      tags: [users]
+      summary: Change role, disable, reset the password; never leaves the installation without an active administrator
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string }
+                email: { type: string }
+                role: { type: string, enum: [admin, user] }
+                disabled: { type: boolean }
+                password: { type: string, minLength: 10 }
+            example: { disabled: true }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [users]
+      summary: Delete a user and everything they own
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /settings/registration:
+    get:
+      tags: [users]
+      summary: Whether anyone may create an account
+      responses:
+        "200":
+          description: Registration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Registration" }
+              example: { open: false }
+    patch:
+      tags: [users]
+      summary: Open or close self-registration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Registration" }
+            example: { open: true }
+      responses:
+        "200":
+          description: Registration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Registration" }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: penny_session }
+    token: { type: http, scheme: bearer }
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Problem:
+      description: An error
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: about:blank, title: Not Found, status: 404, code: not_found, detail: not found }
+    User:
+      description: A user
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/User" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000001, username: alice, display_name: Alice, email: alice@penny.example.org, role: admin, disabled: false, created_at: "2026-11-30T10:00:00Z", last_login_at: null }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - validation_failed
+            - unauthorized
+            - forbidden
+            - session_required
+            - token_read_only
+            - csrf_rejected
+            - not_found
+            - rate_limited
+            - payload_too_large
+            - wrong_password
+            - internal
+            - registration_closed
+            - username_taken
+            - last_admin
+            - cannot_disable_self
+        detail: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+              line: { type: integer }
+              detail: { type: string }
+    User:
+      type: object
+      required: [id, username, display_name, email, role, disabled, created_at, last_login_at]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        display_name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [admin, user] }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        last_login_at: { type: [string, "null"], format: date-time }
+    NewUser:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, pattern: "^[A-Za-z0-9._-]{3,32}$" }
+        password: { type: string, minLength: 10, maxLength: 256 }
+        display_name: { type: string, maxLength: 60 }
+        email: { type: string }
+    Token:
+      type: object
+      required: [id, name, scope, hint, created_at, last_used_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scope: { type: string, enum: [read, read-write] }
+        hint: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time }
+    Registration:
+      type: object
+      required: [open]
+      properties:
+        open: { type: boolean }
+security:
+  - session: []
+  - token: []

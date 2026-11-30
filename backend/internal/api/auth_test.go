@@ -1,0 +1,209 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func registration(t *testing.T, c *client) string {
+	var out struct{ Registration string }
+	c.must(http.MethodGet, "/auth/config", nil, http.StatusOK, &out)
+	return out.Registration
+}
+
+func TestFirstUserIsAdmin(t *testing.T) {
+	ts := newTestServer(t)
+	anon := ts.browser()
+	if got := registration(t, anon); got != "first_user" {
+		t.Fatalf("before: %s", got)
+	}
+	alice := ts.register("alice")
+	if alice.user.Role != store.RoleAdmin {
+		t.Fatalf("role %s", alice.user.Role)
+	}
+	if got := registration(t, anon); got != "closed" {
+		t.Fatalf("after: %s", got)
+	}
+	var me store.User
+	alice.must(http.MethodGet, "/me", nil, http.StatusOK, &me)
+	if me.Username != "alice" {
+		t.Fatalf("me %+v", me)
+	}
+}
+
+func TestRegisterClosed(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	ts.browser().wantProblem(http.MethodPost, "/auth/register",
+		map[string]any{"username": "bob", "password": testPassword}, http.StatusConflict, "registration_closed")
+}
+
+func TestRegisterOpen(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.must(http.MethodPatch, "/settings/registration", map[string]any{"open": true}, http.StatusOK, nil)
+	var bob store.User
+	ts.browser().must(http.MethodPost, "/auth/register", map[string]any{"username": "bob", "password": testPassword}, http.StatusCreated, &bob)
+	if bob.Role != store.RoleUser {
+		t.Fatalf("bob is %s", bob.Role)
+	}
+	ts.browser().wantProblem(http.MethodPost, "/auth/register",
+		map[string]any{"username": "BOB", "password": testPassword}, http.StatusConflict, "username_taken")
+}
+
+func TestRegisterValidation(t *testing.T) {
+	ts := newTestServer(t)
+	p := ts.browser().wantProblem(http.MethodPost, "/auth/register",
+		map[string]any{"username": "a", "password": "short"}, http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 2 {
+		t.Fatalf("errors %+v", p.Errors)
+	}
+}
+
+func TestLoginWrongPassword(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	c := ts.browser()
+	wrong := c.do(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": "sbagliata!!"})
+	unknown := c.do(http.MethodPost, "/auth/login", map[string]any{"username": "nessuno", "password": "sbagliata!!"})
+	if wrong.status != http.StatusUnauthorized || string(wrong.body) != string(unknown.body) {
+		t.Fatalf("wrong %d %s / unknown %d %s", wrong.status, wrong.body, unknown.status, unknown.body)
+	}
+	c.must(http.MethodPost, "/auth/login", map[string]any{"username": "ALICE", "password": testPassword}, http.StatusOK, nil)
+	c.must(http.MethodGet, "/me", nil, http.StatusOK, nil)
+}
+
+func TestLoginRateLimitPerUser(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	for i := range 5 {
+		ts.clock.Advance(time.Second * 7) // stay under the per-address limit
+		r := ts.browser().do(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": "sbagliata!!"})
+		if r.status != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d", i, r.status)
+		}
+	}
+	r := ts.browser().do(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": testPassword})
+	if r.status != http.StatusTooManyRequests || r.header.Get("Retry-After") == "" {
+		t.Fatalf("6th: %d %v", r.status, r.header)
+	}
+	ts.clock.Advance(16 * time.Minute)
+	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": testPassword}, http.StatusOK, nil)
+}
+
+func TestLoginRateLimitPerAddress(t *testing.T) {
+	ts := newTestServer(t)
+	c := ts.browser()
+	for range loginPerIP {
+		c.do(http.MethodPost, "/auth/login", map[string]any{"username": "x", "password": "y"})
+	}
+	c.wantProblem(http.MethodPost, "/auth/login", map[string]any{"username": "x", "password": "y"}, http.StatusTooManyRequests, codeRateLimited)
+}
+
+func TestDisabledUserCannotLoginAndLosesSessions(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	alice.must(http.MethodPatch, "/users/"+bob.user.ID, map[string]any{"disabled": true}, http.StatusOK, nil)
+	bob.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+	ts.browser().wantProblem(http.MethodPost, "/auth/login", map[string]any{"username": "bob", "password": testPassword}, http.StatusUnauthorized, codeUnauthorized)
+}
+
+func TestPasswordChangeRevokesOtherSessions(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	other := ts.browser()
+	other.must(http.MethodPost, "/auth/login", map[string]any{"username": "alice", "password": testPassword}, http.StatusOK, nil)
+	alice.wantProblem(http.MethodPost, "/me/password", map[string]any{"current_password": "sbagliata!!", "new_password": "nuova password lunga"},
+		http.StatusUnprocessableEntity, codeWrongPassword)
+	alice.must(http.MethodPost, "/me/password", map[string]any{"current_password": testPassword, "new_password": "nuova password lunga"}, http.StatusNoContent, nil)
+	alice.must(http.MethodGet, "/me", nil, http.StatusOK, nil)
+	other.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+}
+
+func TestLogout(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.must(http.MethodPost, "/auth/logout", nil, http.StatusNoContent, nil)
+	alice.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+}
+
+func TestSessionExpires(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	ts.clock.Advance(168*time.Hour + time.Second)
+	alice.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+}
+
+func TestLastAdmin(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	id := "/users/" + alice.user.ID
+	alice.wantProblem(http.MethodPatch, id, map[string]any{"role": "user"}, http.StatusConflict, "last_admin")
+	alice.wantProblem(http.MethodDelete, id, nil, http.StatusConflict, "last_admin")
+	alice.wantProblem(http.MethodPatch, id, map[string]any{"disabled": true}, http.StatusConflict, "cannot_disable_self")
+	alice.wantProblem(http.MethodDelete, "/me", map[string]any{"password": testPassword}, http.StatusConflict, "last_admin")
+	alice.must(http.MethodPatch, "/users/"+bob.user.ID, map[string]any{"role": "admin"}, http.StatusOK, nil)
+	alice.must(http.MethodPatch, id, map[string]any{"role": "user"}, http.StatusOK, nil)
+}
+
+func TestUserRoutesNeedAdmin(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	bob.wantProblem(http.MethodGet, "/users", nil, http.StatusForbidden, codeForbidden)
+	bob.wantProblem(http.MethodPatch, "/users/"+alice.user.ID, map[string]any{"disabled": true}, http.StatusForbidden, codeForbidden)
+	bob.wantProblem(http.MethodPatch, "/settings/registration", map[string]any{"open": true}, http.StatusForbidden, codeForbidden)
+	adminToken := alice.tokenClient("read-write")
+	adminToken.wantProblem(http.MethodGet, "/users", nil, http.StatusForbidden, codeSessionRequired)
+}
+
+func TestAdminCreatesAndResetsUsers(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	var carol store.User
+	alice.must(http.MethodPost, "/users", map[string]any{"username": "carol", "password": testPassword}, http.StatusCreated, &carol)
+	carolBrowser := ts.browser()
+	carolBrowser.must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": testPassword}, http.StatusOK, nil)
+	alice.must(http.MethodPatch, "/users/"+carol.ID, map[string]any{"password": "password temporanea"}, http.StatusOK, nil)
+	carolBrowser.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": "password temporanea"}, http.StatusOK, nil)
+	var list struct{ Items []map[string]any }
+	alice.must(http.MethodGet, "/users", nil, http.StatusOK, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("users %d", len(list.Items))
+	}
+	for _, u := range list.Items {
+		if _, ok := u["password_hash"]; ok {
+			t.Fatal("hash in the list")
+		}
+		if len(u) != 8 {
+			t.Fatalf("user carries more than the account: %v", u)
+		}
+	}
+}
+
+func TestDeleteMeNeedsPassword(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	bob := ts.register("bob")
+	bob.wantProblem(http.MethodDelete, "/me", map[string]any{"password": "sbagliata!!"}, http.StatusUnprocessableEntity, codeWrongPassword)
+	bob.must(http.MethodDelete, "/me", map[string]any{"password": testPassword}, http.StatusNoContent, nil)
+	if _, err := ts.store.UserByUsername(context.Background(), "bob"); err != store.ErrNotFound {
+		t.Fatalf("bob still there: %v", err)
+	}
+}
+
+func TestNewUserHasSystemCategories(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	var n int
+	if err := ts.store.DB().QueryRow(`SELECT COUNT(*) FROM categories WHERE user_id = $1 AND system_key IN ('fees', 'investment_fees')`, alice.user.ID).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("system categories: %d %v", n, err)
+	}
+}

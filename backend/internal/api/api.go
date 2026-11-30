@@ -1,0 +1,143 @@
+// Package api is the HTTP face of Penny: the JSON API under /api/v1, its
+// OpenAPI document, the health check and, when a directory is configured,
+// the built frontend. It holds no interface text and produces no HTML.
+package api
+
+import (
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/config"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ratelimit"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+// Prefix is where the API lives.
+const Prefix = "/api/v1"
+
+// Options is what the API is built from.
+type Options struct {
+	Store   *store.Store
+	Config  config.Config
+	Logger  *slog.Logger // nil: nothing is logged
+	Now     func() time.Time
+	Version string
+}
+
+// Access says who may call a route.
+type Access int
+
+const (
+	// Public routes need no credentials.
+	Public Access = iota
+	// Session routes need a browser session: a token is refused.
+	Session
+	// Admin routes need a browser session of an administrator.
+	Admin
+	// Data routes take a session or a token; a read token only for safe
+	// methods.
+	Data
+)
+
+// Route is one registered operation.
+type Route struct {
+	Method  string
+	Pattern string // relative to Prefix, e.g. /accounts/{id}
+	Access  Access
+}
+
+type handlerFunc func(w http.ResponseWriter, r *http.Request, c *Caller) error
+
+type api struct {
+	store   *store.Store
+	cfg     config.Config
+	log     *slog.Logger
+	now     func() time.Time
+	version string
+
+	loginIP   *ratelimit.Limiter
+	loginUser *ratelimit.Limiter
+
+	mux    *http.ServeMux
+	routes []Route
+}
+
+// Login limits: attempts per client address, failures per username.
+const (
+	loginPerIP       = 10
+	loginIPWindow    = time.Minute
+	loginFailures    = 5
+	loginUserWindow  = 15 * time.Minute
+	defaultBodyLimit = 1 << 20
+)
+
+// New returns the whole handler.
+func New(o Options) http.Handler { return build(o).handler() }
+
+func build(o Options) *api {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	if o.Version == "" {
+		o.Version = "dev"
+	}
+	a := &api{
+		store:     o.Store,
+		cfg:       o.Config,
+		log:       o.Logger,
+		now:       o.Now,
+		version:   o.Version,
+		loginIP:   ratelimit.New(loginPerIP, loginIPWindow, o.Now),
+		loginUser: ratelimit.New(loginFailures, loginUserWindow, o.Now),
+		mux:       http.NewServeMux(),
+	}
+	a.registerRoutes()
+	a.mux.HandleFunc("GET /healthz", a.health)
+	a.mux.HandleFunc("GET "+Prefix+"/openapi.json", a.openAPI)
+	a.mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, r *http.Request) {
+		writeProblem(w, problem(http.StatusNotFound, codeNotFound, "no such route"))
+	})
+	if a.cfg.StaticDir != "" {
+		a.mux.HandleFunc("/", a.serveStatic)
+	}
+	return a
+}
+
+// handle registers an operation of the API.
+func (a *api) handle(method, pattern string, access Access, h handlerFunc) {
+	a.routes = append(a.routes, Route{Method: method, Pattern: pattern, Access: access})
+	a.mux.HandleFunc(method+" "+Prefix+pattern, func(w http.ResponseWriter, r *http.Request) {
+		c, err := a.authenticate(w, r, access)
+		if err == nil {
+			err = h(w, r, c)
+		}
+		if err != nil {
+			a.fail(w, r, err)
+		}
+	})
+}
+
+func (a *api) handler() http.Handler {
+	var h http.Handler = a.mux
+	h = a.csrf(h)
+	h = bodyLimit(h)
+	h = noStore(h)
+	h = securityHeaders(h)
+	h = a.logRequests(h)
+	h = a.recovered(h)
+	return h
+}
+
+func (a *api) today() civil.Date { return civil.Today(a.cfg.Location, a.now()) }
+
+func (a *api) health(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": a.version})
+}
+
+func isAPI(path string) bool { return path == Prefix || strings.HasPrefix(path, Prefix+"/") }

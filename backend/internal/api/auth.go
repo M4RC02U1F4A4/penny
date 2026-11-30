@@ -1,0 +1,271 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/auth"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{3,32}$`)
+
+const (
+	minPassword    = 10
+	maxPassword    = 256
+	maxDisplayName = 60
+	maxEmail       = 254
+)
+
+func checkUsername(s string) []FieldError {
+	if !usernamePattern.MatchString(s) {
+		return []FieldError{field("username", "invalid")}
+	}
+	return nil
+}
+
+func checkPassword(name, pw string) []FieldError {
+	n := utf8.RuneCountInString(pw)
+	if n < minPassword {
+		return []FieldError{field(name, "too_short")}
+	}
+	if n > maxPassword {
+		return []FieldError{field(name, "too_long")}
+	}
+	return nil
+}
+
+func checkProfile(displayName, email *string) []FieldError {
+	var fs []FieldError
+	if displayName != nil && utf8.RuneCountInString(*displayName) > maxDisplayName {
+		fs = append(fs, field("display_name", "too_long"))
+	}
+	if email != nil && *email != "" && (len(*email) > maxEmail || !strings.Contains(*email, "@")) {
+		fs = append(fs, field("email", "invalid"))
+	}
+	return fs
+}
+
+func trimPtr(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	t := strings.TrimSpace(*p)
+	return &t
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func (a *api) authConfig(w http.ResponseWriter, r *http.Request, _ *Caller) error {
+	reg, err := a.store.Registration(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"registration": reg})
+	return nil
+}
+
+type registerBody struct {
+	Username    string  `json:"username"`
+	Password    string  `json:"password"`
+	DisplayName *string `json:"display_name"`
+	Email       *string `json:"email"`
+}
+
+func (b *registerBody) check() (store.NewUser, error) {
+	b.Username = strings.TrimSpace(b.Username)
+	b.DisplayName, b.Email = trimPtr(b.DisplayName), trimPtr(b.Email)
+	fs := append(checkUsername(b.Username), checkPassword("password", b.Password)...)
+	fs = append(fs, checkProfile(b.DisplayName, b.Email)...)
+	if len(fs) > 0 {
+		return store.NewUser{}, invalid(fs...)
+	}
+	hash, err := auth.HashPassword(b.Password)
+	if err != nil {
+		return store.NewUser{}, err
+	}
+	return store.NewUser{Username: b.Username, DisplayName: deref(b.DisplayName), Email: deref(b.Email), PasswordHash: hash}, nil
+}
+
+func (a *api) register(w http.ResponseWriter, r *http.Request, _ *Caller) error {
+	if ok, after := a.loginIP.Allow(a.clientAddress(r)); !ok {
+		return rateLimited(after)
+	}
+	var b registerBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	in, err := b.check()
+	if err != nil {
+		return err
+	}
+	u, err := a.store.Register(r.Context(), in)
+	if err != nil {
+		return err
+	}
+	if err := a.startSession(w, r, u); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, u)
+	return nil
+}
+
+type loginBody struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+var errBadLogin = problem(http.StatusUnauthorized, codeUnauthorized, "wrong username or password")
+
+func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
+	if ok, after := a.loginIP.Allow(a.clientAddress(r)); !ok {
+		return rateLimited(after)
+	}
+	var b loginBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	userKey := strings.ToLower(strings.TrimSpace(b.Username))
+	if ex, after := a.loginUser.Exhausted(userKey); ex {
+		return rateLimited(after)
+	}
+	u, err := a.store.UserByUsername(r.Context(), b.Username)
+	if errors.Is(err, store.ErrNotFound) {
+		auth.DummyVerify(b.Password)
+		a.loginUser.Allow(userKey)
+		return errBadLogin
+	}
+	if err != nil {
+		return err
+	}
+	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
+	if err != nil {
+		return err
+	}
+	if !ok || u.Disabled {
+		a.loginUser.Allow(userKey)
+		return errBadLogin
+	}
+	if err := a.store.TouchLogin(r.Context(), u.ID); err != nil {
+		return err
+	}
+	if err := a.startSession(w, r, u); err != nil {
+		return err
+	}
+	u, err = a.store.UserByID(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, u)
+	return nil
+}
+
+func (a *api) logout(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	if c != nil && c.SessionHash != "" {
+		if err := a.store.DeleteSession(r.Context(), c.SessionHash); err != nil {
+			return err
+		}
+	}
+	a.clearSessionCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (a *api) getMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	writeJSON(w, http.StatusOK, c.User)
+	return nil
+}
+
+type mePatch struct {
+	DisplayName *string `json:"display_name"`
+	Email       *string `json:"email"`
+}
+
+func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b mePatch
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	b.DisplayName, b.Email = trimPtr(b.DisplayName), trimPtr(b.Email)
+	if fs := checkProfile(b.DisplayName, b.Email); len(fs) > 0 {
+		return invalid(fs...)
+	}
+	u, err := a.store.UpdateUser(r.Context(), c.UserID(), store.UserPatch{DisplayName: b.DisplayName, Email: b.Email})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, u)
+	return nil
+}
+
+func (a *api) checkOwnPassword(c *Caller, pw, fieldName string) error {
+	ok, err := auth.VerifyPassword(c.User.PasswordHash, pw)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return problem(http.StatusUnprocessableEntity, codeWrongPassword, "the password is not right", field(fieldName, codeWrongPassword))
+	}
+	return nil
+}
+
+type passwordBody struct {
+	Password string `json:"password"`
+}
+
+func (a *api) deleteMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b passwordBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if err := a.checkOwnPassword(c, b.Password, "password"); err != nil {
+		return err
+	}
+	if err := a.store.DeleteUser(r.Context(), c.UserID()); err != nil {
+		return err
+	}
+	a.clearSessionCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+type changePasswordBody struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// changePassword ends every session of the user, this one included, and
+// starts a fresh one for this browser.
+func (a *api) changePassword(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	var b changePasswordBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if fs := checkPassword("new_password", b.NewPassword); len(fs) > 0 {
+		return invalid(fs...)
+	}
+	if err := a.checkOwnPassword(c, b.CurrentPassword, "current_password"); err != nil {
+		return err
+	}
+	hash, err := auth.HashPassword(b.NewPassword)
+	if err != nil {
+		return err
+	}
+	u, err := a.store.UpdateUser(r.Context(), c.UserID(), store.UserPatch{PasswordHash: &hash})
+	if err != nil {
+		return err
+	}
+	if err := a.startSession(w, r, u); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
