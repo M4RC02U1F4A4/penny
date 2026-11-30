@@ -180,9 +180,20 @@ func TestAdminCreatesAndResetsUsers(t *testing.T) {
 	alice.must(http.MethodPost, "/users", map[string]any{"username": "carol", "password": testPassword}, http.StatusCreated, &carol)
 	carolBrowser := ts.browser()
 	carolBrowser.must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": testPassword}, http.StatusOK, nil)
-	alice.must(http.MethodPatch, "/users/"+carol.ID, map[string]any{"password": "password temporanea"}, http.StatusOK, nil)
+	// The administrator cannot set a password (issue #101) …
+	alice.wantProblem(http.MethodPatch, "/users/"+carol.ID, map[string]any{"password": "password temporanea"}, http.StatusBadRequest, codeInvalidRequest)
+	// … but gives a one-time code, which carol spends to choose her own.
+	var reset struct {
+		Code      string `json:"code"`
+		ExpiresAt string `json:"expires_at"`
+	}
+	alice.must(http.MethodPost, "/users/"+carol.ID+"/reset-code", nil, http.StatusCreated, &reset)
+	if len(reset.Code) != 14 || reset.ExpiresAt != "2026-12-01T10:00:00Z" {
+		t.Fatalf("%+v", reset)
+	}
+	ts.browser().must(http.MethodPost, "/auth/reset", map[string]any{"username": "carol", "code": strings.ToLower(reset.Code), "new_password": "password nuova di carol"}, http.StatusOK, nil)
 	carolBrowser.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
-	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": "password temporanea"}, http.StatusOK, nil)
+	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": "password nuova di carol"}, http.StatusOK, nil)
 	var list struct{ Items []map[string]any }
 	alice.must(http.MethodGet, "/users", nil, http.StatusOK, &list)
 	if len(list.Items) != 2 {
@@ -345,4 +356,42 @@ func loginFrom(t *testing.T, ts *testServer, from, username, password string) in
 	}
 	res.Body.Close()
 	return res.StatusCode
+}
+
+// Issue #101: a reset code is spent once, expires after 24 hours, revokes
+// the user's tokens, and only an administrator can make one.
+func TestResetCode(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	script := bob.tokenClient("read")
+	bob.wantProblem(http.MethodPost, "/users/"+alice.user.ID+"/reset-code", nil, http.StatusForbidden, codeForbidden)
+	var reset struct{ Code string }
+	alice.must(http.MethodPost, "/users/"+bob.user.ID+"/reset-code", nil, http.StatusCreated, &reset)
+	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": "ZZZZ-ZZZZ-ZZZZ", "new_password": "una password nuova"},
+		http.StatusUnauthorized, "reset_code_invalid")
+	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "nessuno", "code": reset.Code, "new_password": "una password nuova"},
+		http.StatusUnauthorized, "reset_code_invalid")
+	b := ts.browser()
+	b.must(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "una password nuova"}, http.StatusOK, nil)
+	b.must(http.MethodGet, "/me", nil, http.StatusOK, nil)
+	script.wantProblem(http.MethodGet, "/accounts", nil, http.StatusUnauthorized, codeUnauthorized)
+	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "un'altra password"},
+		http.StatusUnauthorized, "reset_code_invalid")
+
+	alice.must(http.MethodPost, "/users/"+bob.user.ID+"/reset-code", nil, http.StatusCreated, &reset)
+	ts.clock.Advance(25 * time.Hour)
+	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "una password nuova"},
+		http.StatusUnauthorized, "reset_code_invalid")
+}
+
+// Issue #101: a password change revokes the API tokens only when asked.
+func TestPasswordChangeRevokesTokensWhenAsked(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	script := alice.tokenClient("read")
+	alice.must(http.MethodPost, "/me/password", map[string]any{"current_password": testPassword, "new_password": "seconda password lunga"}, http.StatusNoContent, nil)
+	script.must(http.MethodGet, "/accounts", nil, http.StatusOK, nil)
+	alice.must(http.MethodPost, "/me/password", map[string]any{"current_password": "seconda password lunga", "new_password": "terza password lunga", "revoke_tokens": true}, http.StatusNoContent, nil)
+	script.wantProblem(http.MethodGet, "/accounts", nil, http.StatusUnauthorized, codeUnauthorized)
 }

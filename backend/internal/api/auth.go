@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -290,6 +291,8 @@ func (a *api) deleteMe(w http.ResponseWriter, r *http.Request, c *Caller) error 
 type changePasswordBody struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
+	// RevokeTokens also deletes every API token of the user (issue #101).
+	RevokeTokens bool `json:"revoke_tokens"`
 }
 
 // changePassword ends every session of the user, this one included, and
@@ -313,9 +316,115 @@ func (a *api) changePassword(w http.ResponseWriter, r *http.Request, c *Caller) 
 	if err != nil {
 		return err
 	}
+	if b.RevokeTokens {
+		if err := a.store.RevokeTokens(r.Context(), c.UserID()); err != nil {
+			return err
+		}
+	}
 	if err := a.startSession(w, r, u); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// resetCodeAlphabet leaves out the characters easy to confuse (0/O, 1/I/L):
+// 12 of them carry about 59 bits.
+const resetCodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+const resetCodeValidity = 24 * time.Hour
+
+// newResetCode returns a code like K7QM-4TPX-9RHC.
+func newResetCode() (string, error) {
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	out := make([]byte, 0, 14)
+	for i, v := range b {
+		if i > 0 && i%4 == 0 {
+			out = append(out, '-')
+		}
+		// 256 = 8·31 + 8: drop the bias by redrawing would cost a loop for
+		// a negligible gain at 59 bits; modulo is fine here.
+		out = append(out, resetCodeAlphabet[int(v)%len(resetCodeAlphabet)])
+	}
+	return string(out), nil
+}
+
+// resetCodeHash normalises what a person types (case, dashes, spaces)
+// before hashing.
+func resetCodeHash(code string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(code) {
+		if r != '-' && r != ' ' {
+			b.WriteRune(r)
+		}
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])
+}
+
+// createResetCode gives an administrator a one-time code for a user to
+// choose a new password: the administrator never knows the password
+// (issue #101). A new code replaces the previous one.
+func (a *api) createResetCode(w http.ResponseWriter, r *http.Request, _ *Caller) error {
+	code, err := newResetCode()
+	if err != nil {
+		return err
+	}
+	expires := a.now().Add(resetCodeValidity)
+	if err := a.store.SetResetCode(r.Context(), r.PathValue("id"), resetCodeHash(code), expires); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"code": code, "expires_at": expires.UTC().Format(time.RFC3339)})
+	return nil
+}
+
+type resetBody struct {
+	Username    string `json:"username"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}
+
+var errBadResetCode = problem(http.StatusUnauthorized, "reset_code_invalid", "the code is not right or has expired")
+
+// resetPassword spends a one-time code: the new password is set, every
+// session and API token of the user ends, and this browser is signed in.
+// Wrong codes count like wrong passwords.
+func (a *api) resetPassword(w http.ResponseWriter, r *http.Request, _ *Caller) error {
+	if ok, after := a.loginIP.Allow(a.clientAddress(r)); !ok {
+		return rateLimited(after)
+	}
+	var b resetBody
+	if err := decode(r, &b); err != nil {
+		return err
+	}
+	if fs := checkPassword("new_password", b.NewPassword); len(fs) > 0 {
+		return invalid(fs...)
+	}
+	sum := sha256.Sum256([]byte("reset|" + strings.ToLower(strings.TrimSpace(b.Username))))
+	name := hex.EncodeToString(sum[:])
+	addr := a.clientAddress(r)
+	if ok, after := reserve(a.loginUnknownAny, name, a.loginUnknown, name+"|"+addr); !ok {
+		return rateLimited(after)
+	}
+	hash, err := auth.HashPassword(b.NewPassword)
+	if err != nil {
+		return err
+	}
+	u, err := a.store.UseResetCode(r.Context(), b.Username, resetCodeHash(b.Code), hash)
+	if errors.Is(err, store.ErrResetCodeInvalid) {
+		return errBadResetCode
+	}
+	if err != nil {
+		return err
+	}
+	a.loginUnknown.Release(name + "|" + addr)
+	a.loginUnknownAny.Release(name)
+	if err := a.startSession(w, r, u); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, u)
 	return nil
 }

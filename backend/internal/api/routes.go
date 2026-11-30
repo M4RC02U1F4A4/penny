@@ -16,6 +16,7 @@ func (a *api) registerRoutes() {
 	a.handle(post, "/auth/register", Public, a.register)
 	a.handle(post, "/auth/login", Public, a.login)
 	a.handle(post, "/auth/logout", Public, a.logout)
+	a.handle(post, "/auth/reset", Public, a.resetPassword)
 
 	a.handle(get, "/me", Data, a.getMe)
 	a.handle(patch, "/me", Session, a.patchMe)
@@ -30,6 +31,7 @@ func (a *api) registerRoutes() {
 	a.handle(post, "/users", Admin, a.createUser)
 	a.handle(patch, "/users/{id}", Admin, a.patchUser)
 	a.handle(delete, "/users/{id}", Admin, a.deleteUser)
+	a.handle(post, "/users/{id}/reset-code", Admin, a.createResetCode)
 	a.handle(get, "/settings/registration", Admin, a.getRegistration)
 	a.handle(patch, "/settings/registration", Admin, a.patchRegistration)
 

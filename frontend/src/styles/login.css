@@ -13,3 +13,6 @@
 .form-error.with-icon { display: flex; align-items: center; gap: 8px; }
 .form-error.with-icon svg { width: 16px; height: 16px; flex: none; }
 .link-btn { border: 0; background: transparent; color: var(--blue); cursor: pointer; padding: 0; font-weight: 500; }
+.link-btn.center { align-self: center; font-size: 13px; }
+/* Frame 27: the one-time code, typed or shown. */
+.code-input { font-family: var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }

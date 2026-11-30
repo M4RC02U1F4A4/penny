@@ -107,6 +107,36 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "429": { $ref: "#/components/responses/Problem" }
+  /auth/reset:
+    post:
+      tags: [session]
+      summary: Choose a new password with a one-time code from the administrator, and sign in
+      description: |
+        Every session of the user ends and every API token is revoked; this
+        browser gets a new session. A wrong or expired code answers 401
+        `reset_code_invalid`, and counts like a wrong password (429
+        `rate_limited` past the limit).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, code, new_password]
+              properties:
+                username: { type: string }
+                code: { type: string, description: "as given, e.g. K7QM-4TPX-9RHC; case, dashes and spaces do not matter" }
+                new_password: { type: string, minLength: 10, maxLength: 256 }
+            example: { username: bob, code: K7QM-4TPX-9RHC, new_password: "una password nuova lunga" }
+      responses:
+        "200": { $ref: "#/components/responses/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /auth/logout:
     post:
       tags: [session]
@@ -181,7 +211,8 @@ paths:
               properties:
                 current_password: { type: string }
                 new_password: { type: string, minLength: 10, maxLength: 256 }
-            example: { current_password: "una password lunga", new_password: "un'altra password lunga" }
+                revoke_tokens: { type: boolean, default: false, description: "also revoke every API token of the user" }
+            example: { current_password: "una password lunga", new_password: "un'altra password lunga", revoke_tokens: true }
       responses:
         "204": { description: Changed }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -290,7 +321,8 @@ paths:
   /users/{id}:
     patch:
       tags: [users]
-      summary: Change role, disable, reset the password; never leaves the installation without an active administrator
+      summary: Change role, disable; never leaves the installation without an active administrator
+      description: An administrator cannot set a user's password (they would know it); POST /users/{id}/reset-code gives a one-time code instead.
       parameters: [{ $ref: "#/components/parameters/id" }]
       requestBody:
         required: true
@@ -303,7 +335,6 @@ paths:
                 email: { type: string }
                 role: { type: string, enum: [admin, user] }
                 disabled: { type: boolean }
-                password: { type: string, minLength: 10 }
             example: { disabled: true }
       responses:
         "200": { $ref: "#/components/responses/User" }
@@ -324,6 +355,27 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /users/{id}/reset-code:
+    post:
+      tags: [users]
+      summary: A one-time code, valid 24 hours, for the user to choose a new password at POST /auth/reset
+      description: A new code replaces the previous one. Only its hash is stored; the administrator never learns the password.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "201":
+          description: The code, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expires_at]
+                properties:
+                  code: { type: string }
+                  expires_at: { type: string, format: date-time }
+              example: { code: K7QM-4TPX-9RHC, expires_at: "2026-12-01T18:00:00Z" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
   /settings/registration:
     get:
       tags: [users]
@@ -1446,6 +1498,7 @@ components:
             - transfer_leg_read_only
             - transfer_same_account
             - not_positive
+            - reset_code_invalid
             - fee_payer_invalid
             - fee_cost_not_changeable
             - occurrence_already_handled

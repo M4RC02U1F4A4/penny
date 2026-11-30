@@ -57,7 +57,6 @@ type userPatchBody struct {
 	Email       *string `json:"email"`
 	Role        *string `json:"role"`
 	Disabled    *bool   `json:"disabled"`
-	Password    *string `json:"password"`
 }
 
 func (a *api) patchUser(w http.ResponseWriter, r *http.Request, c *Caller) error {
@@ -71,23 +70,15 @@ func (a *api) patchUser(w http.ResponseWriter, r *http.Request, c *Caller) error
 	if b.Role != nil && !validRole(*b.Role) {
 		fs = append(fs, field("role", "invalid"))
 	}
-	if b.Password != nil {
-		fs = append(fs, checkPassword("password", *b.Password)...)
-	}
 	if len(fs) > 0 {
 		return invalid(fs...)
 	}
 	if id == c.UserID() && b.Disabled != nil && *b.Disabled {
 		return problem(http.StatusConflict, "cannot_disable_self", "an administrator cannot disable themselves")
 	}
+	// No password here: an administrator who set it would know it and could
+	// read the user's data (issue #101); POST /users/{id}/reset-code instead.
 	p := store.UserPatch{DisplayName: b.DisplayName, Email: b.Email, Role: b.Role, Disabled: b.Disabled}
-	if b.Password != nil {
-		hash, err := auth.HashPassword(*b.Password)
-		if err != nil {
-			return err
-		}
-		p.PasswordHash = &hash
-	}
 	u, err := a.store.UpdateUser(r.Context(), id, p)
 	if err != nil {
 		return err

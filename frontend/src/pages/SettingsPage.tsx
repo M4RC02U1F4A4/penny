@@ -74,11 +74,13 @@ function ProfileSection({ me }: { me: User }) {
       setProfileErr(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
     }
   }
+  // Frame 27: ticked by default, for a change made because of a theft.
+  const [revokeTokens, setRevokeTokens] = useState(true)
   const changePassword = async (e: FormEvent) => {
     e.preventDefault()
     if (next !== repeat) return setPwMsg({ ok: false, text: it.settings.mismatch })
     try {
-      await post('/me/password', { current_password: cur, new_password: next })
+      await post('/me/password', { current_password: cur, new_password: next, revoke_tokens: revokeTokens })
       setCur('')
       setNext('')
       setRepeat('')
@@ -166,6 +168,13 @@ function ProfileSection({ me }: { me: User }) {
               <input id="pw-rep" className="input" type="password" autoComplete="new-password" placeholder={it.login.minLength} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
             </div>
           </div>
+          <label className="check-row">
+            <input type="checkbox" checked={revokeTokens} onChange={(e) => setRevokeTokens(e.target.checked)} />
+            <span>
+              {it.settings.revokeTokens}
+              <small>{it.settings.revokeTokensHelp}</small>
+            </span>
+          </label>
         </Card>
       </form>
       <form onSubmit={deleteAccount}>
@@ -189,10 +198,64 @@ function ProfileSection({ me }: { me: User }) {
 
 /* Utenti (frame 6, new user from frame 14) */
 
+/** Frame 27: the one-time code for a user to choose a new password, shown
+ * once to the administrator, who never learns the password. */
+function ResetCodeDialog({ u, code, onClose }: { u: User; code: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const name = u.display_name || u.username
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+    } catch {
+      // No clipboard (plain http): select the code so it can be copied by hand.
+      const range = document.createRange()
+      if (ref.current) range.selectNodeContents(ref.current)
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(range)
+    }
+  }
+  return (
+    <Modal
+      title={it.settings.resetTitle(name)}
+      icon={<KeyRound />}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={copy}>
+            <Copy />
+            {copied ? it.actions.copied : it.settings.copyCode}
+          </button>
+          <button type="button" className="btn dark" onClick={onClose}>
+            {it.settings.done}
+          </button>
+        </>
+      }
+    >
+      <p className="muted small">{it.settings.resetHelp(name)}</p>
+      <div className="reset-code" ref={ref}>
+        {code}
+      </div>
+      <div className="note-box">{it.settings.resetNote(name)}</div>
+    </Modal>
+  )
+}
+
 function UserRow({ u, me }: { u: User; me: User }) {
   const update = useWrite(writes.updateUser)
   const [err, setErr] = useState<string | null>(null)
+  const [code, setCode] = useState<string | null>(null)
   const name = u.display_name || u.username
+  const newCode = async () => {
+    setErr(null)
+    try {
+      const r = await post<{ code: string }>(`/users/${u.id}/reset-code`)
+      setCode(r.code)
+    } catch (x) {
+      setErr(errorText(x instanceof ApiError ? x.code : undefined))
+    }
+  }
   return (
     <div className="set-row">
       <div className="av" style={{ background: avatarColor(u.username) }}>
@@ -205,6 +268,13 @@ function UserRow({ u, me }: { u: User; me: User }) {
         </small>
         {err && <small className="down">{err}</small>}
       </div>
+      {u.id !== me.id && (
+        <button type="button" className="btn" onClick={newCode} title={it.settings.resetPassword}>
+          <KeyRound />
+          <span className="d-only">{it.settings.resetPassword}</span>
+        </button>
+      )}
+      {code && <ResetCodeDialog u={u} code={code} onClose={() => setCode(null)} />}
       {u.id === me.id ? (
         <span className="btn">{it.settings.admin}</span>
       ) : (
