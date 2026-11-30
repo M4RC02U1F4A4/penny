@@ -219,7 +219,9 @@ export function TransactionsPage() {
     }
     setPicked(v)
   }
-  const [category, setCategory] = useState('')
+  // A category opened from the overview (?category=, issue #130) starts the
+  // filter; the chip changes it from there.
+  const [category, setCategory] = useState(params.get('category') ?? '')
   const [kind, setKind] = useState('')
   const q = params.get('q') ?? ''
   const review = params.get('review') === '1'

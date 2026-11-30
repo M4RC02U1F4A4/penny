@@ -134,7 +134,7 @@ function PastList({ s }: { s: Series }) {
 }
 
 /** The panel of a series (id) or of a new one (null), on the live list. */
-function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }) {
   const series = useSeries().data
   const s = (id && series?.find((x) => x.id === id)) || null
   const accounts = useAccounts().data ?? []

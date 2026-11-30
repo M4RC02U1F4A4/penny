@@ -1,5 +1,5 @@
 import { type CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
 import type { Account, Series, Transaction } from '../api/types'
@@ -10,7 +10,8 @@ import { PeriodPicker, periodLabel, periodRange, periodWord, previousPeriod, use
 import { Donut } from '../components/charts/Donut'
 import { change, expenseGroups, type ExpenseGroup } from '../lib/expenses'
 import { SearchBox } from '../components/Shell'
-import { Page } from './panels'
+import { Page, useCustomPanel } from './panels'
+import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { it } from '../i18n/it'
 import { accountName } from '../lib/accounts'
@@ -138,6 +139,9 @@ function ExpensesCard() {
   const prevReport = useCategoryReport(periodRange(before))
   const categories = useCategories().data ?? []
   const { groups, total, count } = expenseGroups(report.data ?? [], prevReport.data ?? [], categories)
+  const navigate = useNavigate()
+  // A category opens Movimenti filtered on it, in this period (issue #130).
+  const open = (g: ExpenseGroup) => g.id !== 'others' && navigate(`/movimenti?category=${g.id ?? 'none'}`)
   const color = (g: ExpenseGroup) => (g.category ? categoryColor(g.category, categories) : '#9e9e9e')
   const name = (g: ExpenseGroup) => (g.id === 'others' ? it.overview.otherCategories : g.category?.name ?? it.tx.uncategorised)
   return (
@@ -169,11 +173,11 @@ function ExpensesCard() {
             </thead>
             <tbody>
               {groups.map((g) => (
-                <tr key={g.id ?? 'none'}>
+                <tr key={g.id ?? 'none'} className={g.id === 'others' ? '' : 'go'} onClick={() => open(g)}>
                   <td>
                     <span className="cell">
                       {g.category ? <Tinted color={color(g)} icon={g.category.icon} /> : <span className="ic dot-ic" style={{ '--c': '#9e9e9e' } as CSSProperties}><i /></span>}
-                      {name(g)}
+                      {g.id === 'others' ? name(g) : <Link to={`/movimenti?category=${g.id ?? 'none'}`} onClick={(e) => e.stopPropagation()}>{name(g)}</Link>}
                     </span>
                   </td>
                   <td className="num" title={g.refunded > 0 ? it.overview.spentRefunded(formatCents(g.value + g.refunded), formatCents(g.refunded)) : undefined}>
@@ -212,6 +216,9 @@ function seriesTitle(s: Series, accounts: Account[]): string {
 }
 
 function RecurringCard() {
+  // A due date opens its series' edit panel over the page (issue #130).
+  const panel = useCustomPanel()
+  const edit = (id: string) => panel.open(<SeriesPanel key={id} id={id} onClose={panel.close} />)
   const seriesQ = useSeries()
   const series = seriesQ.data ?? []
   const accounts = useAccounts(true).data ?? []
@@ -236,7 +243,7 @@ function RecurringCard() {
           const acc = accounts.find((a) => a.id === s.account_id)
           const color = s.kind === 'transfer' ? accounts.find((a) => a.id === s.to_account_id)?.color ?? '#64748b' : cat ? categoryColor(cat, categories) : '#64748b'
           return (
-            <div className="row" key={s.id + date}>
+            <button type="button" className="row" key={s.id + date} onClick={() => edit(s.id)}>
               {s.kind === 'transfer' ? (
                 <span className="ic" style={{ '--c': color } as CSSProperties}>
                   <ArrowLeftRight />
@@ -252,7 +259,7 @@ function RecurringCard() {
               </div>
               <span className={`tag ${pending ? '' : 'auto'}`}>{pending ? it.overview.toConfirm : it.overview.automatic}</span>
               <Money cents={s.amount} sign={s.amount > 0 && s.kind !== 'transfer'} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
-            </div>
+            </button>
           )
         })}
       </div>
