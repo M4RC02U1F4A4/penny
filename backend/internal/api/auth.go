@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"regexp"
@@ -133,16 +135,16 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	// Failures count per existing user (a limiter bounded by the number of
-	// users, which invented names cannot fill) and per unknown name (a
-	// separate limiter). Both answer the same way, so the limit says nothing
-	// about which names exist. A slot is reserved before the password is
-	// checked and given back on success: parallel attempts cannot exceed
-	// the limit.
+	// Failures count per existing user and client address, with a looser
+	// cap per user (issue #23: a stranger cannot lock a user out), and per
+	// unknown name, by its hash so a long name costs nothing to remember.
+	// Both answer the same way, so the limit says nothing about which names
+	// exist. A slot is reserved before the password is checked and given
+	// back on success: parallel attempts cannot exceed the limit.
 	u, err := a.store.UserByUsername(r.Context(), b.Username)
 	if errors.Is(err, store.ErrNotFound) {
-		name := strings.ToLower(strings.TrimSpace(b.Username))
-		if ok, after := a.loginUnknown.Allow(name); !ok {
+		sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(b.Username))))
+		if ok, after := a.loginUnknown.Allow(hex.EncodeToString(sum[:])); !ok {
 			return rateLimited(after)
 		}
 		auth.DummyVerify(b.Password)
@@ -151,8 +153,12 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if err != nil {
 		return err
 	}
-	userKey := u.ID
+	userKey := u.ID + "|" + a.clientAddress(r)
 	if ok, after := a.loginUser.Allow(userKey); !ok {
+		return rateLimited(after)
+	}
+	if ok, after := a.loginUserAny.Allow(u.ID); !ok {
+		a.loginUser.Release(userKey)
 		return rateLimited(after)
 	}
 	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
@@ -163,6 +169,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 		return errBadLogin
 	}
 	a.loginUser.Release(userKey)
+	a.loginUserAny.Release(u.ID)
 	if err := a.store.TouchLogin(r.Context(), u.ID); err != nil {
 		return err
 	}

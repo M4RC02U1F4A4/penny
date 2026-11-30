@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,5 +209,38 @@ func TestNewUserHasSystemCategories(t *testing.T) {
 	}
 	if n := ts.count(`SELECT COUNT(*) FROM categories WHERE user_id = $1`, alice.user.ID); n != 2 {
 		t.Fatalf("%d categories", n)
+	}
+}
+
+// Issue #23: failures count per user and client address, so wrong
+// passwords from one address do not lock the user out of another.
+func TestLoginLockoutIsPerAddress(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	ts.api.cfg.ClientIPHeader = "X-Forwarded-For"
+	login := func(from, password string) int {
+		t.Helper()
+		body := strings.NewReader(`{"username":"alice","password":"` + password + `"}`)
+		req, _ := http.NewRequest(http.MethodPost, ts.srv.URL+"/api/v1/auth/login", body)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", ts.srv.URL)
+		req.Header.Set("X-Forwarded-For", from)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for i := range loginFailures {
+		if got := login("203.0.113.7", "sbagliata!!"); got != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d", i, got)
+		}
+	}
+	if got := login("203.0.113.7", testPassword); got != http.StatusTooManyRequests {
+		t.Fatalf("attacker's address: %d", got)
+	}
+	if got := login("198.51.100.4", testPassword); got != http.StatusOK {
+		t.Fatalf("the user's own address: %d", got)
 	}
 }

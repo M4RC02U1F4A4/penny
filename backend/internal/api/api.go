@@ -58,8 +58,12 @@ type api struct {
 	now     func() time.Time
 	version string
 
-	loginIP   *ratelimit.Limiter
-	loginUser *ratelimit.Limiter
+	loginIP *ratelimit.Limiter
+	// loginUser counts failures per user and client address, so a stranger
+	// cannot lock a user out; loginUserAny is a looser cap per user against
+	// guessing from many addresses.
+	loginUser    *ratelimit.Limiter
+	loginUserAny *ratelimit.Limiter
 	// loginUnknown counts failures on usernames that do not exist.
 	loginUnknown *ratelimit.Limiter
 
@@ -72,6 +76,7 @@ const (
 	loginPerIP       = 10
 	loginIPWindow    = time.Minute
 	loginFailures    = 5
+	loginFailuresAny = 50
 	loginUserWindow  = 15 * time.Minute
 	defaultBodyLimit = 1 << 20
 )
@@ -97,6 +102,7 @@ func build(o Options) *api {
 		version:      o.Version,
 		loginIP:      ratelimit.New(loginPerIP, loginIPWindow, o.Now),
 		loginUser:    ratelimit.New(loginFailures, loginUserWindow, o.Now),
+		loginUserAny: ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
 		loginUnknown: ratelimit.New(loginFailures, loginUserWindow, o.Now),
 		mux:          http.NewServeMux(),
 	}
