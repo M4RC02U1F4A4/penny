@@ -2696,7 +2696,10 @@ export interface components {
             series_id: string;
             /** Format: date */
             due_date: string;
-            /** @enum {string} */
+            /**
+             * @description upcoming: a due date from today on not stored yet; none: a due date before today, or before the series existed, never stored (only a person can post it)
+             * @enum {string}
+             */
             state: "pending" | "posted" | "skipped" | "upcoming" | "none";
             transaction_id: string | null;
             transfer_id: string | null;

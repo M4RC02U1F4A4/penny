@@ -18,8 +18,9 @@ const (
 )
 
 // Occurrence states. The first three are stored; upcoming and none are
-// computed: a due date not reached yet, and a due date from before the
-// series existed, which only a person can post.
+// computed: a due date not reached yet, and a due date that passed without
+// being stored (before the series existed, or beyond what a run catches
+// up), which only a person can post.
 const (
 	OccurrencePending  = "pending"
 	OccurrencePosted   = "posted"
@@ -503,8 +504,8 @@ func (s *Store) RunDue(ctx context.Context, today civil.Date) (posted, pending i
 }
 
 // ListOccurrences returns the due dates of a series within [from, to]: the
-// stored ones as they are, the others computed (upcoming, or none for
-// dates before the series existed).
+// stored ones as they are, the others computed (upcoming from today on,
+// none before today or before the series existed).
 func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, from, to, today civil.Date) ([]Occurrence, error) {
 	out := []Occurrence{}
 	err := s.read(ctx, func(tx *sql.Tx) error {
@@ -534,7 +535,9 @@ func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, fr
 				continue
 			}
 			state := OccurrenceUpcoming
-			if due < sr.CreatedOn || (sr.PostsFrom != nil && due < *sr.PostsFrom) {
+			// Before creation, before the last resume or reschedule (issue #22)
+			// or simply past without being stored: never posted by itself.
+			if due < sr.CreatedOn || due < today {
 				state = OccurrenceNone
 			}
 			out = append(out, Occurrence{SeriesID: seriesID, DueDate: due, State: state})

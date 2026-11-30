@@ -308,13 +308,32 @@ func TestTransferOccurrenceRefusesNonPositiveAmount(t *testing.T) {
 	alice := ts.register("alice")
 	acc := alice.account("Conto corrente", "cash", "current", 0)
 	pension := alice.account("Fondo pensione", "investment", "pension", 0)
-	s := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": pension.ID, "amount": 20000, "start_date": "2026-11-30", "auto_post": false})
+	s := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": pension.ID, "amount": 20000, "start_date": "2026-10-30", "auto_post": false})
 	if len(s.Pending) != 1 {
 		t.Fatalf("pending %+v", s.Pending)
 	}
 	alice.wantProblem(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/confirm", map[string]any{"amount": -500}, http.StatusUnprocessableEntity, "not_positive")
-	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-12-30", "amount": -500}, http.StatusUnprocessableEntity, "not_positive")
+	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-30", "amount": -500}, http.StatusUnprocessableEntity, "not_positive")
 }
+
+// Issue #70: a past due date the run never stored is none, not upcoming.
+func TestPastUnstoredDateIsNone(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	script := alice.tokenClient("read-write")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "description": "Telefono", "start_date": "2026-11-30"})
+	ts.clock.Advance(500 * 24 * time.Hour) // 2028-04-13: the run reaches back 400 days only
+	ts.runner().RunOnce(context.Background())
+	got := states(script.occurrences(s.ID, "from=2026-12-01&to=2028-05-31"))
+	want := map[string]string{"2026-12-30": "none", "2027-01-30": "none", "2027-03-30": "posted", "2028-04-30": "upcoming"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%s: %q, want %q: %v", k, got[k], v, got)
+		}
+	}
+}
+
 func TestPostByHandRefusesFutureDate(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

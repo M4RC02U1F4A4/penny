@@ -1466,7 +1466,10 @@ components:
         id: { type: [string, "null"], description: "null for computed dates (upcoming, none)" }
         series_id: { type: string }
         due_date: { type: string, format: date }
-        state: { type: string, enum: [pending, posted, skipped, upcoming, none] }
+        state:
+          type: string
+          enum: [pending, posted, skipped, upcoming, none]
+          description: "upcoming: a due date from today on not stored yet; none: a due date before today, or before the series existed, never stored (only a person can post it)"
         transaction_id: { type: [string, "null"] }
         transfer_id: { type: [string, "null"] }
     OccurrenceOverride:
