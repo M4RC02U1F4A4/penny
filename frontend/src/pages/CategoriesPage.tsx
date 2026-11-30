@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical, Plus, Search, Trash2, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
@@ -9,6 +10,7 @@ import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
 import { relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
+import { showError } from '../lib/notice'
 import { Page, useCustomPanel } from './panels'
 import '../styles/categories.css'
 
@@ -195,6 +197,44 @@ function SubAdd({ parent }: { parent: Category }) {
   )
 }
 
+/** The list with the siblings ids in that order, in the places they held,
+ * each with its new sort_order. */
+export function reorderSiblings(all: Category[], ids: string[]): Category[] {
+  const byId = new Map(all.map((c) => [c.id, c]))
+  const moved = ids.map((id, i) => ({ ...byId.get(id)!, sort_order: i }))
+  const set = new Set(ids)
+  let k = 0
+  return all.map((c) => (set.has(c.id) ? moved[k++]! : c))
+}
+
+/** Drag and drop: the rows move at once, the server gets only the changed
+ * positions; on failure the old order comes back, there and here, and the
+ * error is shown. */
+function useReorder() {
+  const qc = useQueryClient()
+  return async (ids: string[]) => {
+    const before = qc.getQueryData<Category[]>(['categories'])
+    if (!before) return
+    await qc.cancelQueries({ queryKey: ['categories'] })
+    qc.setQueryData(['categories'], reorderSiblings(before, ids))
+    const was = new Map(before.map((c) => [c.id, c.sort_order]))
+    const changed = ids.map((id, i) => ({ id, i })).filter(({ id, i }) => was.get(id) !== i)
+    const done: string[] = []
+    try {
+      for (const { id, i } of changed) {
+        await writes.updateCategory({ id, sort_order: i })
+        done.push(id)
+      }
+    } catch (e) {
+      qc.setQueryData(['categories'], before)
+      await Promise.allSettled(done.map((id) => writes.updateCategory({ id, sort_order: was.get(id)! })))
+      showError(e)
+    } finally {
+      void qc.invalidateQueries({ queryKey: ['categories'] })
+    }
+  }
+}
+
 export function CategoriesPage() {
   const categories = useCategories().data ?? []
   const now = today()
@@ -204,9 +244,7 @@ export function CategoriesPage() {
   const [dragged, setDragged] = useState<string | null>(null)
   const panel = useCustomPanel()
   const [openId, setOpenId] = useState<string | null>(null)
-  const reorder = useWrite(async (ids: string[]) => {
-    for (let i = 0; i < ids.length; i++) await writes.updateCategory({ id: ids[i]!, sort_order: i })
-  })
+  const reorder = useReorder()
 
   // Management costs are not expenses, so the category report leaves them
   // out: Investimenti and Spese di gestione show the year's from the summary.
@@ -239,7 +277,7 @@ export function CategoriesPage() {
     if (from < 0 || to < 0) return
     const ids = siblings.map((c) => c.id)
     ids.splice(to, 0, ...ids.splice(from, 1))
-    reorder.mutate(ids)
+    void reorder(ids)
     setDragged(null)
   }
 
