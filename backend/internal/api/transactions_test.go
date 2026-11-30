@@ -318,3 +318,60 @@ func TestAmountLimits(t *testing.T) {
 		http.StatusUnprocessableEntity, codeValidationFailed)
 	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": 1000000000000})
 }
+
+// PATCH changes any field of a transaction and checks it as POST does.
+func TestPatchTransactionFields(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	card := alice.account("Carta di credito", "cash", "credit_card", 0)
+	tr := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -2140, "description": "Pagamento POS"})
+	var got store.Transaction
+	alice.must(http.MethodPatch, "/transactions/"+tr.ID, map[string]any{"account_id": card.ID, "date": "2026-11-28", "amount": 500,
+		"description": "  Rimborso  ", "merchant": "Supermercato", "external_id": "riga-7"}, http.StatusOK, &got)
+	if got.AccountID != card.ID || got.Date.String() != "2026-11-28" || got.Amount != 500 || got.Description != "Rimborso" ||
+		got.Kind != store.KindIncome || got.MerchantName == nil || *got.MerchantName != "Supermercato" || got.ExternalID == nil || *got.ExternalID != "riga-7" {
+		t.Fatalf("%+v", got)
+	}
+	// The merchant by name is the one that exists, whatever the case.
+	if m := alice.merchant("Pizzeria Il Forno"); m.ID == *got.MerchantID {
+		t.Fatal("two merchants share an id")
+	}
+	alice.must(http.MethodPatch, "/transactions/"+tr.ID, map[string]any{"merchant": "pizzeria il forno"}, http.StatusOK, &got)
+	if *got.MerchantName != "Pizzeria Il Forno" {
+		t.Fatalf("merchant %v", *got.MerchantName)
+	}
+
+	other := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -100})
+	alice.wantProblem(http.MethodPatch, "/transactions/"+other.ID, map[string]any{"external_id": "riga-7"}, http.StatusConflict, "duplicate_external_id")
+	alice.wantProblem(http.MethodPatch, "/transactions/"+other.ID, map[string]any{"category_id": alice.systemCategory("investment_fees").ID},
+		http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.wantProblem(http.MethodPatch, "/transactions/"+other.ID, map[string]any{"account_id": "missing"}, http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPatch, "/transactions/"+other.ID, map[string]any{"amount": 0}, http.StatusUnprocessableEntity, codeValidationFailed)
+	alice.must(http.MethodPatch, "/transactions/"+tr.ID, map[string]any{"external_id": nil}, http.StatusOK, &got)
+	if got.ExternalID != nil {
+		t.Fatalf("external id not cleared: %v", *got.ExternalID)
+	}
+	alice.must(http.MethodPatch, "/transactions/"+other.ID, map[string]any{"external_id": "riga-7"}, http.StatusOK, nil)
+}
+
+func TestListByMerchantAndTransfers(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	super := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "merchant": "Supermercato"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-28", "amount": -3850, "merchant": "Pizzeria Il Forno"})
+	tr := alice.transfer(map[string]any{"from_account_id": acc.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000})
+	if p := alice.list("merchant=" + *super.MerchantID); len(p.Items) != 1 || p.Items[0].ID != super.ID {
+		t.Fatalf("merchant: %+v", p.Items)
+	}
+	// Without an account a transfer is its outgoing leg, with the transfer.
+	p := alice.list("kind=transfer")
+	if len(p.Items) != 1 || p.Items[0].Transfer == nil || p.Items[0].Transfer.ID != tr.ID || *p.Items[0].Leg != "out" {
+		t.Fatalf("kind=transfer: %+v", p.Items)
+	}
+	if p := alice.list("kind=transfer&account=" + cash.ID); len(p.Items) != 1 || *p.Items[0].Leg != "in" {
+		t.Fatalf("kind=transfer on the to account: %+v", p.Items)
+	}
+}

@@ -198,6 +198,51 @@ func TestAdminCreatesAndResetsUsers(t *testing.T) {
 	}
 }
 
+func TestAdminRoleValidation(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	p := alice.wantProblem(http.MethodPost, "/users", map[string]any{"username": "carol", "password": testPassword, "role": "owner"},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 1 || p.Errors[0].Field != "role" || p.Errors[0].Code != "invalid" {
+		t.Fatalf("%+v", p.Errors)
+	}
+	var carol store.User
+	alice.must(http.MethodPost, "/users", map[string]any{"username": "carol", "password": testPassword, "role": "admin"}, http.StatusCreated, &carol)
+	if carol.Role != store.RoleAdmin {
+		t.Fatalf("carol is %s", carol.Role)
+	}
+	p = alice.wantProblem(http.MethodPatch, "/users/"+carol.ID, map[string]any{"role": "owner", "email": "carol"},
+		http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 2 {
+		t.Fatalf("%+v", p.Errors)
+	}
+	alice.wantProblem(http.MethodPatch, "/users/missing", map[string]any{"role": "user"}, http.StatusNotFound, codeNotFound)
+}
+
+// GET /settings/registration tells the administrator whether anyone may
+// sign up; it is theirs only.
+func TestRegistrationSetting(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	open := func() bool {
+		t.Helper()
+		var reg struct{ Open bool }
+		alice.must(http.MethodGet, "/settings/registration", nil, http.StatusOK, &reg)
+		return reg.Open
+	}
+	if open() {
+		t.Fatal("open after the first user")
+	}
+	alice.must(http.MethodPatch, "/settings/registration", map[string]any{"open": true}, http.StatusOK, nil)
+	if !open() {
+		t.Fatal("still closed")
+	}
+	alice.wantProblem(http.MethodPatch, "/settings/registration", map[string]any{}, http.StatusUnprocessableEntity, codeValidationFailed)
+	bob.wantProblem(http.MethodGet, "/settings/registration", nil, http.StatusForbidden, codeForbidden)
+	alice.tokenClient("read").wantProblem(http.MethodGet, "/settings/registration", nil, http.StatusForbidden, codeSessionRequired)
+}
+
 func TestDeleteMeNeedsPassword(t *testing.T) {
 	ts := newTestServer(t)
 	ts.register("alice")

@@ -7,6 +7,43 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 )
 
+// by=year buckets each category's net by calendar year, the first and last
+// years clipped to the period.
+func TestCategoriesByYear(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2024-12-31", "amount": -1000, "category_id": spesa.ID}) // before the period
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2025-03-10", "amount": -5000, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2025-12-31", "amount": -2000, "category_id": cibo.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-01-01", "amount": -6412, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": 1000, "category_id": spesa.ID})
+	var cats struct{ Items []report.CategoryRow }
+	alice.must(http.MethodGet, "/reports/categories?by=year&from=2025-01-01&to=2026-11-30", nil, http.StatusOK, &cats)
+	rows := map[string]report.CategoryRow{}
+	for _, r := range cats.Items {
+		rows[*r.CategoryID] = r
+	}
+	parent, child := rows[cibo.ID], rows[spesa.ID]
+	if len(cats.Items) != 2 || parent.Net != -12412 || parent.Own != -2000 || child.Net != -10412 || child.Out != -11412 || child.In != 1000 {
+		t.Fatalf("%+v", cats.Items)
+	}
+	want := []struct {
+		start string
+		net   int64
+	}{{"2025-01-01", -7000}, {"2026-01-01", -5412}}
+	if len(parent.Buckets) != 2 {
+		t.Fatalf("buckets %+v", parent.Buckets)
+	}
+	for i, w := range want {
+		if b := parent.Buckets[i]; b.Start.String() != w.start || b.Net != w.net {
+			t.Fatalf("bucket %d: %+v, want %+v", i, b, w)
+		}
+	}
+}
+
 func TestReportsEndToEnd(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

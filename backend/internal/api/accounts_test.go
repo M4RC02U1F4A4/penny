@@ -115,4 +115,11 @@ func TestAccountValidation(t *testing.T) {
 	}
 	alice.account("Conto corrente", "cash", "current", 0)
 	alice.wantProblem(http.MethodPost, "/accounts", map[string]any{"name": "Conto corrente", "kind": "cash", "subtype": "current"}, http.StatusConflict, "name_taken")
+	card := alice.account("Carta di credito", "cash", "credit_card", 0)
+	alice.wantProblem(http.MethodPatch, "/accounts/"+card.ID, map[string]any{"name": "Conto corrente"}, http.StatusConflict, "name_taken")
+	var got store.Account
+	alice.must(http.MethodPatch, "/accounts/"+card.ID, map[string]any{"name": "Carta prepagata"}, http.StatusOK, &got)
+	if got.Name != "Carta prepagata" {
+		t.Fatalf("%+v", got)
+	}
 }

@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/recurring"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
@@ -380,4 +382,118 @@ func TestPostByHandRefusesFutureDate(t *testing.T) {
 	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 2 {
 		t.Fatalf("posted %d, want the two due dates before today", posted)
 	}
+}
+
+// GET /recurring lists the caller's series, oldest first, and never
+// another user's.
+func TestListSeriesIsPerUser(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	first := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -80000, "description": "Affitto", "start_date": "2026-12-01"})
+	ts.clock.Advance(time.Minute)
+	second := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "description": "Telefono", "start_date": "2026-12-05", "auto_post": false})
+	bobAcc := bob.account("Conto corrente", "cash", "current", 0)
+	bobSeries := bob.series(map[string]any{"kind": "transaction", "account_id": bobAcc.ID, "amount": 286000, "description": "Stipendio", "start_date": "2026-12-27"})
+
+	var list struct{ Items []store.Series }
+	alice.must(http.MethodGet, "/recurring", nil, http.StatusOK, &list)
+	if len(list.Items) != 2 || list.Items[0].ID != first.ID || list.Items[1].ID != second.ID {
+		t.Fatalf("alice: %+v", list.Items)
+	}
+	if list.Items[1].NextDue == nil || list.Items[1].NextDue.String() != "2026-12-05" || list.Items[1].Pending == nil {
+		t.Fatalf("not decorated: %+v", list.Items[1])
+	}
+	bob.must(http.MethodGet, "/recurring", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].ID != bobSeries.ID {
+		t.Fatalf("bob: %+v", list.Items)
+	}
+}
+
+// A series that fails to post does not stop the run: the others post, and
+// the failure is reported.
+func TestRunDueSurvivesBrokenSeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	broken := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "description": "Telefono", "start_date": "2026-12-01"})
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -80000, "description": "Affitto", "start_date": "2026-12-01"})
+	bobAcc := bob.account("Conto corrente", "cash", "current", 0)
+	bob.series(map[string]any{"kind": "transaction", "account_id": bobAcc.ID, "amount": 286000, "description": "Stipendio", "start_date": "2026-12-01"})
+	// Behind the API's back: a category the server alone assigns, which
+	// every post of the series now refuses.
+	if _, err := ts.store.DB().Exec(`UPDATE series SET category_id = $1 WHERE id = $2`, alice.systemCategory("investment_fees").ID, broken.ID); err != nil {
+		t.Fatal(err)
+	}
+	ts.clock.Advance(24 * time.Hour) // 2026-12-01
+	posted, pending, errs := ts.store.RunDue(context.Background(), civil.MustParse("2026-12-01"))
+	if posted != 2 || pending != 0 || len(errs) != 1 {
+		t.Fatalf("posted %d, pending %d, errors %v", posted, pending, errs)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM occurrences WHERE series_id = $1`, broken.ID); n != 0 {
+		t.Fatalf("the broken series stored %d occurrences", n)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE date = '2026-12-01'`); n != 2 {
+		t.Fatalf("%d transactions posted", n)
+	}
+}
+
+// A series names categories and merchants of its owner only, and never a
+// category the server alone assigns.
+func TestSeriesCategoryAndMerchantChecks(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	base := func(extra map[string]any) map[string]any {
+		b := map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "start_date": "2027-01-05"}
+		for k, v := range extra {
+			b[k] = v
+		}
+		return b
+	}
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"category_id": alice.systemCategory("investments").ID}),
+		http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"category_id": bob.category("Abbonamenti", "").ID}),
+		http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"merchant_id": bob.merchant("Operatore telefonico").ID}),
+		http.StatusNotFound, codeNotFound)
+	s := alice.series(base(map[string]any{"category_id": alice.category("Abbonamenti", "").ID, "merchant": "Operatore telefonico"}))
+	if s.MerchantID == nil {
+		t.Fatal("merchant by name not set")
+	}
+	alice.wantProblem(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"category_id": alice.systemCategory("investment_fees").ID},
+		http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"merchant": strings.Repeat("a", 61)}),
+		http.StatusUnprocessableEntity, codeValidationFailed)
+}
+
+// The fee of a transfer series can be changed when an occurrence is
+// confirmed or posted by hand, like its date and amount.
+func TestTransferSeriesFeeOverride(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	pension := alice.account("Fondo pensione", "investment", "pension", 0)
+	s := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": pension.ID, "amount": 20000, "fee": 100,
+		"start_date": "2026-10-30", "auto_post": false})
+	if len(s.Pending) != 1 {
+		t.Fatalf("pending %+v", s.Pending)
+	}
+	var o store.Occurrence
+	alice.must(http.MethodPost, "/occurrences/"+*s.Pending[0].ID+"/confirm", map[string]any{"amount": 30000, "fee": 250}, http.StatusOK, &o)
+	var tr store.Transfer
+	alice.must(http.MethodGet, "/transfers/"+*o.TransferID, nil, http.StatusOK, &tr)
+	if tr.Amount != 30000 || tr.Fee != 250 || len(tr.LegIDs) != 3 || tr.Date.String() != "2026-11-30" {
+		t.Fatalf("confirmed: %+v", tr)
+	}
+	alice.must(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-30", "fee": 0}, http.StatusCreated, &o)
+	alice.must(http.MethodGet, "/transfers/"+*o.TransferID, nil, http.StatusOK, &tr)
+	if tr.Amount != 20000 || tr.Fee != 0 || len(tr.LegIDs) != 2 {
+		t.Fatalf("posted by hand: %+v", tr)
+	}
+	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-09-30", "fee": -1},
+		http.StatusUnprocessableEntity, codeValidationFailed)
 }

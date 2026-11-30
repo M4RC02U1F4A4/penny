@@ -253,3 +253,90 @@ func TestPatchTransferDatedEpoch(t *testing.T) {
 	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "amount": 1000},
 		http.StatusUnprocessableEntity, codeValidationFailed)
 }
+
+func TestListTransfersFiltersAndPages(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	var ids []string // newest first
+	for _, d := range []string{"2026-11-05", "2026-11-10", "2026-11-15", "2026-11-20", "2026-11-25"} {
+		tr := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": d, "amount": 5000})
+		ids = append([]string{tr.ID}, ids...)
+	}
+	toBroker := alice.transfer(map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000})
+	bobAcc := bob.account("Conto corrente", "cash", "current", 0)
+	bob.transfer(map[string]any{"from_account_id": bobAcc.ID, "to_account_id": bob.account("Contanti", "cash", "cash", 0).ID, "date": "2026-11-26", "amount": 100})
+
+	list := func(query string) store.TransferPage {
+		t.Helper()
+		var p store.TransferPage
+		alice.must(http.MethodGet, "/transfers?"+query, nil, http.StatusOK, &p)
+		return p
+	}
+	if p := list(""); len(p.Items) != 6 || p.Items[0].ID != toBroker.ID || p.NextCursor != nil {
+		t.Fatalf("all: %d items", len(p.Items))
+	}
+	if p := list("account=" + broker.ID); len(p.Items) != 1 || p.Items[0].ID != toBroker.ID {
+		t.Fatalf("to account: %+v", p.Items)
+	}
+	if p := list("account=" + cash.ID); len(p.Items) != 5 {
+		t.Fatalf("account: %d items", len(p.Items))
+	}
+	if p := list("from=2026-11-10&to=2026-11-20"); len(p.Items) != 3 || p.Items[0].ID != ids[1] || p.Items[2].ID != ids[3] {
+		t.Fatalf("dates: %+v", p.Items)
+	}
+	// Pages of two, through the cursor, over the five to Contanti.
+	var seen []string
+	cursor := ""
+	for pages := 0; ; pages++ {
+		q := "limit=2&account=" + cash.ID
+		if cursor != "" {
+			q += "&cursor=" + cursor
+		}
+		p := list(q)
+		for _, it := range p.Items {
+			seen = append(seen, it.ID)
+			if len(it.LegIDs) != 2 {
+				t.Fatalf("legs %v", it.LegIDs)
+			}
+		}
+		if p.NextCursor == nil {
+			if pages != 2 {
+				t.Fatalf("%d pages", pages+1)
+			}
+			break
+		}
+		cursor = *p.NextCursor
+	}
+	if len(seen) != 5 || seen[0] != ids[0] || seen[4] != ids[4] {
+		t.Fatalf("paged %v, want %v", seen, ids)
+	}
+	alice.wantProblem(http.MethodGet, "/transfers?cursor=garbage", nil, http.StatusUnprocessableEntity, codeInvalid)
+	alice.wantProblem(http.MethodGet, "/transfers?from=2026-13-01&limit=500", nil, http.StatusUnprocessableEntity, codeValidationFailed)
+}
+
+func TestTransferExternalIDAndFeeCategory(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	current := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	body := map[string]any{"from_account_id": current.ID, "to_account_id": cash.ID, "date": "2026-11-27", "amount": 5000, "external_id": "bonifico-1"}
+	alice.transfer(body)
+	alice.wantProblem(http.MethodPost, "/transfers", body, http.StatusConflict, "duplicate_external_id")
+	delete(body, "external_id")
+	second := alice.transfer(body)
+	alice.wantProblem(http.MethodPatch, "/transfers/"+second.ID, map[string]any{"external_id": "bonifico-1"}, http.StatusConflict, "duplicate_external_id")
+	// A transaction may carry the same external id: another table.
+	alice.transaction(map[string]any{"account_id": current.ID, "date": "2026-11-27", "amount": -100, "external_id": "bonifico-1"})
+
+	// With an investment the fee is Spese di gestione: no other category.
+	banca := alice.category("Banca", "")
+	alice.wantProblem(http.MethodPost, "/transfers", map[string]any{"from_account_id": current.ID, "to_account_id": broker.ID, "date": "2026-11-27",
+		"amount": 40000, "fee": 295, "fee_category_id": banca.ID}, http.StatusUnprocessableEntity, "category_not_assignable")
+	alice.wantProblem(http.MethodPatch, "/transfers/"+second.ID, map[string]any{"to_account_id": broker.ID, "fee": 295, "fee_category_id": banca.ID},
+		http.StatusUnprocessableEntity, "category_not_assignable")
+}

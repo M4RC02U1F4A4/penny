@@ -210,3 +210,48 @@ func TestMergeMerchantMovesSeries(t *testing.T) {
 		t.Fatal("series not moved")
 	}
 }
+
+// GET /merchants lists the caller's merchants by name, with their use, and
+// never another user's.
+func TestListMerchantsIsPerUser(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.merchant("Supermercato")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-28", "amount": -3850, "merchant": "Pizzeria Il Forno"})
+	bob.merchant("Farmacia")
+
+	var list struct{ Items []store.Merchant }
+	alice.must(http.MethodGet, "/merchants", nil, http.StatusOK, &list)
+	if len(list.Items) != 2 || list.Items[0].Name != "Pizzeria Il Forno" || list.Items[1].Name != "Supermercato" {
+		t.Fatalf("alice: %+v", list.Items)
+	}
+	if forno := list.Items[0]; forno.TransactionCount != 1 || forno.LastUsed == nil || forno.LastUsed.String() != "2026-11-28" {
+		t.Fatalf("use: %+v", forno)
+	}
+	if list.Items[1].TransactionCount != 0 || list.Items[1].LastUsed != nil {
+		t.Fatalf("unused: %+v", list.Items[1])
+	}
+	bob.must(http.MethodGet, "/merchants", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].Name != "Farmacia" {
+		t.Fatalf("bob: %+v", list.Items)
+	}
+}
+
+func TestRenameMerchant(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	forno := alice.merchant("Pizzeria Il Forno")
+	alice.merchant("Supermercato")
+	bob.merchant("Il Forno")
+	alice.wantProblem(http.MethodPatch, "/merchants/"+forno.ID, map[string]any{"name": "SUPERMERCATO"}, http.StatusConflict, "name_taken")
+	alice.wantProblem(http.MethodPatch, "/merchants/"+forno.ID, map[string]any{"name": " "}, http.StatusUnprocessableEntity, codeValidationFailed)
+	var got store.Merchant
+	// Bob's names are no concern of alice's.
+	alice.must(http.MethodPatch, "/merchants/"+forno.ID, map[string]any{"name": "Il Forno"}, http.StatusOK, &got)
+	if got.Name != "Il Forno" {
+		t.Fatalf("%+v", got)
+	}
+}
