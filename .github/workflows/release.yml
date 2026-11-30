@@ -251,6 +251,33 @@ jobs:
           docker pull --platform linux/amd64 "${IMAGE}@${DIGEST}"
           .github/scripts/smoke-test.sh "${IMAGE}@${DIGEST}" "$VERSION"
 
+      # verify-backend checks the sources with the Go of go.mod; the binary
+      # that ships is built by the Go of the Dockerfile's builder image
+      # (GOTOOLCHAIN=local), which can be another one. govulncheck reads the
+      # standard library and module versions from the binary itself. Its own
+      # version is the one pinned in verify-backend.yml.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Vulnerabilities in the shipped binary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -eu
+          govulncheck=$(sed -nE 's/^ *GOVULNCHECK_VERSION: *"([^"]+)".*/\1/p' .github/workflows/verify-backend.yml)
+          if [ -z "$govulncheck" ]; then
+            echo "::error::GOVULNCHECK_VERSION not found in verify-backend.yml"
+            exit 1
+          fi
+          container=$(docker create --platform linux/amd64 "${IMAGE}@${DIGEST}")
+          docker cp "${container}:/penny" "${RUNNER_TEMP}/penny"
+          docker rm "$container" >/dev/null
+          go version "${RUNNER_TEMP}/penny"
+          go run "golang.org/x/vuln/cmd/govulncheck@${govulncheck}" -mode=binary "${RUNNER_TEMP}/penny"
+
   publish:
     name: Publish ${{ needs.version.outputs.version }}
     needs: [version, verified, build]
