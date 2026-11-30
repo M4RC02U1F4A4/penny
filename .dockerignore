@@ -1,17 +1,44 @@
-# Keep the build context small, and keep anything personal out of it:
-# databases, exports and local notes never reach an image layer.
-.git
-.github
-local
-docs
-*.md
+# An allowlist: the build context is only what the Dockerfile copies, so a
+# file nobody thought of (a database, an export, local notes) never reaches
+# an image layer. Keep the data patterns below in step with .gitignore.
+*
+!backend
+!frontend
+
+# Builds and dependencies are made inside the image.
 **/node_modules
 frontend/dist
+# Fixtures for the tests; the image never runs them.
+**/testdata
+
+# Databases, their journals and any copy of them.
 **/*.db
-**/*.db-wal
-**/*.db-shm
+**/*.db-*
+**/*.db.*
+**/*.sqlite*
+
+# Exports, statements and dumps.
+**/*.csv
+**/*.tsv
+**/*.xls*
+**/*.ods
+**/*.ofx
+**/*.qfx
+**/*.qif
+**/*.mt940
+**/*.sta
+**/*.xml
+**/*.pdf
+**/*.ndjson
+**/*.dump
 **/*.zip
-**/penny-export*.json
-.env
-.env.*
-.playwright-mcp
+**/*export*.json
+**/*.sql
+**/*.sql.gz
+!backend/internal/store/migrations/*.sql
+
+# Secrets, local notes, tool leftovers.
+**/.env
+**/.env.*
+**/local
+**/.playwright-mcp
