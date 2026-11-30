@@ -22,19 +22,23 @@ function amountText(cents: number): string {
   return formatCents(Math.abs(cents))
 }
 
-export function AccountSelect({ id, value, onChange, accounts, exclude }: {
+/** The active accounts; with all (archived included), also the archived one
+ * already chosen, so editing on an archived account keeps it. */
+export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
   id: string
   value: string
   onChange: (v: string) => void
   accounts: Account[]
+  all?: Account[]
   exclude?: string
 }) {
+  const kept = accounts.some((a) => a.id === value) ? undefined : all?.find((a) => a.id === value)
   return (
     <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="" disabled>
         —
       </option>
-      {accounts
+      {(kept ? [...accounts, kept] : accounts)
         .filter((a) => a.id !== exclude)
         .map((a) => (
           <option key={a.id} value={a.id}>
@@ -235,13 +239,13 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
         {kind === 'transfer' ? (
           <>
             <Field label={it.form.from} htmlFor="tp-from" error={fieldErr('from_account_id') ?? local.account}>
-              <AccountSelect id="tp-from" value={account} onChange={setAccount} accounts={accounts} exclude={to} />
+              <AccountSelect id="tp-from" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} exclude={to} />
             </Field>
             <div className="swap" aria-hidden>
               <ArrowDown />
             </div>
             <Field label={it.form.to} htmlFor="tp-to" error={fieldErr('to_account_id') ?? local.to}>
-              <AccountSelect id="tp-to" value={to} onChange={setTo} accounts={accounts} exclude={account} />
+              <AccountSelect id="tp-to" value={to} onChange={setTo} accounts={accounts} all={allAccounts} exclude={account} />
             </Field>
             <div className="row2">
               <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
@@ -283,7 +287,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             </Field>
             <div className="row2">
               <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
-                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} />
+                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} />
               </Field>
               <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />

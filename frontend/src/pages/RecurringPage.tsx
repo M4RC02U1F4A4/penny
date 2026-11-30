@@ -123,6 +123,7 @@ function PastList({ s }: { s: Series }) {
 
 function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) {
   const accounts = useAccounts().data ?? []
+  const allAccounts = useAccounts(true).data ?? accounts
   const categories = useCategories().data ?? []
   const merchants = useMerchants().data ?? []
   const [kind, setKind] = useState<'transaction' | 'transfer'>(s?.kind === 'transfer' ? 'transfer' : 'transaction')
@@ -220,12 +221,12 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
             <div className="row2">
               <div className="field">
                 <label htmlFor="s-from">{it.form.from}</label>
-                <AccountSelect id="s-from" value={account} onChange={setAccount} accounts={accounts} exclude={to} />
+                <AccountSelect id="s-from" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} exclude={to} />
                 {slot('account_id')}
               </div>
               <div className="field">
                 <label htmlFor="s-to">{it.form.to}</label>
-                <AccountSelect id="s-to" value={to} onChange={setTo} accounts={accounts} exclude={account} />
+                <AccountSelect id="s-to" value={to} onChange={setTo} accounts={accounts} all={allAccounts} exclude={account} />
                 {err('to_account_id') && <span className="field-error">{err('to_account_id')}</span>}
               </div>
             </div>
@@ -247,7 +248,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
             <div className="row2">
               <div className="field">
                 <label htmlFor="s-acc">{it.form.account}</label>
-                <AccountSelect id="s-acc" value={account} onChange={setAccount} accounts={accounts} />
+                <AccountSelect id="s-acc" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} />
                 {err('account_id') && <span className="field-error">{err('account_id')}</span>}
               </div>
               <div className="field">
