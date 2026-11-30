@@ -22,8 +22,9 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
     .nodePadding(14)
     .nodeAlign((n) => (n as N).column - 1)
     .nodeSort(null)
+    // Room above for the income total's label, drawn over its node.
     .extent([
-      [compact ? 40 : 150, 10],
+      [compact ? 40 : 150, 28],
       [width - (compact ? 190 : 130), height - 10],
     ])
   const graph: SankeyGraph<N, L> = layout({ nodes: nodes.map((n) => ({ ...n })), links: links.map((l) => ({ ...l })) })
