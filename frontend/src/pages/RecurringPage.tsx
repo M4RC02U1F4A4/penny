@@ -14,6 +14,7 @@ import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
 import { AccountSelect } from './TransactionPanel'
 import { CategoryInput } from '../components/CategoryInput'
+import { useConfirm } from '../components/Confirm'
 import { Page, useCustomPanel } from './panels'
 import '../styles/recurring.css'
 
@@ -181,6 +182,7 @@ function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }
     return s ? writes.updateSeries({ id: s.id, ...body }) : writes.createSeries(body)
   })
   const remove = useWrite(() => del(`/recurring/${s!.id}`))
+  const ask = useConfirm()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -211,7 +213,10 @@ function SeriesPanel({ id, onClose }: { id: string | null; onClose: () => void }
           <>
             {s ? (
               <span className="rc-del">
-                <button type="button" className="btn danger" onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(undefined, { onSuccess: onClose })}>
+                <button type="button" className="btn danger" onClick={async () =>
+                  (await ask({ title: it.confirm.series(s.description || it.form.transfer), body: it.recurring.keepsPosted })) &&
+                  remove.mutate(undefined, { onSuccess: onClose })
+                }>
                   <Trash2 />
                   {it.actions.delete}
                 </button>

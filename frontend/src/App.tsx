@@ -16,6 +16,7 @@ import { LoginPage } from './pages/LoginPage'
 import { MerchantsPage } from './pages/MerchantsPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { Page, PanelProvider, useTransactionPanel } from './pages/panels'
+import { ConfirmProvider } from './components/Confirm'
 import { PhoneNav } from './components/PhoneNav'
 import { RecurringPage } from './pages/RecurringPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -76,7 +77,9 @@ export function App() {
   return (
     <PeriodProvider>
       <PanelProvider>
-        <Shell />
+        <ConfirmProvider>
+          <Shell />
+        </ConfirmProvider>
       </PanelProvider>
     </PeriodProvider>
   )

@@ -5,6 +5,7 @@ import { del } from '../api/client'
 import { useAccounts, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import { useConfirm } from '../components/Confirm'
 import { Icon } from '../components/Icon'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
@@ -148,6 +149,7 @@ function Valuations({ account }: { account: Account }) {
   // capital flows; the account's other movements are part of the gain.
   const moves = useTransactions({ account: account.id, from: oldest }, 200, !!oldest)
   const remove = useWrite((id: string) => del(`/valuations/${id}`))
+  const ask = useConfirm()
   const flows = (moves.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => t.transfer_id !== null || t.capital_flow)
   return (
     <div className="card acc-card">
@@ -168,7 +170,9 @@ function Valuations({ account }: { account: Account }) {
               </span>
               <span className="num strong">{formatCents(v.value)}</span>
               <span className={`num ${diff === null ? '' : diff >= 0 ? 'up' : 'down'}`}>{diff === null ? '' : formatCents(diff, { sign: true })}</span>
-              <button type="button" className="icon-btn" aria-label={it.actions.delete} onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(v.id)}>
+              <button type="button" className="icon-btn" aria-label={it.actions.delete} onClick={async () =>
+                  (await ask({ title: it.confirm.valuation(formatLong(v.date)), body: it.confirm.valuationBody })) && remove.mutate(v.id)
+                }>
                 <Trash2 />
               </button>
             </div>

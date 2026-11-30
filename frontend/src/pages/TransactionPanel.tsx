@@ -5,10 +5,12 @@ import { useAccounts, useCategories, useMerchants, useTransactions, useWrite, wr
 import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CategoryInput } from '../components/CategoryInput'
+import { useConfirm } from '../components/Confirm'
 import { MerchantInput } from '../components/MerchantInput'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
-import { today } from '../lib/dates'
+import { accountName } from '../lib/accounts'
+import { formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 
 type Kind = 'expense' | 'income' | 'transfer'
@@ -160,6 +162,25 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
   })
   const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : writes.deleteTransaction(tx!.id)))
+  const ask = useConfirm()
+  const confirmRemove = async () => {
+    const day = tx ? formatLong(tx.date) : ''
+    const ok = await ask(
+      tr
+        ? {
+            title: it.confirm.transfer,
+            body: it.confirm.transferBody(accountName(allAccounts, tr.from_account_id), accountName(allAccounts, tr.to_account_id), formatCents(tr.amount), day),
+          }
+        : {
+            title: it.confirm.movement,
+            body: [
+              it.confirm.movementBody(tx!.merchant_name || tx!.description || it.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
+              tx!.cashback_transaction_id ? it.confirm.withCashback : '',
+            ].join(' '),
+          },
+    )
+    if (ok) remove.mutate(undefined, { onSuccess: onClose })
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -223,9 +244,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <button
                 type="button"
                 className="btn danger"
-                onClick={() => {
-                  if (window.confirm(it.form.confirmDelete)) remove.mutate(undefined, { onSuccess: onClose })
-                }}
+                onClick={confirmRemove}
               >
                 <Trash2 />
                 {it.actions.delete}

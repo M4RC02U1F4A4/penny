@@ -65,6 +65,14 @@
 .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .modal-ft { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--line); }
 .modal-ft .note { margin-right: auto; font-size: 12px; color: var(--t); }
+.confirm-scrim { z-index: 70; }
+.modal.confirm { max-width: 440px; }
+.confirm-hd { display: flex; align-items: center; gap: 12px; padding: 18px 20px 6px; }
+.confirm-hd h2 { font-size: 16px; font-weight: 600; }
+.confirm-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: var(--red); }
+.confirm-ic svg { width: 16px; height: 16px; }
+.confirm-body { padding: 4px 20px 18px 64px; color: var(--s); line-height: 1.5; font-size: 14px; }
+.confirm .modal-ft { border-top: 1px solid var(--line); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; border: 0; box-shadow: var(--sh); background: var(--container); cursor: pointer; text-align: left; font-size: 13px; }
 .tile[aria-pressed='true'] { box-shadow: 0 0 0 1.5px var(--p); }

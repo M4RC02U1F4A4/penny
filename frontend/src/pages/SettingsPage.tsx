@@ -5,6 +5,7 @@ import { Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, U
 import { ApiError, api, get, patch, post } from '../api/client'
 import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
+import { useConfirm } from '../components/Confirm'
 import { LoadError } from '../components/LoadError'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
@@ -52,6 +53,7 @@ function Card({ title, help, action, danger, children, footer }: {
 /* Profilo (frame 11) */
 
 function ProfileSection({ me }: { me: User }) {
+  const ask = useConfirm()
   const qc = useQueryClient()
   const [displayName, setDisplayName] = useState(me.display_name)
   const [email, setEmail] = useState(me.email)
@@ -92,7 +94,7 @@ function ProfileSection({ me }: { me: User }) {
   }
   const deleteAccount = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm(it.form.confirmDelete)) return
+    if (!(await ask({ title: it.confirm.me, body: it.confirm.meBody }))) return
     try {
       await api('DELETE', '/me', { password: delPw })
       // /me now answers 401: the login page comes back and the data goes (App).
@@ -463,6 +465,7 @@ function ApiCard() {
   const tokens = tokensQ.data ?? []
   const create = useWrite(writes.createToken)
   const revoke = useWrite(writes.deleteToken)
+  const ask = useConfirm()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [scope, setScope] = useState<Token['scope']>('read')
@@ -511,7 +514,9 @@ function ApiCard() {
           </div>
           <code className="hint">{t.hint}</code>
           <span className={`tag ${t.scope === 'read-write' ? 'blue' : ''}`}>{t.scope === 'read-write' ? it.settings.readWrite : it.settings.readOnly}</span>
-          <button type="button" className="btn ghost" onClick={() => window.confirm(it.form.confirmDelete) && revoke.mutate(t.id)}>
+          <button type="button" className="btn ghost" onClick={async () =>
+              (await ask({ title: it.confirm.token(t.name), body: it.confirm.tokenBody, action: it.settings.revoke, icon: 'revoke' })) && revoke.mutate(t.id)
+            }>
             {it.settings.revoke}
           </button>
         </div>

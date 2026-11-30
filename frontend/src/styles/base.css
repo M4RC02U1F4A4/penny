@@ -26,6 +26,7 @@ a { color: inherit; text-decoration: none; }
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn.dark { background: var(--p); color: var(--on-dark); box-shadow: none; }
+.btn.red { background: var(--red); color: #fff; box-shadow: none; }
 .btn.danger { color: var(--red); }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--s); }
 .btn svg { width: 16px; height: 16px; flex: none; }

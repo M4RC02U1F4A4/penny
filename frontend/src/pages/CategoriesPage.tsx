@@ -7,6 +7,7 @@ import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
 import { LoadError } from '../components/LoadError'
+import { useConfirm } from '../components/Confirm'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
 import { relativeDay, today } from '../lib/dates'
@@ -43,6 +44,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
     return category ? writes.updateCategory({ id: category.id, ...body }) : writes.createCategory(body)
   })
   const remove = useWrite(writes.deleteCategory)
+  const ask = useConfirm()
   const count = category ? countWithChildren(category, all) : 0
   const tops = all.filter((c) => !c.parent_id && !c.system_key && c.id !== category?.id)
   const fail = (e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, 'fallback', ''))
@@ -66,10 +68,11 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
               <button
                 type="button"
                 className="btn danger"
-                onClick={() =>
-                  window.confirm(it.form.confirmDelete) &&
-                  remove.mutate({ id: category.id, move_to: moveTo || null }, { onSuccess: onClose, onError: fail })
-                }
+                onClick={async () => {
+                  const to = all.find((c) => c.id === moveTo)
+                  const ok = await ask({ title: it.confirm.category(category.name), body: to ? it.confirm.categoryMoves(to.name) : undefined })
+                  if (ok) remove.mutate({ id: category.id, move_to: moveTo || null }, { onSuccess: onClose, onError: fail })
+                }}
               >
                 <Trash2 />
                 {it.actions.delete}

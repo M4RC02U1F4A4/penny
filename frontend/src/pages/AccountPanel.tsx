@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { ApiError, del } from '../api/client'
 import { useWrite, writes } from '../api/queries'
 import type { Account, AccountInput } from '../api/types'
+import { useConfirm } from '../components/Confirm'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { fieldText, formErrorText, it } from '../i18n/it'
@@ -32,6 +33,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   const [error, setError] = useState<ApiError | null>(null)
   const save = useWrite((body: AccountInput) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
   const remove = useWrite(() => del(`/accounts/${account!.id}`))
+  const ask = useConfirm()
   const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -52,7 +54,10 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
           <>
             {account && (
               <button type="button" className="btn danger note-left"
-                onClick={() => window.confirm(it.form.confirmDelete) && remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })}>
+                onClick={async () =>
+                  (await ask({ title: it.confirm.account(account.name), body: it.confirm.accountBody })) &&
+                  remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })
+                }>
                 <Trash2 />
                 {it.actions.delete}
               </button>
