@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // Merchant is a merchant with its use.
@@ -77,6 +78,9 @@ func merchantNameConflict(err error) error {
 func (s *Store) CreateMerchant(ctx context.Context, userID, name string) (Merchant, error) {
 	id := NewID()
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := belowLimit(ctx, tx, userID, "merchants", limits.Merchants); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO merchants (id, user_id, name, name_key, created_at) VALUES ($1, $2, $3, $4, $5)`,
 			id, userID, name, key(name), s.stamp())
 		return merchantNameConflict(err)
@@ -148,6 +152,9 @@ func (s *Store) resolveMerchant(ctx context.Context, tx *sql.Tx, userID, name st
 		return id, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if err := belowLimit(ctx, tx, userID, "merchants", limits.Merchants); err != nil {
 		return "", err
 	}
 	id = NewID()

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // Token scopes.
@@ -46,6 +48,9 @@ func scanToken(row interface{ Scan(...any) error }) (Token, error) {
 func (s *Store) CreateToken(ctx context.Context, userID, name, scope, hash, hint string) (Token, error) {
 	t := Token{ID: NewID(), Name: name, Scope: scope, Hint: hint, CreatedAt: s.stamp()}
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := belowLimit(ctx, tx, userID, "api_tokens", limits.Tokens); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO api_tokens (id, user_id, name, scope, token_hash, hint, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)`, t.ID, userID, name, scope, hash, hint, t.CreatedAt)
 		return err

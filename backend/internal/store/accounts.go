@@ -7,6 +7,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // Account is an account with its value at the date it was read for.
@@ -175,6 +176,9 @@ func getAccount(ctx context.Context, q querier, userID, id string) (Account, err
 func (s *Store) CreateAccount(ctx context.Context, userID string, in AccountInput, on civil.Date) (Account, error) {
 	id := NewID()
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := belowLimit(ctx, tx, userID, "accounts", limits.Accounts); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, opening_balance, archived, sort_order, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 			id, userID, in.Name, in.Kind, in.Subtype, in.Color, in.Icon, in.OpeningDate, in.OpeningBalance, b2i(in.Archived), in.SortOrder, s.stamp())

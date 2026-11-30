@@ -16,6 +16,11 @@ info:
     - Errors are `application/problem+json` with a stable `code`.
     - Lists are newest first with cursor pagination (`limit`, `cursor`).
     - Every response carries `Cache-Control: no-store`.
+    - Limits per user: 500 accounts, 1000 categories (the system ones
+      included), 10000 merchants, 1000 recurring series, 100 API tokens.
+      Creating one more (merchants created by name included) is refused
+      with 409 `limit_reached`; in a batch or an import it is a 422 with
+      `limit_reached` at the line or section.
 servers:
   - url: /api/v1
 tags:
@@ -191,6 +196,7 @@ paths:
                     required: [token]
                     properties:
                       token: { type: string, description: "pny_ followed by 43 characters" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /tokens/{id}:
     delete:
@@ -739,6 +745,7 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/Series" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /recurring/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -760,6 +767,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Series" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [recurring]
@@ -1230,6 +1238,7 @@ components:
             - due_date_in_future
             - user_not_empty
             - export_version_unsupported
+            - limit_reached
         detail: { type: string }
         errors:
           type: array

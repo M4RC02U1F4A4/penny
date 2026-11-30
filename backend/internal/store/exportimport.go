@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // keyer hands out the keys of one section: "account-1", "account-2", …
@@ -338,6 +339,20 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				b2i(sr.Active), b2i(sr.AutoPost), sr.CreatedOn, now, sr.PostsFrom)
 			if err := wrap("series", i, err); err != nil {
 				return err
+			}
+		}
+		// The document's sections are within the limits (Validate); the
+		// user's system categories come on top of its own.
+		for _, l := range []struct {
+			table string
+			max   int
+		}{{"accounts", limits.Accounts}, {"categories", limits.Categories}, {"merchants", limits.Merchants}, {"series", limits.Series}} {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+l.table+` WHERE user_id = $1`, userID).Scan(&n); err != nil {
+				return err
+			}
+			if n > l.max {
+				return &ImportError{Path: l.table, Err: conflict("limit_reached", fmt.Sprintf("a user has at most %d rows of %s", l.max, l.table))}
 			}
 		}
 		for i, o := range doc.Occurrences {

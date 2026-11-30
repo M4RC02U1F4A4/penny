@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // System category keys: the server finds these categories by key, never by
@@ -169,16 +170,17 @@ func (s *Store) ListCategories(ctx context.Context, userID string) ([]Category, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	children := map[string][]Category{}
+	for _, c := range all {
+		if c.ParentID != nil {
+			children[*c.ParentID] = append(children[*c.ParentID], c)
+		}
+	}
 	out := make([]Category, 0, len(all))
 	for _, p := range all {
-		if p.ParentID != nil {
-			continue
-		}
-		out = append(out, p)
-		for _, c := range all {
-			if c.ParentID != nil && *c.ParentID == p.ID {
-				out = append(out, c)
-			}
+		if p.ParentID == nil {
+			out = append(out, p)
+			out = append(out, children[p.ID]...)
 		}
 	}
 	return out, nil
@@ -254,6 +256,9 @@ func categoryNameConflict(err error) error {
 func (s *Store) CreateCategory(ctx context.Context, userID string, in CategoryInput) (Category, error) {
 	id := NewID()
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := belowLimit(ctx, tx, userID, "categories", limits.Categories); err != nil {
+			return err
+		}
 		if err := checkParent(ctx, tx, userID, "", in.ParentID); err != nil {
 			return err
 		}

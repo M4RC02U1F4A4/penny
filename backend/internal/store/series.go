@@ -8,6 +8,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 )
 
@@ -271,6 +272,9 @@ func (s *Store) checkSeries(ctx context.Context, tx *sql.Tx, userID string, in *
 func (s *Store) CreateSeries(ctx context.Context, userID string, in SeriesInput, today civil.Date) (Series, error) {
 	id := NewID()
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := belowLimit(ctx, tx, userID, "series", limits.Series); err != nil {
+			return err
+		}
 		if err := s.checkSeries(ctx, tx, userID, &in); err != nil {
 			return err
 		}

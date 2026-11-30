@@ -1,6 +1,8 @@
 package report
 
 import (
+	"sort"
+
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
@@ -50,13 +52,23 @@ func SampleDates(p Period) []civil.Date {
 	return out
 }
 
-// accountHistory groups the flows and valuations of every account.
+// accountHistory is the flows and valuations of one account, indexed once
+// so that its value on any day is a binary search, not a pass over its
+// history.
 type accountHistory struct {
-	acc   Account
+	acc Account
+	// flows are the account's transactions by date; sums[i] is the total of
+	// flows[:i].
 	flows []ledger.Flow
-	vals  []ledger.Valuation
+	sums  []int64
+	// vals are the valuations by date.
+	vals []ledger.Valuation
+	// paidIn are the flows that crossed the account's border (transfer
+	// legs), by date.
+	paidIn []ledger.Flow
 }
 
+// histories indexes every account of d, in the order of d.Accounts.
 func histories(d Data) []accountHistory {
 	idx := map[string]int{}
 	out := make([]accountHistory, len(d.Accounts))
@@ -66,7 +78,11 @@ func histories(d Data) []accountHistory {
 	}
 	for _, t := range d.Transactions {
 		if i, ok := idx[t.AccountID]; ok {
-			out[i].flows = append(out[i].flows, ledger.Flow{Date: t.Date, Amount: t.Amount})
+			f := ledger.Flow{Date: t.Date, Amount: t.Amount}
+			out[i].flows = append(out[i].flows, f)
+			if paidIn(t) {
+				out[i].paidIn = append(out[i].paidIn, f)
+			}
 		}
 	}
 	for _, v := range d.Valuations {
@@ -74,11 +90,39 @@ func histories(d Data) []accountHistory {
 			out[i].vals = append(out[i].vals, ledger.Valuation{Date: v.Date, Value: v.Value})
 		}
 	}
+	for i := range out {
+		h := &out[i]
+		sort.SliceStable(h.flows, func(a, b int) bool { return h.flows[a].Date < h.flows[b].Date })
+		sort.SliceStable(h.paidIn, func(a, b int) bool { return h.paidIn[a].Date < h.paidIn[b].Date })
+		sort.SliceStable(h.vals, func(a, b int) bool { return h.vals[a].Date < h.vals[b].Date })
+		h.sums = make([]int64, len(h.flows)+1)
+		for j, f := range h.flows {
+			h.sums[j+1] = h.sums[j] + f.Amount
+		}
+	}
 	return out
 }
 
+// flowsUpTo is the total of the flows dated on or before day.
+func (h accountHistory) flowsUpTo(day civil.Date) int64 {
+	return h.sums[sort.Search(len(h.flows), func(i int) bool { return h.flows[i].Date > day })]
+}
+
+// value is ledger.Value of the account on a day: the latest valuation on
+// or before it plus the flows after that valuation, or, without one, the
+// opening balance (from the opening date) plus the flows.
 func (h accountHistory) value(on civil.Date) (int64, *civil.Date) {
-	return ledger.Value(ledger.Account{Kind: h.acc.Kind, OpeningDate: h.acc.OpeningDate, OpeningBalance: h.acc.OpeningBalance}, h.vals, h.flows, on)
+	if h.acc.Kind == ledger.Investment {
+		if i := sort.Search(len(h.vals), func(i int) bool { return h.vals[i].Date > on }); i > 0 {
+			v := h.vals[i-1]
+			return v.Value + h.flowsUpTo(on) - h.flowsUpTo(v.Date), &v.Date
+		}
+	}
+	var total int64
+	if on >= h.acc.OpeningDate {
+		total = h.acc.OpeningBalance
+	}
+	return total + h.flowsUpTo(on), nil
 }
 
 // NetWorth is the sum of every account's value on each sample date,
@@ -125,7 +169,7 @@ func AccountValues(d Data, p Period) []AccountValue {
 		end, _ := h.value(p.To)
 		v := AccountValue{AccountID: h.acc.ID, Start: start, End: end}
 		if h.acc.Kind == ledger.Investment {
-			v.ChangeBP = periodReturnBP(d, h, p)
+			v.ChangeBP = periodReturnBP(h, p)
 		} else if start != 0 {
 			v.ChangeBP = ratioBP(end-start, abs(start))
 		}
@@ -138,14 +182,8 @@ func AccountValues(d Data, p Period) []AccountValue {
 // p (see Returns): the money that crossed its border through transfers is
 // paid in, weighted by the days it stayed, and so is an opening balance
 // inside the period, from its date.
-func periodReturnBP(d Data, h accountHistory, p Period) *int {
-	var flows []ledger.Flow
-	for _, t := range d.Transactions {
-		if t.AccountID == h.acc.ID && paidIn(t) {
-			flows = append(flows, ledger.Flow{Date: t.Date, Amount: t.Amount})
-		}
-	}
-	return h.dietz(flows, p).bp
+func periodReturnBP(h accountHistory, p Period) *int {
+	return h.dietz(h.paidIn, p).bp
 }
 
 func abs(v int64) int64 {

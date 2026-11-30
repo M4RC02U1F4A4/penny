@@ -503,6 +503,45 @@ func TestOpeningInsidePeriodWeighsFromItsDate(t *testing.T) {
 	}
 }
 
+// Issue #79: the indexed value of an account is ledger.Value's.
+func TestIndexedValueMatchesLedger(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 79))
+	base := d("2025-01-01")
+	for round := range 200 {
+		kind := ledger.Cash
+		if round%2 == 1 {
+			kind = ledger.Investment
+		}
+		acc := Account{ID: "conto", Kind: kind, OpeningDate: base.AddDays(r.IntN(60)), OpeningBalance: int64(r.IntN(100000))}
+		data := Data{Accounts: []Account{acc}}
+		var flows []ledger.Flow
+		var vals []ledger.Valuation
+		for range r.IntN(30) {
+			f := ledger.Flow{Date: base.AddDays(r.IntN(120) - 10), Amount: int64(r.IntN(20000) - 10000)}
+			flows = append(flows, f)
+			data.Transactions = append(data.Transactions, Txn{AccountID: "conto", Date: f.Date, Amount: f.Amount})
+		}
+		used := map[civil.Date]bool{}
+		for range r.IntN(5) {
+			v := ledger.Valuation{Date: base.AddDays(r.IntN(120)), Value: int64(r.IntN(200000))}
+			if !used[v.Date] {
+				used[v.Date] = true
+				vals = append(vals, v)
+				data.Valuations = append(data.Valuations, Valuation{AccountID: "conto", Date: v.Date, Value: v.Value})
+			}
+		}
+		h := histories(data)[0]
+		la := ledger.Account{Kind: acc.Kind, OpeningDate: acc.OpeningDate, OpeningBalance: acc.OpeningBalance}
+		for day := base.AddDays(-15); day <= base.AddDays(130); day = day.AddDays(1) {
+			got, gotLast := h.value(day)
+			want, wantLast := ledger.Value(la, vals, flows, day)
+			if got != want || (gotLast == nil) != (wantLast == nil) || (gotLast != nil && *gotLast != *wantLast) {
+				t.Fatalf("round %d, %s: %d %v, want %d %v", round, day, got, gotLast, want, wantLast)
+			}
+		}
+	}
+}
+
 // Issue #75: products of large values do not wrap around.
 func TestLargeValuesDoNotOverflow(t *testing.T) {
 	b := investmentBook("2025-01-01", 0)

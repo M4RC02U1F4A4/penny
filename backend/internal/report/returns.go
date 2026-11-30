@@ -73,9 +73,9 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 		return out
 	}
 	var flows []ledger.Flow
-	for _, t := range d.Transactions {
-		if t.AccountID == accountID && paidIn(t) && t.Date <= today {
-			flows = append(flows, ledger.Flow{Date: t.Date, Amount: t.Amount})
+	for _, f := range h.paidIn {
+		if f.Date <= today {
+			flows = append(flows, f)
 		}
 	}
 	feesIn := func(p Period) int64 {

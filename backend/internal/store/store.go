@@ -140,6 +140,19 @@ func (s *Store) read(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	return fn(tx)
 }
 
+// belowLimit refuses one more row of table for the user when they already
+// have max of them (package limits).
+func belowLimit(ctx context.Context, q querier, userID, table string, max int) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE user_id = $1`, userID).Scan(&n); err != nil {
+		return err
+	}
+	if n >= max {
+		return conflict("limit_reached", fmt.Sprintf("a user has at most %d rows of %s", max, table))
+	}
+	return nil
+}
+
 // isUnique reports a UNIQUE violation on a constraint whose columns include
 // column (SQLite's message names them: "UNIQUE constraint failed: t.a, t.b").
 func isUnique(err error, column string) bool {
