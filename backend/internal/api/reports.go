@@ -1,0 +1,121 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+)
+
+// maxReportDays bounds a report's range (about 50 years).
+const maxReportDays = 18300
+
+// period reads from and to, the current month by default.
+func (a *api) period(r *http.Request) (report.Period, error) {
+	var fs []FieldError
+	from := dateParam(r, "from", &fs)
+	to := dateParam(r, "to", &fs)
+	if len(fs) > 0 {
+		return report.Period{}, invalid(fs...)
+	}
+	today := a.today()
+	p := report.Period{From: civil.StartOfMonth(today), To: civil.EndOfMonth(today)}
+	if from != nil {
+		p.From = *from
+	}
+	if to != nil {
+		p.To = *to
+	}
+	if p.To < p.From {
+		return p, invalid(field("to", "before_from"))
+	}
+	if civil.DaysBetween(p.From, p.To) > maxReportDays {
+		return p, invalid(field("to", "range_too_long"))
+	}
+	return p, nil
+}
+
+func (a *api) reportData(r *http.Request, c *Caller, to civil.Date) (report.Data, error) {
+	return a.store.LoadReportData(r.Context(), c.UserID(), to)
+}
+
+func (a *api) reportSummary(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	p, err := a.period(r)
+	if err != nil {
+		return err
+	}
+	d, err := a.reportData(r, c, p.To)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "summary": report.Summarise(d, p)})
+	return nil
+}
+
+func (a *api) reportCategories(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	p, err := a.period(r)
+	if err != nil {
+		return err
+	}
+	by := r.URL.Query().Get("by")
+	if by != "" && by != "month" && by != "year" {
+		return invalid(field("by", "invalid"))
+	}
+	d, err := a.reportData(r, c, p.To)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "items": report.Categories(d, p, by)})
+	return nil
+}
+
+func (a *api) reportCashflow(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	p, err := a.period(r)
+	if err != nil {
+		return err
+	}
+	d, err := a.reportData(r, c, p.To)
+	if err != nil {
+		return err
+	}
+	sk := report.Cashflow(d, p)
+	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "summary": report.Summarise(d, p), "nodes": sk.Nodes, "links": sk.Links})
+	return nil
+}
+
+func (a *api) reportNetWorth(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	p, err := a.period(r)
+	if err != nil {
+		return err
+	}
+	d, err := a.reportData(r, c, p.To)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "items": report.NetWorth(d, p)})
+	return nil
+}
+
+func (a *api) reportInvestments(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	today := a.today()
+	d, err := a.reportData(r, c, today)
+	if err != nil {
+		return err
+	}
+	only := r.URL.Query().Get("account")
+	out := []report.AccountReturn{}
+	found := false
+	for _, acc := range d.Accounts {
+		if acc.Kind != ledger.Investment || (only != "" && acc.ID != only) {
+			continue
+		}
+		found = true
+		out = append(out, report.Returns(d, acc.ID, today))
+	}
+	if only != "" && !found {
+		return problem(http.StatusNotFound, codeNotFound, "no such investment account")
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"today": today, "items": out})
+	return nil
+}

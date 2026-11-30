@@ -1,0 +1,112 @@
+// Package report computes Penny's reports from one user's data: income and
+// expenses by category net of refunds, the cash flow Sankey, net worth over
+// time and investment returns. Everything here is pure: the store loads the
+// rows, these functions do the arithmetic.
+package report
+
+import (
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+)
+
+// Account is what reports need of an account. Archived accounts are always
+// there: they hold money on the dates they held it.
+type Account struct {
+	ID             string
+	Kind           ledger.Kind
+	OpeningDate    civil.Date
+	OpeningBalance int64
+}
+
+// Category is what reports need of a category.
+type Category struct {
+	ID       string
+	ParentID *string
+}
+
+// Txn is a transaction or a transfer leg ("out", "in", "fee").
+type Txn struct {
+	AccountID  string
+	Date       civil.Date
+	Amount     int64
+	CategoryID *string
+	TransferID *string
+	Leg        string
+}
+
+// Transfer is what reports need of a transfer.
+type Transfer struct {
+	ID             string
+	From, To       string
+	Date           civil.Date
+	Amount, Fee    int64
+	FeeCostAccount *string
+}
+
+// Valuation of an investment account.
+type Valuation struct {
+	AccountID string
+	Date      civil.Date
+	Value     int64
+}
+
+// Data is all of one user's rows a report reads.
+type Data struct {
+	Accounts     []Account
+	Categories   []Category
+	Transactions []Txn
+	Transfers    []Transfer
+	Valuations   []Valuation
+}
+
+// Period is a closed range of days.
+type Period struct{ From, To civil.Date }
+
+func (p Period) has(d civil.Date) bool { return d >= p.From && d <= p.To }
+
+func (d Data) kinds() map[string]ledger.Kind {
+	k := make(map[string]ledger.Kind, len(d.Accounts))
+	for _, a := range d.Accounts {
+		k[a.ID] = a.Kind
+	}
+	return k
+}
+
+// counts reports whether a transaction is income or expense: a
+// non-transfer transaction on a cash account, or any fee leg. Transactions
+// on investment accounts are part of their return, never income or expense.
+func counts(t Txn, kinds map[string]ledger.Kind) bool {
+	if t.TransferID != nil {
+		return t.Leg == "fee"
+	}
+	return kinds[t.AccountID] == ledger.Cash
+}
+
+// invested is the money moved from cash accounts into investments in the
+// period, minus what came back, minus the fees investment accounts paid
+// (that money left as an expense, not as savings). Transfer amounts only:
+// fees paid by cash accounts are expenses, not investment.
+func invested(d Data, p Period, kinds map[string]ledger.Kind) int64 {
+	var total int64
+	for _, t := range d.Transactions {
+		if t.TransferID == nil || !p.has(t.Date) {
+			continue
+		}
+		if kinds[t.AccountID] == ledger.Investment && t.Leg == "fee" {
+			total += t.Amount // negative
+		}
+	}
+	for _, tr := range d.Transfers {
+		if !p.has(tr.Date) {
+			continue
+		}
+		from, to := kinds[tr.From], kinds[tr.To]
+		switch {
+		case from == ledger.Cash && to == ledger.Investment:
+			total += tr.Amount
+		case from == ledger.Investment && to == ledger.Cash:
+			total -= tr.Amount
+		}
+	}
+	return total
+}

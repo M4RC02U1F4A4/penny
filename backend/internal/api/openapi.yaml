@@ -28,6 +28,7 @@ tags:
   - name: transactions
   - name: transfers
   - name: recurring
+  - name: reports
 paths:
   /auth/config:
     get:
@@ -817,11 +818,195 @@ paths:
         "200": { $ref: "#/components/responses/Occurrence" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /reports/summary:
+    get:
+      tags: [reports]
+      summary: Income, expenses net of refunds, invested, put aside and left over in a period
+      description: |
+        Income and expenses are non-transfer transactions on cash accounts plus
+        every transfer fee, netted per leaf (a subcategory, a parent's own
+        transactions, a category without children, the uncategorised): a leaf
+        with a positive net is income, a negative one an expense. Invested is
+        money moved from cash accounts to investments minus what came back
+        and minus fees paid by investment accounts. put_aside = income −
+        expenses; left_over = put_aside − invested; the _bp fields are their
+        share of income in basis points.
+      parameters: [{ $ref: "#/components/parameters/from" }, { $ref: "#/components/parameters/to" }]
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  summary: { $ref: "#/components/schemas/Summary" }
+              example: { from: "2026-11-01", to: "2026-11-30", summary: { income: 286000, expenses: 174235, invested: 60000, put_aside: 111765, left_over: 51765, put_aside_bp: 3908, left_over_bp: 1810 } }
+        "422": { $ref: "#/components/responses/Problem" }
+  /reports/categories:
+    get:
+      tags: [reports]
+      summary: Net of every category with activity, parents including their subcategories, optionally by month or year
+      parameters:
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: by, in: query, schema: { type: string, enum: [month, year] } }
+      responses:
+        "200":
+          description: Rows; category_id null is the uncategorised
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        category_id: { type: [string, "null"] }
+                        parent_id: { type: [string, "null"] }
+                        net: { type: integer }
+                        own: { type: integer, description: without subcategories }
+                        buckets:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              start: { type: string, format: date }
+                              net: { type: integer }
+        "422": { $ref: "#/components/responses/Problem" }
+  /reports/cashflow:
+    get:
+      tags: [reports]
+      summary: The cash flow Sankey of a period, nodes and links in cents
+      description: |
+        Columns: 1 income leaves (plus from_savings and from_investments when
+        the period needs them), 2 the income total, 3 expense groups with
+        invested and left_over, 4 the expense leaves of groups with more than
+        one. Every node balances.
+      parameters: [{ $ref: "#/components/parameters/from" }, { $ref: "#/components/parameters/to" }]
+      responses:
+        "200":
+          description: Sankey
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  summary: { $ref: "#/components/schemas/Summary" }
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, column, value, category_id, parent_id]
+                      properties:
+                        id: { type: string }
+                        kind: { type: string, enum: [income_leaf, from_savings, from_investments, income_total, expense_group, invested, left_over, expense_leaf] }
+                        leaf: { type: string, enum: [category, other_of_parent, uncategorised] }
+                        category_id: { type: [string, "null"] }
+                        parent_id: { type: [string, "null"] }
+                        column: { type: integer, minimum: 1, maximum: 4 }
+                        value: { type: integer }
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, target, value]
+                      properties:
+                        source: { type: string }
+                        target: { type: string }
+                        value: { type: integer, minimum: 1 }
+        "422": { $ref: "#/components/responses/Problem" }
+  /reports/net-worth:
+    get:
+      tags: [reports]
+      summary: Net worth at the end of each day (up to 92 days), week (up to two years) or month
+      parameters: [{ $ref: "#/components/parameters/from" }, { $ref: "#/components/parameters/to" }]
+      responses:
+        "200":
+          description: Points
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        value: { type: integer }
+        "422": { $ref: "#/components/responses/Problem" }
+  /reports/investments:
+    get:
+      tags: [reports]
+      summary: Return per investment account and calendar year (Modified Dietz), with management costs beside it
+      parameters:
+        - { name: account, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Returns
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today: { type: string, format: date }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        account_id: { type: string }
+                        years:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              year: { type: integer }
+                              from: { type: string, format: date }
+                              to: { type: string, format: date }
+                              start_value: { type: integer }
+                              net_paid_in: { type: integer }
+                              end_value: { type: integer }
+                              gain: { type: integer }
+                              return_bp: { type: [integer, "null"] }
+                              fees: { type: integer }
+                              last_valuation: { type: [string, "null"], format: date }
+                        total:
+                          type: object
+                          properties:
+                            net_paid_in: { type: integer }
+                            value: { type: integer }
+                            gain: { type: integer }
+                            return_bp: { type: [integer, "null"] }
+                            fees: { type: integer }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
     token: { type: http, scheme: bearer }
   parameters:
+    from:
+      name: from
+      in: query
+      schema: { type: string, format: date }
+      description: first day, the first of the current month by default
+    to:
+      name: to
+      in: query
+      schema: { type: string, format: date }
+      description: last day, the end of the current month by default
     limit:
       name: limit
       in: query
@@ -1193,6 +1378,16 @@ components:
         date: { type: string, format: date, description: "the date recorded, if not the due date" }
         amount: { type: integer }
         fee: { type: integer, minimum: 0 }
+    Summary:
+      type: object
+      properties:
+        income: { type: integer }
+        expenses: { type: integer }
+        invested: { type: integer }
+        put_aside: { type: integer }
+        left_over: { type: integer }
+        put_aside_bp: { type: [integer, "null"] }
+        left_over_bp: { type: [integer, "null"] }
 security:
   - session: []
   - token: []

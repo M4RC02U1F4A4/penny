@@ -1,0 +1,74 @@
+package api
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+)
+
+func TestReportsEndToEnd(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 500000)
+	broker := alice.account("Portafoglio titoli", "investment", "brokerage", 0)
+	stipendio := alice.category("Stipendio", "")
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	ristoranti := alice.category("Ristoranti", cibo.ID)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-27", "amount": 286000, "category_id": stipendio.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6412, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-30", "amount": -3850, "category_id": ristoranti.ID})
+	alice.transfer(map[string]any{"from_account_id": acc.ID, "to_account_id": broker.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	alice.must(http.MethodPost, "/accounts/"+broker.ID+"/valuations", map[string]any{"date": "2026-11-30", "value": 41000}, http.StatusCreated, nil)
+
+	var sum struct{ Summary report.Summary }
+	alice.must(http.MethodGet, "/reports/summary", nil, http.StatusOK, &sum)
+	if s := sum.Summary; s.Income != 286000 || s.Expenses != 10557 || s.Invested != 40000 || s.LeftOver != 235443 {
+		t.Fatalf("%+v", s)
+	}
+
+	var flow struct {
+		Nodes []report.Node
+		Links []report.Link
+	}
+	alice.must(http.MethodGet, "/reports/cashflow?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &flow)
+	if len(flow.Nodes) != 8 { // stipendio, total, cibo, spese di gestione, invested, left over, spesa, ristoranti
+		t.Fatalf("%+v", flow.Nodes)
+	}
+
+	var cats struct{ Items []report.CategoryRow }
+	alice.must(http.MethodGet, "/reports/categories?by=month&from=2026-10-01&to=2026-11-30", nil, http.StatusOK, &cats)
+	if len(cats.Items) != 5 || len(cats.Items[0].Buckets) != 2 {
+		t.Fatalf("%+v", cats.Items)
+	}
+
+	var nw struct{ Items []report.Point }
+	alice.must(http.MethodGet, "/reports/net-worth?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &nw)
+	if last := nw.Items[len(nw.Items)-1]; last.Value != 500000+286000-6412-3850-40000-295+41000 {
+		t.Fatalf("%+v", last)
+	}
+
+	var inv struct{ Items []report.AccountReturn }
+	alice.must(http.MethodGet, "/reports/investments", nil, http.StatusOK, &inv)
+	if len(inv.Items) != 1 || inv.Items[0].Total.Gain != 1000 || inv.Items[0].Total.Fees != 295 {
+		t.Fatalf("%+v", inv.Items)
+	}
+	alice.wantProblem(http.MethodGet, "/reports/summary?from=2026-12-01&to=2026-11-01", nil, http.StatusUnprocessableEntity, codeValidationFailed)
+	alice.wantProblem(http.MethodGet, "/reports/categories?by=week", nil, http.StatusUnprocessableEntity, codeValidationFailed)
+}
+
+func TestReportsAreOwnDataOnly(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	bobAcc := bob.account("Conto corrente", "cash", "current", 0)
+	bobBroker := bob.account("Portafoglio titoli", "investment", "brokerage", 0)
+	bob.transaction(map[string]any{"account_id": bobAcc.ID, "date": "2026-11-27", "amount": 286000})
+	var sum struct{ Summary report.Summary }
+	alice.must(http.MethodGet, "/reports/summary", nil, http.StatusOK, &sum)
+	if sum.Summary.Income != 0 {
+		t.Fatalf("alice sees bob: %+v", sum.Summary)
+	}
+	alice.wantProblem(http.MethodGet, "/reports/investments?account="+bobBroker.ID, nil, http.StatusNotFound, codeNotFound)
+}
