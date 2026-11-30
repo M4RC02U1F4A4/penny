@@ -112,7 +112,9 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
     )
     title = (
       <span className="tx-transfer">
-        {accountName(accounts, tr.from_account_id)} <ArrowRight /> {accountName(accounts, tr.to_account_id)}
+        <span>{accountName(accounts, tr.from_account_id)}</span>
+        <ArrowRight />
+        <span>{accountName(accounts, tr.to_account_id)}</span>
       </span>
     )
     subtitle = (

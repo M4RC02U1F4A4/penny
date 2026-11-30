@@ -77,7 +77,9 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
         <span className="tx-main">
           <b>
             <span className="tx-transfer">
-              {accountName(accounts, tr.from_account_id)} <ArrowRight /> {accountName(accounts, tr.to_account_id)}
+              <span>{accountName(accounts, tr.from_account_id)}</span>
+              <ArrowRight />
+              <span>{accountName(accounts, tr.to_account_id)}</span>
             </span>
           </b>
           <small>

@@ -19,7 +19,8 @@
 .tx-main .tx-title { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tx-main .tag { flex: none; }
 .tx-main small { display: block; color: var(--s); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-transfer { display: inline-flex; align-items: center; gap: 6px; }
+.tx-transfer { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
+.tx-transfer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-transfer svg { flex: none; }
 .tx-transfer svg { width: 14px; height: 14px; color: var(--s); }
 .tx-acc { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
