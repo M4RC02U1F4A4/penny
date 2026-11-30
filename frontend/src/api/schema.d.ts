@@ -2357,7 +2357,15 @@ export interface paths {
         put?: never;
         /**
          * Load an export document into a user with no data, all or nothing
-         * @description Transactions, transfers and recurring series go through the checks of
+         * @description The server runs one import at a time: while one runs, another is
+         *     answered 409 `import_in_progress`. A section may hold at most:
+         *     accounts 500, categories 1000, merchants 10000, valuations 100000,
+         *     transactions 200000, transfers 100000, series 1000, occurrences
+         *     200000 (more is `too_many` at the section's path), and an
+         *     `external_id` appears at most once among transactions and once
+         *     among transfers (`duplicate_external_id`).
+         *
+         *     Transactions, transfers and recurring series go through the checks of
          *     the routes that create them (a system category is not assignable, a
          *     transfer needs two accounts, the fee rules): a row they refuse fails
          *     the import with 422, its path (for example `series[2]`) and the code
@@ -2419,7 +2427,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported";
             detail?: string;
             errors?: {
                 field: string;

@@ -9,6 +9,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 )
 
@@ -146,9 +147,10 @@ type Problem struct {
 	Code string `json:"code"`
 }
 
-// Validate checks a document's internal consistency: unique keys,
-// references that exist, kinds, depth of categories, amounts. It does not
-// check names against a user: the import does.
+// Validate checks a document's internal consistency: the size of each
+// section, unique keys and external ids, references that exist, kinds,
+// depth of categories, amounts. It does not check names against a user:
+// the import does.
 func Validate(d Document) []Problem {
 	var ps []Problem
 	bad := func(path, code string, args ...any) { ps = append(ps, Problem{fmt.Sprintf(path, args...), code}) }
@@ -159,6 +161,44 @@ func Validate(d Document) []Problem {
 	if d.Version != Version {
 		bad("version", "export_version_unsupported")
 	}
+	tooMany := false
+	for _, s := range []struct {
+		name   string
+		n, max int
+	}{
+		{"accounts", len(d.Accounts), limits.Accounts},
+		{"categories", len(d.Categories), limits.Categories},
+		{"merchants", len(d.Merchants), limits.Merchants},
+		{"valuations", len(d.Valuations), limits.Valuations},
+		{"transactions", len(d.Transactions), limits.Transactions},
+		{"transfers", len(d.Transfers), limits.Transfers},
+		{"series", len(d.Series), limits.Series},
+		{"occurrences", len(d.Occurrences), limits.Occurrences},
+	} {
+		if s.n > s.max {
+			bad(s.name, "too_many")
+			tooMany = true
+		}
+	}
+	if tooMany {
+		return ps // the rest is not worth the work
+	}
+	// External ids are unique within transactions and within transfers, as
+	// in the database: a duplicate would fail the import only at its end.
+	externals := func(section string, n int, id func(int) *string) {
+		seen := map[string]bool{}
+		for i := range n {
+			if e := id(i); e != nil {
+				if seen[*e] {
+					bad("%s[%d].external_id", "duplicate_external_id", section, i)
+				}
+				seen[*e] = true
+			}
+		}
+	}
+	externals("transactions", len(d.Transactions), func(i int) *string { return d.Transactions[i].ExternalID })
+	externals("transfers", len(d.Transfers), func(i int) *string { return d.Transfers[i].ExternalID })
+
 	keys := func(section string, n int, key func(int) string) map[string]bool {
 		seen := map[string]bool{}
 		for i := range n {

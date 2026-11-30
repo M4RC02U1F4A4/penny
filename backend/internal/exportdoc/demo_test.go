@@ -261,6 +261,41 @@ func TestValidateCatchesProblems(t *testing.T) {
 	}
 }
 
+// Issue #78: a duplicate external_id and an oversized section are refused
+// before the import starts.
+func TestValidateExternalIDsAndSizes(t *testing.T) {
+	doc := demoDocument()
+	doc.Transactions[0].ExternalID = sp("riga-1")
+	doc.Transactions[5].ExternalID = sp("riga-1")
+	doc.Transfers[0].ExternalID = sp("riga-1") // another section: allowed
+	doc.Transfers[1].ExternalID = sp("bonifico-1")
+	doc.Transfers[2].ExternalID = sp("bonifico-1")
+	check := func(doc Document, want map[string]string) {
+		t.Helper()
+		got := map[string]string{}
+		for _, p := range Validate(doc) {
+			got[p.Path] = p.Code
+		}
+		for path, code := range want {
+			if got[path] != code {
+				t.Errorf("%s: %q, want %q (all: %v)", path, got[path], code, got)
+			}
+		}
+		if len(got) != len(want) {
+			t.Errorf("extra problems: %v", got)
+		}
+	}
+	check(doc, map[string]string{
+		"transactions[5].external_id": "duplicate_external_id",
+		"transfers[2].external_id":    "duplicate_external_id",
+	})
+	// Too many rows: that is all Validate says.
+	for i := range 501 {
+		doc.Accounts = append(doc.Accounts, Account{Key: fmt.Sprint("extra-", i), Name: fmt.Sprint("Conto ", i), Kind: "cash", Subtype: "current"})
+	}
+	check(doc, map[string]string{"accounts": "too_many"})
+}
+
 func TestValidateSystemCategories(t *testing.T) {
 	codes := func(doc Document) map[string]string {
 		got := map[string]string{}

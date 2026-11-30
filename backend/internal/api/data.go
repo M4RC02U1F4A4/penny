@@ -22,9 +22,18 @@ func (a *api) export(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	return nil
 }
 
+// importDoc loads a document into the caller. The server runs one import
+// at a time, whoever asks: an import reads a large body and holds the
+// write lock of every user for its whole run.
 func (a *api) importDoc(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
 		return problem(http.StatusBadRequest, codeInvalidRequest, "the body must be application/json")
+	}
+	select {
+	case a.importing <- struct{}{}:
+		defer func() { <-a.importing }()
+	default:
+		return problem(http.StatusConflict, codeImportInProgress, "another import is running, try again later")
 	}
 	body, err := io.ReadAll(r.Body)
 	var tooLarge *http.MaxBytesError

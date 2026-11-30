@@ -69,6 +69,9 @@ type api struct {
 	loginUnknown    *ratelimit.Limiter
 	loginUnknownAny *ratelimit.Limiter
 
+	// importing holds the one import the server runs at a time.
+	importing chan struct{}
+
 	mux    *http.ServeMux
 	routes []Route
 }
@@ -107,6 +110,7 @@ func build(o Options) *api {
 		loginUserAny:    ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
 		loginUnknown:    ratelimit.New(loginFailures, loginUserWindow, o.Now),
 		loginUnknownAny: ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
+		importing:       make(chan struct{}, 1),
 		mux:             http.NewServeMux(),
 	}
 	a.registerRoutes()

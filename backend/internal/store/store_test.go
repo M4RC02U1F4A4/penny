@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"testing"
 	"time"
 )
@@ -39,6 +41,34 @@ func rawUser(t *testing.T, s *Store, id string) {
 func rawAccount(t *testing.T, s *Store, id, user string) {
 	mustExec(t, s, `INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, created_at)
 		VALUES ($1, $2, $1, 'cash', 'current', 'blue', 'bank', '2026-01-01', '2026-11-30T10:00:00Z')`, id, user)
+}
+
+// Issue #78: a write waiting for the lock gives up with its context.
+func TestWriteLockRespectsContext(t *testing.T) {
+	s := openTest(t)
+	release := make(chan struct{})
+	held := make(chan struct{})
+	go func() {
+		_ = s.write(context.Background(), func(tx *sql.Tx) error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	defer close(release)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- s.write(ctx, func(tx *sql.Tx) error { return nil }) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("%v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the write waited past its context")
+	}
 }
 
 func TestMigrateTwice(t *testing.T) {

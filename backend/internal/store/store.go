@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,8 +52,9 @@ func invalid(field, code, detail string) error {
 // Store is Penny's database.
 type Store struct {
 	// wmu lets one writing transaction in at a time: SQLite has one writer
-	// anyway, and its busy handler is not fair.
-	wmu sync.Mutex
+	// anyway, and its busy handler is not fair. It is a channel so that a
+	// caller waiting for it gives up when its context is done.
+	wmu chan struct{}
 	db  *sql.DB
 	now func() time.Time
 }
@@ -89,7 +89,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("system categories %s: %w", path, err)
 	}
-	return &Store{db: db, now: time.Now}, nil
+	return &Store{db: db, now: time.Now, wmu: make(chan struct{}, 1)}, nil
 }
 
 // SetClock replaces the clock of the timestamps (tests).
@@ -110,10 +110,15 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// write runs fn in one writing transaction.
+// write runs fn in one writing transaction. Waiting for the other writes
+// ends with ctx.
 func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
+	select {
+	case s.wmu <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-s.wmu }()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

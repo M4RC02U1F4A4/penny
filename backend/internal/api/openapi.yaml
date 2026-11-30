@@ -1062,6 +1062,14 @@ paths:
       tags: [data]
       summary: Load an export document into a user with no data, all or nothing
       description: |
+        The server runs one import at a time: while one runs, another is
+        answered 409 `import_in_progress`. A section may hold at most:
+        accounts 500, categories 1000, merchants 10000, valuations 100000,
+        transactions 200000, transfers 100000, series 1000, occurrences
+        200000 (more is `too_many` at the section's path), and an
+        `external_id` appears at most once among transactions and once
+        among transfers (`duplicate_external_id`).
+
         Transactions, transfers and recurring series go through the checks of
         the routes that create them (a system category is not assignable, a
         transfer needs two accounts, the fee rules): a row they refuse fails
@@ -1196,6 +1204,7 @@ components:
             - rate_limited
             - payload_too_large
             - wrong_password
+            - import_in_progress
             - internal
             - registration_closed
             - username_taken

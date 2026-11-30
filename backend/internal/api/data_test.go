@@ -162,6 +162,18 @@ func TestImportChecksSeries(t *testing.T) {
 	}
 }
 
+// Issue #78: one import at a time on the whole server.
+func TestOneImportAtATime(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	bob := ts.register("bob")
+	ts.api.importing <- struct{}{} // an import of alice's is running
+	bob.wantProblem(http.MethodPost, "/import", demoDoc(t), http.StatusConflict, "import_in_progress")
+	<-ts.api.importing
+	bob.must(http.MethodPost, "/import", demoDoc(t), http.StatusOK, nil)
+	alice.must(http.MethodPost, "/import", demoDoc(t), http.StatusOK, nil)
+}
+
 func TestImportIntoNonEmptyUser(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

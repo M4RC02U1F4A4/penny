@@ -24,6 +24,7 @@ const (
 	codeRateLimited      = "rate_limited"
 	codePayloadTooLarge  = "payload_too_large"
 	codeWrongPassword    = "wrong_password"
+	codeImportInProgress = "import_in_progress"
 	codeInternal         = "internal"
 )
 
