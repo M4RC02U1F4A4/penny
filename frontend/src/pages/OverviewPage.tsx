@@ -2,11 +2,13 @@ import { type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
-import type { Account, Category, CategoryRow, Series, Transaction } from '../api/types'
-import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import type { Account, Series, Transaction } from '../api/types'
+import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
-import { PeriodPicker, periodLabel, periodRange, usePeriod } from '../components/period'
+import { PeriodPicker, periodLabel, periodRange, periodWord, previousPeriod, usePeriod } from '../components/period'
+import { Donut } from '../components/charts/Donut'
+import { change, expenseGroups, type ExpenseGroup } from '../lib/expenses'
 import { SearchBox } from '../components/Shell'
 import { Page } from './panels'
 import { LineChart } from '../components/charts/LineChart'
@@ -63,9 +65,21 @@ function NetWorthCard() {
   )
 }
 
+/** A percent change as the month card and the expenses table write it:
+ * "+12%", "−6%", "=", or nothing without a previous value. */
+function changeText(c: number | null): string {
+  if (c === null) return ''
+  if (c === 0) return '='
+  return `${c > 0 ? '+' : '−'}${Math.abs(c)}%`
+}
+
+/** The month card (issue #128): income and expenses, each with its change
+ * from the previous period, and what was put aside. */
 function MonthCard() {
   const { period } = usePeriod()
+  const before = previousPeriod(period)
   const q = useSummary(periodRange(period))
+  const prev = useSummary(periodRange(before)).data
   const s = q.data
   const max = Math.max(s?.income ?? 0, s?.expenses ?? 0, 1)
   if (q.isError)
@@ -75,6 +89,11 @@ function MonthCard() {
         <LoadError error={q.error} />
       </div>
     )
+  const vs = (cur?: number, old?: number) => {
+    const c = cur === undefined || old === undefined ? null : change(cur, old)
+    if (c === null) return null
+    return <span className="vs">{c === 0 ? it.overview.sameAsPrevious(periodWord(before)) : it.overview.vsPrevious(changeText(c), periodWord(before))}</span>
+  }
   return (
     <div className="card month">
       <div className="lbl">{periodLabel(period)}</div>
@@ -86,6 +105,7 @@ function MonthCard() {
         <div className="track">
           <i style={{ width: `${((s?.income ?? 0) / max) * 100}%`, background: 'var(--green)' }} />
         </div>
+        {vs(s?.income, prev?.income)}
       </div>
       <div>
         <div className="bar-hd">
@@ -95,74 +115,91 @@ function MonthCard() {
         <div className="track">
           <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%`, background: 'var(--p)' }} />
         </div>
+        {vs(s?.expenses, prev?.expenses)}
       </div>
       <div className="aside">
         <div className="lbl">{it.overview.putAside}</div>
         <div className="big num" style={{ fontSize: 24 }}>
           {formatMaybe(s?.put_aside, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
         </div>
-        {!!s && s.invested + s.investment_fees !== 0 && (
-          <div className="small muted">{it.overview.ofWhichInvested(formatCents(s.invested + s.investment_fees, { currency: true }))}</div>
-        )}
+        {s && s.income > 0 && <div className="small muted">{it.overview.ofIncome}</div>}
       </div>
     </div>
   )
 }
 
-/** The expense leaves of a period: subcategories, categories without
- * children, and a parent's own spending. */
-export function expenseLeaves(rows: CategoryRow[], categories: Category[]) {
-  const hasChildren = new Set(categories.filter((c) => c.parent_id).map((c) => c.parent_id))
-  return rows
-    .filter((r) => r.category_id && (hasChildren.has(r.category_id) ? r.own < 0 : r.net < 0))
-    .map((r) => {
-      const own = hasChildren.has(r.category_id)
-      return { row: r, value: own ? -r.own : -r.net, category: categories.find((c) => c.id === r.category_id) }
-    })
-    .filter((x) => x.category)
-    .sort((a, b) => b.value - a.value)
-}
-
-function CategoriesCard() {
+/** The period's expenses (issue #128): a ring of the top-level categories
+ * with the total in the middle, and a table with each one's amount, share
+ * and change from the previous period. */
+function ExpensesCard() {
   const { period } = usePeriod()
+  const before = previousPeriod(period)
   const report = useCategoryReport(periodRange(period))
-  const rows = report.data ?? []
+  const prevReport = useCategoryReport(periodRange(before))
   const categories = useCategories().data ?? []
-  const leaves = expenseLeaves(rows, categories).slice(0, 6)
-  const max = leaves[0]?.value ?? 1
+  const { groups, total, count } = expenseGroups(report.data ?? [], prevReport.data ?? [], categories)
+  const color = (g: ExpenseGroup) => (g.category ? categoryColor(g.category, categories) : '#9e9e9e')
+  const name = (g: ExpenseGroup) => (g.id === 'others' ? it.overview.otherCategories : g.category?.name ?? it.tx.uncategorised)
   return (
-    <div className="card">
+    <div className="card expenses">
       <div className="card-hd">
-        <h2>{it.overview.byCategory}</h2>
-        <span className="link">{it.overview.netOfRefunds}</span>
+        <h2>{period.kind === 'year' ? it.overview.expensesOfYear(period.value) : it.overview.expensesOfMonth(periodWord(period))}</h2>
+        <Link to="/resoconti" className="link d-only">{it.overview.netOfRefundsReports}</Link>
       </div>
-      {report.isError ? <LoadError error={report.error} /> : leaves.length === 0 && !report.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
-      <div className="bars">
-        {leaves.map(({ row, value, category }) => (
-          <div
-            key={row.category_id}
-            className="bar"
-            style={{ '--c': categoryColor(category!, categories) } as CSSProperties}
-            title={row.in > 0 ? it.overview.spentRefunded(formatCents(-row.out), formatCents(row.in)) : undefined}
-          >
-            <div className="bar-row">
-              <CategoryPill category={category!} all={categories} />
-              <span className="num strong">
-                {formatCents(value)}
-                {row.in > 0 && (
-                  <span className="refund" aria-label={it.overview.refunded(formatCents(row.in))}>
-                    <Undo2 aria-hidden />
-                    {formatCents(row.in)}
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="track thin">
-              <i style={{ width: `${(value / max) * 100}%`, background: 'var(--c)' }} />
-            </div>
-          </div>
-        ))}
-      </div>
+      {report.isError ? (
+        <LoadError error={report.error} />
+      ) : groups.length === 0 ? (
+        !report.isLoading && <div className="empty">{it.overview.nothingYet}</div>
+      ) : (
+        <div className="exp-body">
+          <Donut slices={groups.map((g) => ({ key: g.id ?? 'none', value: g.value, color: color(g) }))}>
+            <small>{it.overview.totalExpenses}</small>
+            <b className="big num">{formatCents(total, { currency: true })}</b>
+            <small>{it.overview.categoriesCount(count)}</small>
+          </Donut>
+          <table className="exp-table">
+            <thead>
+              <tr>
+                <th>{it.overview.colCategory}</th>
+                <th>{it.overview.colAmount}</th>
+                <th className="d-only">{it.overview.colShare}</th>
+                <th className="d-only" aria-hidden />
+                <th>{it.overview.colVs(periodWord(before))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.id ?? 'none'}>
+                  <td>
+                    <span className="cell">
+                      {g.category ? <Tinted color={color(g)} icon={g.category.icon} /> : <span className="ic dot-ic" style={{ '--c': '#9e9e9e' } as CSSProperties}><i /></span>}
+                      {name(g)}
+                    </span>
+                  </td>
+                  <td className="num" title={g.refunded > 0 ? it.overview.spentRefunded(formatCents(g.value + g.refunded), formatCents(g.refunded)) : undefined}>
+                    {g.refunded > 0 && (
+                      <span className="refund d-only" aria-label={it.overview.refunded(formatCents(g.refunded))}>
+                        <Undo2 aria-hidden />
+                        {formatCents(g.refunded)}
+                      </span>
+                    )}
+                    {formatCents(g.value)}
+                  </td>
+                  <td className="num muted d-only">{g.share.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</td>
+                  <td className="d-only">
+                    <span className="share-bar">
+                      <i style={{ width: `${g.share}%`, background: color(g) }} />
+                    </span>
+                  </td>
+                  <td className={`num ${g.change === null || g.change === 0 ? 'muted' : g.change < 0 ? 'up' : 'down'}`}>
+                    {g.change === null ? it.overview.newThisPeriod : changeText(g.change)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -296,8 +333,8 @@ export function OverviewPage() {
         <NetWorthCard />
         <MonthCard />
       </div>
+      <ExpensesCard />
       <div className="ov-bottom">
-        <CategoriesCard />
         <RecurringCard />
         <LatestCard />
       </div>

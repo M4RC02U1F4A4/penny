@@ -12,6 +12,17 @@ export function periodRange(p: PeriodValue): { from: string; to: string } {
   return { from: `${p.value}-01`, to: endOfMonth(`${p.value}-01`) }
 }
 
+/** The period before p: the month before, or the year before. */
+export function previousPeriod(p: PeriodValue): PeriodValue {
+  if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) - 1) }
+  return { kind: 'month', value: addMonths(`${p.value}-01`, -1).slice(0, 7) }
+}
+
+/** How a period reads inside a sentence: "novembre" or "2026". */
+export function periodWord(p: PeriodValue): string {
+  return p.kind === 'year' ? p.value : MONTHS[Number(p.value.slice(5, 7)) - 1]!
+}
+
 export function periodLabel(p: PeriodValue): string {
   if (p.kind === 'year') return p.value
   const [y, m] = p.value.split('-').map(Number)

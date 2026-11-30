@@ -72,7 +72,8 @@
   .nw-hd { flex-direction: column; gap: 12px; }
   .nw-hd .seg { order: 3; width: 100%; display: flex; }
   .nw-hd .seg button { flex: 1; }
-  .ov-bottom .card:nth-child(2) { order: 3; }
+  .exp-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .exp-table td, .exp-table th { padding-left: 6px; padding-right: 6px; }
 
   .tx-filters { gap: 6px; }
   .tx-filters .chip { height: 34px; border-radius: 999px; }
