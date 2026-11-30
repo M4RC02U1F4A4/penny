@@ -92,6 +92,19 @@ exists, the decisions below are the reference.
   categories, merchants and recurring series are pages of their own, not
   settings.
 
+## Security checks
+
+- Dependabot alerts and security updates are on. `.github/dependabot.yml`
+  proposes weekly updates for GitHub Actions, Go modules (`/backend`), npm
+  (`/frontend`) and the Dockerfile's base images, 7 days after a release.
+  A new manifest in another folder gets its own entry there.
+- `.github/workflows/verify-secrets.yml` scans the whole history with
+  Gitleaks on every pull request and push to `main`. GitHub's secret
+  scanning is not available on this private repository. Gitleaks finds
+  secrets, not financial data: it is no substitute for rule zero.
+- Actions are pinned by commit SHA with the version in a comment; base
+  images by digest. Dependabot moves both.
+
 ## Working on this repository
 
 1. **Rule zero first.** Every other rule gives way to it.
