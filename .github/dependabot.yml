@@ -3,6 +3,10 @@
 # release before proposing it: a hijacked release is usually pulled within
 # days. Until backend/, frontend/ and the Dockerfile exist, Dependabot reports
 # their manifests as missing; that is expected.
+#
+# Commit prefixes follow what the update changes: `ci` for the workflows'
+# actions, `fix` (giving fix(deps):) for Go modules, npm packages and base
+# images, which all end up in the shipped image.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -35,7 +39,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "ci"
+      prefix: "fix"
       include: "scope"
     groups:
       go-minor-patch:
@@ -54,7 +58,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "ci"
+      prefix: "fix"
       include: "scope"
     groups:
       npm-minor-patch:
@@ -74,7 +78,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "ci"
+      prefix: "fix"
       include: "scope"
     groups:
       docker-minor-patch:
