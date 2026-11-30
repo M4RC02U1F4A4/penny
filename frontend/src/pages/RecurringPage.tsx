@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowLeftRight, ArrowRight, Check, History, Plus, Trash2 } from 'lucide-react'
-import { ApiError, del, patch, post } from '../api/client'
-import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite } from '../api/queries'
+import { ApiError, del, post } from '../api/client'
+import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { Money } from '../components/Money'
@@ -158,8 +158,8 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
     const body =
       kind === 'transfer'
         ? { ...common, to_account_id: to || null, amount: Math.abs(cents!), fee: feeCents ?? 0 }
-        : { ...common, amount: cents, description, category_id: category || null, ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
-    return s ? patch(`/recurring/${s.id}`, body) : post('/recurring', body)
+        : { ...common, amount: cents!, description, category_id: category || null, ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
+    return s ? writes.updateSeries({ id: s.id, ...body }) : writes.createSeries(body)
   })
   const remove = useWrite(() => del(`/recurring/${s!.id}`))
   const submit = (e: FormEvent) => {

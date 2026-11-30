@@ -1,9 +1,19 @@
 // Names for the shapes of the API, from the generated OpenAPI types.
-import type { components } from './schema'
+import type { components, paths } from './schema'
 
 type S = components['schemas']
 
+/** The JSON body of a GET's 200 response. */
+type Ok<P extends keyof paths> = paths[P] extends { get: { responses: { 200: { content: { 'application/json': infer J } } } } } ? J : never
+/** The element type of an array the schema leaves optional. */
+type Elem<T> = NonNullable<T> extends (infer E)[] ? E : never
+/** The JSON body of a request. */
+type Body<P extends keyof paths, M extends 'post' | 'patch'> =
+  paths[P] extends Record<M, { requestBody: { content: { 'application/json': infer J } } }> ? J : never
+
 export type User = S['User']
+export type NewUser = Body<'/users', 'post'>
+export type UserUpdate = Body<'/users/{id}', 'patch'>
 export type Token = S['Token']
 export type Account = S['Account']
 export type AccountInput = S['AccountInput']
@@ -21,29 +31,23 @@ export type Occurrence = S['Occurrence']
 export type Summary = S['Summary']
 export type Problem = S['Problem']
 
+export type SankeyNode = Elem<Ok<'/reports/cashflow'>['nodes']>
+export type SankeyLink = Elem<Ok<'/reports/cashflow'>['links']>
+export type Point = Elem<Ok<'/reports/net-worth'>['items']>
+/** Cash: change over |start|; investment: return of the period. */
+export type AccountValue = Elem<Ok<'/reports/net-worth'>['accounts']>
+export type MonthSummary = Elem<Ok<'/reports/summary'>['months']>
+
 export interface Page<T> {
   items: T[]
   next_cursor: string | null
 }
 
+// The schema leaves every field of the shapes below optional, so they are
+// written out with what the server always sends.
+
 export interface TransactionPage extends Page<Transaction> {
   totals: { count: number; income: number; expenses: number }
-}
-
-export interface SankeyNode {
-  id: string
-  kind: 'income_leaf' | 'from_savings' | 'from_investments' | 'income_total' | 'expense_group' | 'investments' | 'invested' | 'investment_fees' | 'left_over' | 'expense_leaf'
-  leaf?: 'category' | 'other_of_parent' | 'uncategorised'
-  category_id: string | null
-  parent_id: string | null
-  column: number
-  value: number
-}
-
-export interface SankeyLink {
-  source: string
-  target: string
-  value: number
 }
 
 export interface Cashflow {
@@ -62,26 +66,6 @@ export interface CategoryRow {
   out: number
   in: number
   buckets: { start: string; net: number }[]
-}
-
-export interface Point {
-  date: string
-  value: number
-  cash?: number
-  investment?: number
-}
-
-export interface AccountValue {
-  account_id: string
-  start: number
-  end: number
-  /** Cash: change over |start|; investment: return of the period. */
-  change_bp: number | null
-}
-
-export interface MonthSummary {
-  start: string
-  summary: Summary
 }
 
 export interface YearReturn {

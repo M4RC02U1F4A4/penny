@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ApiError, del } from '../api/client'
 import { useWrite, writes } from '../api/queries'
-import type { Account } from '../api/types'
+import type { Account, AccountInput } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { errorText, fieldText, it } from '../i18n/it'
@@ -30,7 +30,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   const [opening, setOpening] = useState(account?.opening_date ?? today())
   const [balance, setBalance] = useState(account && account.opening_balance !== 0 ? formatCents(account.opening_balance) : '')
   const [error, setError] = useState<ApiError | null>(null)
-  const save = useWrite((body: Record<string, unknown>) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
+  const save = useWrite((body: AccountInput) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
   const remove = useWrite(() => del(`/accounts/${account!.id}`))
   const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
   const submit = (e: FormEvent) => {

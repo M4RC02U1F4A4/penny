@@ -4,22 +4,29 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { del, get, patch, post, qs } from './client'
 import type {
   Account,
+  AccountInput,
   AccountReturn,
   Cashflow,
   Category,
+  CategoryInput,
   CategoryRow,
   Merchant,
+  NewUser,
   Occurrence,
   MonthSummary,
   Point,
   AccountValue,
   Series,
+  SeriesInput,
   Summary,
   Token,
   Transaction,
+  TransactionInput,
   TransactionPage,
   Transfer,
+  TransferInput,
   User,
+  UserUpdate,
   Valuation,
 } from './types'
 
@@ -125,23 +132,28 @@ export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>) {
   })
 }
 
+/** The body of a PATCH, with the id of what it changes. */
+type WithId<T> = { id: string } & T
+
 export const writes = {
-  createTransaction: (body: object) => post<Transaction>('/transactions', body),
-  updateTransaction: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Transaction>(`/transactions/${id}`, body),
+  createTransaction: (body: TransactionInput) => post<Transaction>('/transactions', body),
+  updateTransaction: ({ id, ...body }: WithId<TransactionInput>) => patch<Transaction>(`/transactions/${id}`, body),
   deleteTransaction: (id: string) => del(`/transactions/${id}`),
-  createTransfer: (body: object) => post<Transfer>('/transfers', body),
-  updateTransfer: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Transfer>(`/transfers/${id}`, body),
+  createTransfer: (body: TransferInput) => post<Transfer>('/transfers', body),
+  updateTransfer: ({ id, ...body }: WithId<TransferInput>) => patch<Transfer>(`/transfers/${id}`, body),
   deleteTransfer: (id: string) => del(`/transfers/${id}`),
-  createAccount: (body: object) => post<Account>('/accounts', body),
-  updateAccount: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Account>(`/accounts/${id}`, body),
+  createAccount: (body: AccountInput) => post<Account>('/accounts', body),
+  updateAccount: ({ id, ...body }: WithId<AccountInput>) => patch<Account>(`/accounts/${id}`, body),
   createValuation: ({ account, ...body }: { account: string; date: string; value: number }) => post<Valuation>(`/accounts/${account}/valuations`, body),
-  createCategory: (body: object) => post<Category>('/categories', body),
-  updateCategory: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<Category>(`/categories/${id}`, body),
+  createCategory: (body: CategoryInput) => post<Category>('/categories', body),
+  updateCategory: ({ id, ...body }: WithId<CategoryInput>) => patch<Category>(`/categories/${id}`, body),
   deleteCategory: ({ id, move_to }: { id: string; move_to: string | null }) => post<void>(`/categories/${id}/delete`, { move_to }),
-  createToken: (body: { name: string; scope: string }) => post<Token & { token: string }>('/tokens', body),
+  createSeries: (body: SeriesInput) => post<Series>('/recurring', body),
+  updateSeries: ({ id, ...body }: WithId<SeriesInput>) => patch<Series>(`/recurring/${id}`, body),
+  createToken: (body: { name: string; scope: Token['scope'] }) => post<Token & { token: string }>('/tokens', body),
   deleteToken: (id: string) => del(`/tokens/${id}`),
-  createUser: (body: object) => post<User>('/users', body),
-  updateUser: ({ id, ...body }: { id: string } & Record<string, unknown>) => patch<User>(`/users/${id}`, body),
+  createUser: (body: NewUser) => post<User>('/users', body),
+  updateUser: ({ id, ...body }: WithId<UserUpdate>) => patch<User>(`/users/${id}`, body),
   setRegistration: (open: boolean) => patch<{ open: boolean }>('/settings/registration', { open }),
 }
 

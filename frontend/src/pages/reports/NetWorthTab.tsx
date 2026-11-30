@@ -25,15 +25,15 @@ function NetWorthChart({ points }: { points: Point[] }) {
   const left = 44
   const bottom = 22
   if (points.length === 0) return null
-  const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash ?? 0)))
-  const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash ?? 0)))
+  const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash)))
+  const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash)))
   const { step, min, max } = axisTicks(lo, hi)
   const x = (i: number) => left + (points.length === 1 ? W - left : (i / (points.length - 1)) * (W - left))
   const y = (v: number) => 8 + ((max - v) / (max - min)) * (H - 8 - bottom)
-  const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash ?? 0))(points) ?? ''
-  const inv = area<Point>().x((_, i) => x(i)).y0((p) => y(p.cash ?? 0)).y1((p) => y(p.value))(points) ?? ''
+  const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash))(points) ?? ''
+  const inv = area<Point>().x((_, i) => x(i)).y0((p) => y(p.cash)).y1((p) => y(p.value))(points) ?? ''
   const total = line<Point>().x((_, i) => x(i)).y((p) => y(p.value))(points) ?? ''
-  const cashLine = line<Point>().x((_, i) => x(i)).y((p) => y(p.cash ?? 0))(points) ?? ''
+  const cashLine = line<Point>().x((_, i) => x(i)).y((p) => y(p.cash))(points) ?? ''
   const ticks: number[] = []
   for (let v = min; v <= max; v += step) ticks.push(v)
   const months = points.filter((p, i) => i === 0 || p.date.slice(5, 7) !== points[i - 1]!.date.slice(5, 7))
@@ -126,7 +126,7 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
 }
 
 export function netWorthCSV(points: Point[]): string {
-  return toCSV([['Data', it.reports.legendTotal, it.reports.legendCash, it.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash ?? 0), csvAmount(p.investment ?? 0)])])
+  return toCSV([['Data', it.reports.legendTotal, it.reports.legendCash, it.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
 }
 
 export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: () => string) => void }) {

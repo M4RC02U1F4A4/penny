@@ -211,7 +211,7 @@ function UserRow({ u, me }: { u: User; me: User }) {
           onChange={(e) => {
             const v = e.target.value
             setErr(null)
-            update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v, disabled: false }) }, { onError: (x) => setErr(errorText(x instanceof ApiError ? x.code : undefined)) })
+            update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v as User['role'], disabled: false }) }, { onError: (x) => setErr(errorText(x instanceof ApiError ? x.code : undefined)) })
           }}
         >
           <option value="admin">{it.settings.admin}</option>
@@ -228,7 +228,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState('user')
+  const [role, setRole] = useState<User['role']>('user')
   const [error, setError] = useState<ApiError | null>(null)
   const create = useWrite(writes.createUser)
   const submit = (e: FormEvent) => {
@@ -281,7 +281,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="field">
             <label htmlFor="u-role">{it.settings.role}</label>
-            <select id="u-role" className="input" value={role} onChange={(e) => setRole(e.target.value)}>
+            <select id="u-role" className="input" value={role} onChange={(e) => setRole(e.target.value as User['role'])}>
               <option value="user">{it.settings.user}</option>
               <option value="admin">{it.settings.admin}</option>
             </select>
@@ -379,7 +379,7 @@ function ApiCard() {
   const revoke = useWrite(writes.deleteToken)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
-  const [scope, setScope] = useState('read')
+  const [scope, setScope] = useState<Token['scope']>('read')
   const [shown, setShown] = useState<(Token & { token: string }) | null>(null)
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -404,7 +404,7 @@ function ApiCard() {
       {adding && (
         <form className="set-form" onSubmit={submit}>
           <input className="input" placeholder={it.settings.tokenName} value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
-          <select className="input" value={scope} onChange={(e) => setScope(e.target.value)} aria-label={it.settings.tokenScope}>
+          <select className="input" value={scope} onChange={(e) => setScope(e.target.value as Token['scope'])} aria-label={it.settings.tokenScope}>
             <option value="read">{it.settings.readOnly}</option>
             <option value="read-write">{it.settings.readWrite}</option>
           </select>
