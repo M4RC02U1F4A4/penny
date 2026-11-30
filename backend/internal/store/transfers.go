@@ -129,20 +129,10 @@ func attachTransfers(ctx context.Context, q querier, userID string, items []Tran
 		args = append(args, id)
 		ph = append(ph, fmt.Sprintf("$%d", len(args)))
 	}
-	rows, err := q.QueryContext(ctx, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 AND id IN (`+strings.Join(ph, ", ")+`)`, args...)
+	list, err := queryAll(ctx, q, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 AND id IN (`+strings.Join(ph, ", ")+`)`, args...)
 	if err != nil {
 		return err
 	}
-	var list []Transfer
-	for rows.Next() {
-		t, err := scanTransfer(rows)
-		if err != nil {
-			rows.Close()
-			return err
-		}
-		list = append(list, t)
-	}
-	rows.Close()
 	if err := attachLegIDs(ctx, q, userID, list); err != nil {
 		return err
 	}
@@ -376,20 +366,12 @@ func (s *Store) ListTransfers(ctx context.Context, userID, accountID string, fro
 			pd := arg(d)
 			conds = append(conds, "(date < "+pd+" OR (date = "+pd+" AND id < "+arg(id)+"))")
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT `+transferColumns+` FROM transfers WHERE `+strings.Join(conds, " AND ")+
+		items, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE `+strings.Join(conds, " AND ")+
 			` ORDER BY date DESC, id DESC LIMIT `+arg(limit+1), args...)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			t, err := scanTransfer(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			page.Items = append(page.Items, t)
-		}
-		rows.Close()
+		page.Items = items
 		if len(page.Items) > limit {
 			page.Items = page.Items[:limit]
 			last := page.Items[limit-1]

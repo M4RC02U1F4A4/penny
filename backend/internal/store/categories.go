@@ -327,20 +327,10 @@ func (s *Store) DeleteCategory(ctx context.Context, userID, id string, moveTo *s
 			}
 		}
 		ids := []any{userID, id}
-		rows, err := tx.QueryContext(ctx, `SELECT id FROM categories WHERE user_id = $1 AND parent_id = $2`, userID, id)
+		children, err := queryAll(ctx, tx, scanString, `SELECT id FROM categories WHERE user_id = $1 AND parent_id = $2`, userID, id)
 		if err != nil {
 			return err
 		}
-		var children []string
-		for rows.Next() {
-			var c string
-			if err := rows.Scan(&c); err != nil {
-				rows.Close()
-				return err
-			}
-			children = append(children, c)
-		}
-		rows.Close()
 		for _, c := range append(children, id) {
 			for _, q := range []string{
 				`UPDATE transactions SET category_id = $1 WHERE user_id = $2 AND category_id = $3`,

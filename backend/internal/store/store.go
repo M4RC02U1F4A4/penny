@@ -120,6 +120,39 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
+// scanner is one row to read: a *sql.Row or the current row of *sql.Rows.
+type scanner = interface{ Scan(...any) error }
+
+// queryAll runs a query and reads every row with scan. The rows are closed,
+// and an error that ends the iteration early is returned as an error, never
+// as a shorter list.
+func queryAll[T any](ctx context.Context, q querier, scan func(scanner) (T, error), query string, args ...any) ([]T, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []T{}
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// scanString reads a row of one text column.
+func scanString(row scanner) (string, error) {
+	var s string
+	err := row.Scan(&s)
+	return s, err
+}
+
 // write runs fn in one writing transaction. Waiting for the other writes
 // ends with ctx.
 func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {

@@ -14,50 +14,33 @@ import (
 func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date) (report.Data, error) {
 	var d report.Data
 	err := s.read(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id, kind, opening_date, opening_balance FROM accounts WHERE user_id = $1`, userID)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
+		var err error
+		d.Accounts, err = queryAll(ctx, tx, func(row scanner) (report.Account, error) {
 			var a report.Account
-			if err := rows.Scan(&a.ID, &a.Kind, &a.OpeningDate, &a.OpeningBalance); err != nil {
-				rows.Close()
-				return err
-			}
-			d.Accounts = append(d.Accounts, a)
-		}
-		rows.Close()
-
-		rows, err = tx.QueryContext(ctx, `SELECT id, parent_id FROM categories WHERE user_id = $1`, userID)
+			err := row.Scan(&a.ID, &a.Kind, &a.OpeningDate, &a.OpeningBalance)
+			return a, err
+		}, `SELECT id, kind, opening_date, opening_balance FROM accounts WHERE user_id = $1`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
+
+		d.Categories, err = queryAll(ctx, tx, func(row scanner) (report.Category, error) {
 			var c report.Category
 			var parent sql.NullString
-			if err := rows.Scan(&c.ID, &parent); err != nil {
-				rows.Close()
-				return err
-			}
+			err := row.Scan(&c.ID, &parent)
 			if parent.Valid {
 				c.ParentID = &parent.String
 			}
-			d.Categories = append(d.Categories, c)
-		}
-		rows.Close()
-
-		rows, err = tx.QueryContext(ctx, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, '')
-			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
+			return c, err
+		}, `SELECT id, parent_id FROM categories WHERE user_id = $1`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
+
+		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
 			var cat, tr sql.NullString
-			if err := rows.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg); err != nil {
-				rows.Close()
-				return err
-			}
+			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg)
 			if cat.Valid {
 				c := cat.String
 				t.CategoryID = &c
@@ -66,43 +49,34 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 				x := tr.String
 				t.TransferID = &x
 			}
-			d.Transactions = append(d.Transactions, t)
-		}
-		rows.Close()
-
-		rows, err = tx.QueryContext(ctx, `SELECT id, from_account_id, to_account_id, date, amount, fee, fee_cost_account_id
-			FROM transfers WHERE user_id = $1 AND date <= $2`, userID, to)
+			return t, err
+		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, '')
+			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
+
+		d.Transfers, err = queryAll(ctx, tx, func(row scanner) (report.Transfer, error) {
 			var t report.Transfer
 			var cost sql.NullString
-			if err := rows.Scan(&t.ID, &t.From, &t.To, &t.Date, &t.Amount, &t.Fee, &cost); err != nil {
-				rows.Close()
-				return err
-			}
+			err := row.Scan(&t.ID, &t.From, &t.To, &t.Date, &t.Amount, &t.Fee, &cost)
 			if cost.Valid {
 				c := cost.String
 				t.FeeCostAccount = &c
 			}
-			d.Transfers = append(d.Transfers, t)
-		}
-		rows.Close()
-
-		rows, err = tx.QueryContext(ctx, `SELECT account_id, date, value FROM valuations WHERE user_id = $1 AND date <= $2`, userID, to)
+			return t, err
+		}, `SELECT id, from_account_id, to_account_id, date, amount, fee, fee_cost_account_id
+			FROM transfers WHERE user_id = $1 AND date <= $2`, userID, to)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
+
+		d.Valuations, err = queryAll(ctx, tx, func(row scanner) (report.Valuation, error) {
 			var v report.Valuation
-			if err := rows.Scan(&v.AccountID, &v.Date, &v.Value); err != nil {
-				return err
-			}
-			d.Valuations = append(d.Valuations, v)
-		}
-		return rows.Err()
+			err := row.Scan(&v.AccountID, &v.Date, &v.Value)
+			return v, err
+		}, `SELECT account_id, date, value FROM valuations WHERE user_id = $1 AND date <= $2`, userID, to)
+		return err
 	})
 	return d, err
 }

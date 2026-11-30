@@ -47,20 +47,14 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 	transactions, transfers, series := newKeyer("transaction"), newKeyer("transfer"), newKeyer("series")
 
 	err := s.read(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE user_id = $1 ORDER BY sort_order, name, id`, userID)
+		accs, err := queryAll(ctx, tx, scanAccount, `SELECT `+accountColumns+` FROM accounts WHERE user_id = $1 ORDER BY sort_order, name, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			a, err := scanAccount(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
+		for _, a := range accs {
 			doc.Accounts = append(doc.Accounts, exportdoc.Account{Key: accounts.add(a.ID), Name: a.Name, Kind: a.Kind, Subtype: a.Subtype,
 				Color: a.Color, Icon: a.Icon, OpeningDate: a.OpeningDate, OpeningBalance: a.OpeningBalance, Archived: a.Archived, SortOrder: a.SortOrder})
 		}
-		rows.Close()
 
 		cats, err := s.ListCategories(ctx, userID) // parents before their children
 		if err != nil {
@@ -71,101 +65,74 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				ParentKey: categories.of(c.ParentID), SystemKey: c.SystemKey, SortOrder: c.SortOrder})
 		}
 
-		rows, err = tx.QueryContext(ctx, `SELECT id, name FROM merchants WHERE user_id = $1 ORDER BY name_key, id`, userID)
+		type merchant struct{ id, name string }
+		mers, err := queryAll(ctx, tx, func(row scanner) (merchant, error) {
+			var m merchant
+			err := row.Scan(&m.id, &m.name)
+			return m, err
+		}, `SELECT id, name FROM merchants WHERE user_id = $1 ORDER BY name_key, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			var id, name string
-			if err := rows.Scan(&id, &name); err != nil {
-				rows.Close()
-				return err
-			}
-			doc.Merchants = append(doc.Merchants, exportdoc.Merchant{Key: merchants.add(id), Name: name})
+		for _, m := range mers {
+			doc.Merchants = append(doc.Merchants, exportdoc.Merchant{Key: merchants.add(m.id), Name: m.name})
 		}
-		rows.Close()
 
-		rows, err = tx.QueryContext(ctx, `SELECT account_id, date, value FROM valuations WHERE user_id = $1 ORDER BY date, id`, userID)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
+		doc.Valuations, err = queryAll(ctx, tx, func(row scanner) (exportdoc.Valuation, error) {
 			var v exportdoc.Valuation
 			var acc string
-			if err := rows.Scan(&acc, &v.Date, &v.Value); err != nil {
-				rows.Close()
-				return err
+			if err := row.Scan(&acc, &v.Date, &v.Value); err != nil {
+				return v, err
 			}
 			v.AccountKey = accounts.must(acc)
-			doc.Valuations = append(doc.Valuations, v)
-		}
-		rows.Close()
-		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
-
-		rows, err = tx.QueryContext(ctx, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL ORDER BY t.date, t.id`, userID)
+			return v, nil
+		}, `SELECT account_id, date, value FROM valuations WHERE user_id = $1 ORDER BY date, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			t, err := scanTransaction(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
+		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
+
+		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL ORDER BY t.date, t.id`, userID)
+		if err != nil {
+			return err
+		}
+		for _, t := range txs {
 			doc.Transactions = append(doc.Transactions, exportdoc.Transaction{Key: transactions.add(t.ID), AccountKey: accounts.must(t.AccountID),
 				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
 				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID})
 		}
-		rows.Close()
 
-		rows, err = tx.QueryContext(ctx, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
+		trs, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			t, err := scanTransfer(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
+		for _, t := range trs {
 			doc.Transfers = append(doc.Transfers, exportdoc.Transfer{Key: transfers.add(t.ID), FromAccountKey: accounts.must(t.FromAccountID),
 				ToAccountKey: accounts.must(t.ToAccountID), Date: t.Date, Amount: t.Amount, Fee: t.Fee, FeeAccountKey: accounts.of(t.FeeAccountID),
 				FeeCostAccountKey: accounts.of(t.FeeCostAccountID), FeeCategoryKey: categories.of(t.FeeCategoryID), Note: t.Note, ExternalID: t.ExternalID})
 		}
-		rows.Close()
 
-		rows, err = tx.QueryContext(ctx, `SELECT `+seriesColumns+` FROM series WHERE user_id = $1 ORDER BY created_at, id`, userID)
+		srs, err := queryAll(ctx, tx, scanSeries, `SELECT `+seriesColumns+` FROM series WHERE user_id = $1 ORDER BY created_at, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			sr, err := scanSeries(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
+		for _, sr := range srs {
 			doc.Series = append(doc.Series, exportdoc.Series{Key: series.add(sr.ID), Kind: sr.Kind, AccountKey: accounts.must(sr.AccountID),
 				ToAccountKey: accounts.of(sr.ToAccountID), Amount: sr.Amount, Fee: sr.Fee, FeeAccountKey: accounts.of(sr.FeeAccountID),
 				FeeCostAccountKey: accounts.of(sr.FeeCostAccountID), Description: sr.Description, CategoryKey: categories.of(sr.CategoryID),
 				MerchantKey: merchants.of(sr.MerchantID), Note: sr.Note, EveryN: sr.EveryN, Unit: sr.Unit, AnchorDate: sr.AnchorDate,
 				StartDate: sr.StartDate, EndDate: sr.EndDate, Active: sr.Active, AutoPost: sr.AutoPost, CreatedOn: sr.CreatedOn, PostsFrom: sr.PostsFrom})
 		}
-		rows.Close()
 
-		rows, err = tx.QueryContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
+		occs, err := queryAll(ctx, tx, scanOccurrence, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			o, err := scanOccurrence(rows)
-			if err != nil {
-				return err
-			}
+		for _, o := range occs {
 			doc.Occurrences = append(doc.Occurrences, exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
 				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)})
 		}
-		return rows.Err()
+		return nil
 	})
 	sort.SliceStable(doc.Occurrences, func(i, j int) bool { return doc.Occurrences[i].SeriesKey < doc.Occurrences[j].SeriesKey })
 	return doc, err

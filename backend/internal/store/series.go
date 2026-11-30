@@ -315,19 +315,11 @@ func (s *Store) GetSeries(ctx context.Context, userID, id string, today civil.Da
 func (s *Store) ListSeries(ctx context.Context, userID string, today civil.Date) ([]Series, error) {
 	out := []Series{}
 	err := s.read(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT `+seriesColumns+` FROM series WHERE user_id = $1 ORDER BY created_at, id`, userID)
+		var err error
+		out, err = queryAll(ctx, tx, scanSeries, `SELECT `+seriesColumns+` FROM series WHERE user_id = $1 ORDER BY created_at, id`, userID)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			sr, err := scanSeries(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			out = append(out, sr)
-		}
-		rows.Close()
 		for i := range out {
 			if err := decorate(ctx, tx, userID, &out[i], today); err != nil {
 				return err
@@ -484,21 +476,15 @@ func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, to
 // RunDue walks every active series of every user up to today. Each series
 // runs in its own transaction, so a broken one does not hold the others.
 func (s *Store) RunDue(ctx context.Context, today civil.Date) (posted, pending int, errs []error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT user_id, id FROM series WHERE active = 1 ORDER BY user_id, id`)
+	type ref struct{ user, id string }
+	refs, err := queryAll(ctx, s.db, func(row scanner) (ref, error) {
+		var r ref
+		err := row.Scan(&r.user, &r.id)
+		return r, err
+	}, `SELECT user_id, id FROM series WHERE active = 1 ORDER BY user_id, id`)
 	if err != nil {
 		return 0, 0, []error{err}
 	}
-	type ref struct{ user, id string }
-	var refs []ref
-	for rows.Next() {
-		var r ref
-		if err := rows.Scan(&r.user, &r.id); err != nil {
-			rows.Close()
-			return 0, 0, []error{err}
-		}
-		refs = append(refs, r)
-	}
-	rows.Close()
 	for _, r := range refs {
 		err := s.write(ctx, func(tx *sql.Tx) error {
 			p, q, err := s.runSeries(ctx, tx, r.user, r.id, today)
@@ -523,21 +509,15 @@ func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, fr
 		if err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
+		list, err := queryAll(ctx, tx, scanOccurrence, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
 			WHERE user_id = $1 AND series_id = $2 AND due_date >= $3 AND due_date <= $4`, userID, seriesID, from, to)
 		if err != nil {
 			return err
 		}
 		stored := map[civil.Date]Occurrence{}
-		for rows.Next() {
-			o, err := scanOccurrence(rows)
-			if err != nil {
-				rows.Close()
-				return err
-			}
+		for _, o := range list {
 			stored[o.DueDate] = o
 		}
-		rows.Close()
 		for _, due := range schedule.DueDates(sr.Schedule(), from, to) {
 			if o, ok := stored[due]; ok {
 				out = append(out, o)
