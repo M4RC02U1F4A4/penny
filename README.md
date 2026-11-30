@@ -45,3 +45,26 @@ cd backend
 go test ./...
 PENNY_SECURE_COOKIES=false PENNY_DB_PATH=/tmp/penny-dev.db go run ./cmd/penny
 ```
+
+## Moving from Sure
+
+`penny-from-sure` turns a Sure export (the ZIP of "Export data", or its
+`all.ndjson`) into a Penny export document, to load into an empty user with
+`POST /api/v1/import`. It works offline, prints only counts, and refuses to
+write inside a git repository: keep the export and the result outside this
+working tree, and never commit them.
+
+```sh
+cd backend
+go run ./cmd/penny-from-sure -in ~/private/sure-export.zip -out ~/private/penny-export.json
+```
+
+What it keeps: accounts (loans and other liabilities are left out), two
+levels of categories, merchants, transactions (the sign flipped: in Sure a
+positive amount leaves the account; split transactions become one
+transaction per part), transfers whose two sides match, opening balances
+and the valuations of investment accounts. What it leaves out, and says so:
+Sure's predicted recurring transactions, tags, trades and holdings,
+reconciliations of cash accounts, transactions marked as excluded, rows in
+currencies other than the euro (`-skip-foreign`; without it the conversion
+stops).

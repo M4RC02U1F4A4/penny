@@ -6,8 +6,11 @@ import (
 	"os"
 	"testing"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/sure"
 )
 
 func demoDoc(t *testing.T) map[string]any {
@@ -113,5 +116,24 @@ func TestImportIsAtomic(t *testing.T) {
 	}
 	if n := ts.count(`SELECT COUNT(*) FROM accounts`) + ts.count(`SELECT COUNT(*) FROM categories WHERE system_key IS NULL`); n != 0 {
 		t.Fatalf("%d rows written", n)
+	}
+}
+
+func TestImportConvertedSureExport(t *testing.T) {
+	data, err := os.ReadFile("../sure/testdata/all.ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err := sure.Convert(data, sure.Options{Today: civil.MustParse("2026-11-30")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+	var page store.TransferPage
+	alice.must(http.MethodGet, "/transfers", nil, http.StatusOK, &page)
+	if len(page.Items) != 1 || len(page.Items[0].LegIDs) != 2 {
+		t.Fatalf("%+v", page.Items)
 	}
 }
