@@ -198,6 +198,12 @@ jobs:
         env:
           REPO: ${{ github.repository }}
 
+      # Every timestamp in the image (files, layers, config) becomes the
+      # commit's: building the same commit again gives the same images, which
+      # is what lets `publish` accept a re-run under a version already out.
+      - name: Commit time
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -216,12 +222,13 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
           # A scope of its own: a release never reuses layers a pull request wrote.
           cache-from: type=gha,scope=release
           cache-to: type=gha,mode=max,scope=release,ignore-error=true
           build-args: |
             VERSION=${{ needs.version.outputs.version }}
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
           # `source` connects the GHCR package to this repository: its page
           # shows the README, and visibility and access follow the repo.
           labels: |
@@ -286,6 +293,12 @@ jobs:
       # GHCR sometimes 404s a manifest it accepted seconds earlier, and
       # `imagetools create` fails on an otherwise perfect build. Retry instead
       # of making the operator re-run the whole workflow.
+      #
+      # A published version never moves. The git tag goes out after the image,
+      # so a run can publish the image and fail before tagging; its re-run
+      # builds the same commit again, and the reproducible build gives the
+      # same platform images: tagging them again changes nothing. Any other
+      # image under an existing version is refused.
       - name: Tag ${{ needs.version.outputs.version }} and latest
         run: |
           set -eu
@@ -293,6 +306,29 @@ jobs:
             source="${IMAGE}@${DIGEST}"
           else
             source="${IMAGE}:${PREV}"
+          fi
+          # The platform images of a manifest list, sorted, on one line. The
+          # list itself gets a new digest from the annotation added below.
+          platforms() { jq -r '(.manifests // []) | map(.digest) | sort | join(" ")'; }
+          if existing=$(docker buildx imagetools inspect --raw "${IMAGE}:${VERSION}" 2>"${RUNNER_TEMP}/inspect.err"); then
+            for attempt in 1 2 3 4 5; do
+              if wanted=$(docker buildx imagetools inspect --raw "$source"); then
+                break
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::could not read ${source} after 5 attempts"
+                exit 1
+              fi
+              sleep $((attempt * 10))
+            done
+            if [ "$(platforms <<<"$existing")" != "$(platforms <<<"$wanted")" ]; then
+              echo "::error::${IMAGE}:${VERSION} is already published with other images, and a version never moves. Compare docker buildx imagetools inspect ${IMAGE}:${VERSION} with ${source}; release a new version instead."
+              exit 1
+            fi
+            echo "${IMAGE}:${VERSION} already holds these images: tagging again changes nothing."
+          elif ! grep -Eqi 'not found|manifest unknown' "${RUNNER_TEMP}/inspect.err"; then
+            echo "::error::could not tell whether ${IMAGE}:${VERSION} already exists: $(cat "${RUNNER_TEMP}/inspect.err")"
+            exit 1
           fi
           for attempt in 1 2 3 4 5; do
             if docker buildx imagetools create \
