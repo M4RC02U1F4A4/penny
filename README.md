@@ -4,6 +4,8 @@ A self-hosted personal finance tracker for people who keep their accounts by
 hand. Several users per installation, each fully separate. The HTTP API is
 the product: anything the web interface does, a script with a token can do.
 
+![Penny's Panoramica page, with invented data](docs/images/panoramica.png)
+
 - Accounts: cash-like (current account, credit card, cash, savings) and
   investments valued from time to time.
 - Transactions with categories (two levels, refunds netted), merchants and
