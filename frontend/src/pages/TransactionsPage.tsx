@@ -10,6 +10,7 @@ import { SearchBox } from '../components/Shell'
 import { it } from '../i18n/it'
 import { formatDayHeading, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
+import { useDebounced } from '../lib/useDebounced'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import '../styles/transactions.css'
 
@@ -168,7 +169,9 @@ export function TransactionsPage() {
   const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
   // A merchant or account opened from its page shows its whole history.
   const range = merchant || params.get('account') ? {} : periodRange(period)
-  const filter: TransactionFilter = { ...range, account, category, kind, q, merchant, needs_review: review || undefined }
+  // The list asks the server once the text has stopped changing.
+  const search = useDebounced(q)
+  const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined }
   const query = useTransactions(filter)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
