@@ -5,7 +5,7 @@ import type { Category, CategoryRow } from '../../api/types'
 import { categoryColor } from '../../components/CategoryPill'
 import { it } from '../../i18n/it'
 import { csvAmount, toCSV } from '../../lib/csv'
-import { shortMonth, today } from '../../lib/dates'
+import { addMonths, shortMonth, startOfMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import type { Period } from '../../api/queries'
 
@@ -52,15 +52,15 @@ export function categoryTable(rows: CategoryRow[], categories: Category[], start
   return { income, expenses, incomeTotals: sum(income), expenseTotals: sum(expenses) }
 }
 
-export function monthStarts(p: Period): string[] {
+/** The months of the table: those up to today, and any later one with
+ * movements, so the columns always add up to the totals (which are the
+ * whole period's). */
+export function monthStarts(p: Period, rows: CategoryRow[], now = today()): string[] {
   const out: string[] = []
-  const last = p.to < today() ? p.to : today()
-  for (let d = p.from.slice(0, 8) + '01'; d <= last; ) {
-    out.push(d)
-    const [y, m] = d.split('-').map(Number)
-    d = m === 12 ? `${y! + 1}-01-01` : `${y}-${String(m! + 1).padStart(2, '0')}-01`
+  for (let d = startOfMonth(p.from); d <= p.to; d = addMonths(d, 1)) {
+    if (d <= now || rows.some((r) => r.buckets.some((b) => b.start === d && b.net !== 0))) out.push(d)
   }
-  return out.length ? out : [p.from.slice(0, 8) + '01']
+  return out.length ? out : [startOfMonth(p.from)]
 }
 
 export function categoryCSV(t: ReturnType<typeof categoryTable>, starts: string[]): string {
@@ -75,12 +75,12 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
   const categoryList = useCategories().data
   const rows = report ?? []
   const categories = categoryList ?? []
-  const starts = monthStarts(period)
+  const starts = monthStarts(period, rows)
   const t = categoryTable(rows, categories, starts)
   const { from, to } = period
   useEffect(() => {
     if (!report || !categoryList) return
-    const s = monthStarts({ from, to })
+    const s = monthStarts({ from, to }, report)
     onCSV(() => categoryCSV(categoryTable(report, categoryList, s), s))
     return () => onCSV(null)
   }, [report, categoryList, from, to, onCSV])

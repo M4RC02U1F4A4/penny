@@ -84,9 +84,11 @@ export function monthlyCSV(months: MonthSummary[]): string {
   ])
 }
 
-/** The months shown: those up to today. */
-function shownMonths(months: MonthSummary[], now: string): MonthSummary[] {
-  return months.filter((m) => m.start <= now)
+/** The months shown: those up to today, and any later one with movements,
+ * so the columns always add up to the totals (the whole period's). */
+export function shownMonths(months: MonthSummary[], now: string): MonthSummary[] {
+  const s = (m: MonthSummary) => m.summary
+  return months.filter((m) => m.start <= now || [s(m).income, s(m).expenses, s(m).invested, s(m).investment_fees].some((v) => v !== 0))
 }
 
 export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {
