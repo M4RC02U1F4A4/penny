@@ -121,8 +121,11 @@ function SankeyChart({ nodes, links, width, height, compact }: { nodes: DrawnNod
   // half, left of those in its right half, so the chart uses the whole
   // width and no label runs off an edge.
   const right = (n: N) => (n.x0 ?? 0) < width / 2
+  // The middle of a node's label: the two lines stay inside the chart even
+  // for a node at its very top or bottom (issue #127).
+  const labelMid = (n: N) => Math.min(Math.max(((n.y0 ?? 0) + (n.y1 ?? 0)) / 2, 16), height - 22)
   const shown = visibleLabels(
-    graph.nodes.map((n) => ({ id: n.id, column: n.column, right: right(n), value: n.value, mid: ((n.y0 ?? 0) + (n.y1 ?? 0)) / 2 })),
+    graph.nodes.map((n) => ({ id: n.id, column: n.column, right: right(n), value: n.value, mid: labelMid(n) })),
     compact ? LABEL_ROOM_COMPACT : LABEL_ROOM,
   )
   const touches = (l: L) => hover !== null && ((l.source as N).id === hover || (l.target as N).id === hover)
@@ -157,7 +160,7 @@ function SankeyChart({ nodes, links, width, height, compact }: { nodes: DrawnNod
         const y0 = n.y0 ?? 0
         const y1 = n.y1 ?? 0
         const h = Math.max(2, y1 - y0)
-        const mid = (y0 + y1) / 2
+        const mid = labelMid(n)
         const r = right(n)
         const x = r ? x1 + 10 : x0 - 10
         return (
