@@ -46,6 +46,56 @@ go test ./...
 PENNY_SECURE_COOKIES=false PENNY_DB_PATH=/tmp/penny-dev.db go run ./cmd/penny
 ```
 
+## Deployment
+
+Penny is one container and one SQLite file.
+
+```sh
+docker run -d --name penny \
+  -p 8080:8080 \
+  -v penny-data:/data \
+  -e PENNY_TIMEZONE=Europe/Rome \
+  ghcr.io/m4rc02u1f4a4/penny:latest
+```
+
+- **Data.** Everything lives in `/data/penny.db` (plus its `-wal` and `-shm`
+  files while it runs): mount a volume there. The image runs as user
+  65532 with a read-only root filesystem; only `/data` is written.
+- **HTTPS.** Put Penny behind a reverse proxy that terminates TLS. The
+  session cookie is `Secure` by default, so the browser sends it over HTTPS
+  only; set `PENNY_SECURE_COOKIES=false` only for a plain-http test on
+  localhost.
+- **Behind a proxy.** Set `PENNY_CLIENT_IP_HEADER` (for example
+  `X-Forwarded-For`, whose last element is used) so the login limits count
+  real client addresses rather than the proxy's. Only set it when the proxy
+  overwrites that header.
+- **Same origin.** The web app and the API are served by the same process
+  on the same host: no CORS. Writes from a browser must come from that host
+  (the API checks `Origin`).
+- **First start.** The first account created through the login page
+  becomes the administrator, then self-registration is closed. Create it
+  before exposing the instance. The administrator manages accounts
+  (create, disable, reset passwords, open registration) and cannot see
+  anyone's data.
+- **Probes.** `GET /healthz` answers `200 {"status":"ok","version":…}`
+  without touching any user's data; use it for liveness and readiness.
+- **Recurring series** are posted by the server itself: once at startup and
+  every day at `PENNY_RECURRING_TIME` in `PENNY_TIMEZONE`. Several replicas
+  would each run them: run one replica (SQLite has one writer anyway). A
+  restart catches up missed due dates (up to 400 days back).
+- **Upgrades.** Migrations run at startup, forward only; stop the old
+  container before starting the new one on the same volume.
+- **Backups.** Either copy the volume while the container is stopped, or let
+  each user download their own data with `GET /api/v1/export` (Impostazioni
+  › Importa ed esporta), which `POST /api/v1/import` loads back into an empty
+  user on any installation. The image has no shell or `sqlite3`: a live copy
+  of the database file is not safe without them.
+- **Logs** are JSON lines on stderr: method, route template, status,
+  duration, user id. Never amounts, descriptions, merchants, query strings
+  or bodies.
+- **No outbound traffic.** The server and the web app call nothing outside
+  the installation: fonts and icons are in the image.
+
 ## Image and releases
 
 One image, `ghcr.io/m4rc02u1f4a4/penny`, for linux/amd64 and linux/arm64:
