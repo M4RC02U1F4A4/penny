@@ -7,9 +7,9 @@
    its links forward. */
 .sankey-label { font-size: 13.5px; font-weight: 500; fill: var(--p); }
 .sankey-value { font-family: var(--font-mono); font-size: 12px; fill: var(--s); }
-.sankey-link { stroke-opacity: 0.16; transition: stroke-opacity .15s; }
-.sankey-link:hover, .sankey-link.on { stroke-opacity: 0.45; }
-.sankey.focus .sankey-link:not(.on) { stroke-opacity: 0.08; }
+.sankey-link { stroke-opacity: 0.12; transition: stroke-opacity .15s; }
+.sankey-link:hover, .sankey-link.on { stroke-opacity: 0.4; }
+.sankey.focus .sankey-link:not(.on) { stroke-opacity: 0.05; }
 .sankey-node text { transition: opacity .15s; }
 .sankey-node.quiet text { opacity: 0; }
 .sankey-node.quiet.on text { opacity: 1; }
@@ -41,9 +41,9 @@
 .monthly-chart .axis, .nw-chart .axis { font-size: 11px; fill: var(--t); }
 .nw-table td:first-child { min-width: 200px; }
 /* On the dark ground the flows need a little more ink (frame 24). */
-:root[data-theme='dark'] .sankey-link { stroke-opacity: 0.22; }
+:root[data-theme='dark'] .sankey-link { stroke-opacity: 0.16; }
 :root[data-theme='dark'] .sankey-link.on { stroke-opacity: 0.55; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sankey-link { stroke-opacity: 0.22; }
+  :root:not([data-theme='light']) .sankey-link { stroke-opacity: 0.16; }
   :root:not([data-theme='light']) .sankey-link.on { stroke-opacity: 0.55; }
 }

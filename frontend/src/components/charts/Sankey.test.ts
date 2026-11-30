@@ -23,3 +23,12 @@ describe('visibleLabels', () => {
     expect([...shown].sort()).toEqual(['big', 'far', 'other'])
   })
 })
+
+describe('nodePath', () => {
+  it('rounds only the free sides', async () => {
+    const { nodePath } = await import('./Sankey')
+    expect(nodePath(0, 0, 16, 100, true, false, 8)).toBe('M8,0H16V100H8Q0,100 0,92V8Q0,0 8,0Z')
+    expect(nodePath(0, 0, 16, 100, false, true, 8)).toBe('M0,0H8Q16,0 16,8V92Q16,100 8,100H0V0Z')
+    expect(nodePath(0, 0, 16, 4, true, true, 8)).toBe('M2,0H14Q16,0 16,2V2Q16,4 14,4H2Q0,4 0,2V2Q0,0 2,0Z')
+  })
+})

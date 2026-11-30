@@ -9,11 +9,13 @@ export interface DrawnNode extends SankeyNode {
   color: string
 }
 
-type N = DrawnNode & { x0?: number; x1?: number; y0?: number; y1?: number; sourceLinks?: unknown[] }
+type N = DrawnNode & { x0?: number; x1?: number; y0?: number; y1?: number; sourceLinks?: unknown[]; targetLinks?: unknown[] }
 type L = { source: string | N; target: string | N; value: number; width?: number }
 
-/** The vertical room a two-line label needs. */
-const LABEL_ROOM = 36
+/** The vertical room a two-line label needs, in the chart's units (the
+ * phone's chart is drawn smaller, so its labels need a little more). */
+const LABEL_ROOM = 32
+const LABEL_ROOM_COMPACT = 36
 
 /** The gap between nodes of a column: the preferred one, unless the column
  * with the most nodes would spend more than 40% of the height on gaps. */
@@ -28,18 +30,39 @@ export function nodePadding(nodes: { column: number }[], height: number, preferr
 /** The labels to show: in each column and on each side, the bigger nodes
  * first, a label only where it does not crowd one already placed. The
  * others show passing over their node (issue #115). */
-export function visibleLabels(nodes: { id: string; column: number; right: boolean; value: number; mid: number }[]): Set<string> {
+export function visibleLabels(nodes: { id: string; column: number; right: boolean; value: number; mid: number }[], room = LABEL_ROOM): Set<string> {
   const shown = new Set<string>()
   const placed = new Map<string, number[]>()
   for (const n of [...nodes].sort((a, b) => b.value - a.value)) {
     const lane = `${n.column}:${n.right}`
     const mids = placed.get(lane) ?? []
-    if (mids.every((m) => Math.abs(m - n.mid) >= LABEL_ROOM)) {
+    if (mids.every((m) => Math.abs(m - n.mid) >= room)) {
       shown.add(n.id)
       placed.set(lane, [...mids, n.mid])
     }
   }
   return shown
+}
+
+/** The outline of a node: rounded on its free sides only (the left of a
+ * node nothing flows into, the right of one nothing flows out of), square
+ * where links join it; a thin node is a plain rectangle. */
+export function nodePath(x0: number, y0: number, x1: number, y1: number, roundLeft: boolean, roundRight: boolean, radius: number): string {
+  const r = Math.max(0, Math.min(radius, (y1 - y0) / 2, (x1 - x0) / 2))
+  const l = roundLeft ? r : 0
+  const rr = roundRight ? r : 0
+  return [
+    `M${x0 + l},${y0}`,
+    `H${x1 - rr}`,
+    rr ? `Q${x1},${y0} ${x1},${y0 + rr}` : '',
+    `V${y1 - rr}`,
+    rr ? `Q${x1},${y1} ${x1 - rr},${y1}` : '',
+    `H${x0 + l}`,
+    l ? `Q${x0},${y1} ${x0},${y1 - l}` : '',
+    `V${y0 + l}`,
+    l ? `Q${x0},${y0} ${x0 + l},${y0}` : '',
+    'Z',
+  ].join('')
 }
 
 /** Lays out the API's nodes and links with d3-sankey and draws them: the
@@ -55,13 +78,13 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
   if (nodes.length === 0) return null
   const layout = sankey<N, L>()
     .nodeId((n) => n.id)
-    .nodeWidth(compact ? 12 : 18)
-    .nodePadding(nodePadding(nodes, height, compact ? 20 : 26))
+    .nodeWidth(compact ? 12 : 16)
+    .nodePadding(nodePadding(nodes, height, compact ? 18 : 22))
     .nodeAlign((n) => (n as N).column - 1)
     .nodeSort(null)
     .extent([
-      [compact ? 12 : 150, 12],
-      [width - 150, height - 12],
+      [16, 12],
+      [width - 16, height - 12],
     ])
   const graph: SankeyGraph<N, L> = layout({ nodes: nodes.map((n) => ({ ...n })), links: links.map((l) => ({ ...l })) })
   // The colour a link starts from and ends with: into the income total it
@@ -71,12 +94,13 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
     const t = l.target as N
     return [s.color, t.kind === 'income_total' ? s.color : t.color] as const
   }
-  // Labels go right wherever nothing flows out of the node (the last
-  // column, a group without subcategories) and of the income total; left
-  // of nodes that flow on (on the phone: always right).
-  const right = (n: N) => compact || n.column === 2 || (n.sourceLinks?.length ?? 0) === 0
+  // Labels face the middle of the chart: right of the nodes in its left
+  // half, left of those in its right half, so the chart uses the whole
+  // width and no label runs off an edge.
+  const right = (n: N) => (n.x0 ?? 0) < width / 2
   const shown = visibleLabels(
     graph.nodes.map((n) => ({ id: n.id, column: n.column, right: right(n), value: n.value, mid: ((n.y0 ?? 0) + (n.y1 ?? 0)) / 2 })),
+    compact ? LABEL_ROOM_COMPACT : LABEL_ROOM,
   )
   const touches = (l: L) => hover !== null && ((l.source as N).id === hover || (l.target as N).id === hover)
   return (
@@ -116,7 +140,7 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
         return (
           <g key={n.id} className={`sankey-node ${shown.has(n.id) ? '' : 'quiet'} ${hover === n.id ? 'on' : ''}`}
             onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
-            <rect x={x0} y={y0} width={x1 - x0} height={h} rx={Math.min(compact ? 4 : 6, h / 2)} fill={n.color} />
+            <path d={nodePath(x0, y0, x1, y0 + h, !(n.targetLinks?.length ?? 0), !(n.sourceLinks?.length ?? 0), compact ? 6 : 8)} fill={n.color} />
             <rect x={x0 - 6} y={y0 - 4} width={x1 - x0 + 12} height={h + 8} fill="transparent" />
             <text x={x} y={mid - 3} textAnchor={r ? 'start' : 'end'} className="sankey-label">
               {n.label}
