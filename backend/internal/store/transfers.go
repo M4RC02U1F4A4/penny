@@ -140,6 +140,47 @@ func attachTransfers(ctx context.Context, q querier, userID string, items []Tran
 	return nil
 }
 
+// feeSides checks the fee of a transfer between from and to: who pays it
+// (feeAccountID, the from account by default) and whose cost it is
+// (feeCostAccountID, which only FeeCost's rules allow). It returns the
+// payer's side and what FeeCost says. Without a fee both accounts are
+// ignored: there is nothing to pay. Transfers and transfer series share
+// it, so a series is refused exactly when its transfers would be.
+func feeSides(ctx context.Context, q querier, userID string, from, to Account, fee int64, feeAccountID, feeCostAccountID *string) (payer ledger.Side, cost *ledger.Side, systemKey string, err error) {
+	sideOf := func(accountID, fieldName, code string) (ledger.Side, error) {
+		switch accountID {
+		case from.ID:
+			return ledger.From, nil
+		case to.ID:
+			return ledger.To, nil
+		}
+		// Neither side: an id of the user's, or not: either way not usable.
+		if _, err := getAccount(ctx, q, userID, accountID); err != nil {
+			return 0, err
+		}
+		return 0, invalid(fieldName, code, "the account must be one of the two of the transfer")
+	}
+	payer = ledger.From
+	var override *ledger.Side
+	if fee > 0 && feeAccountID != nil {
+		if payer, err = sideOf(*feeAccountID, "fee_account_id", "fee_payer_invalid"); err != nil {
+			return 0, nil, "", err
+		}
+	}
+	if fee > 0 && feeCostAccountID != nil {
+		side, err := sideOf(*feeCostAccountID, "fee_cost_account_id", "fee_cost_not_changeable")
+		if err != nil {
+			return 0, nil, "", err
+		}
+		override = &side
+	}
+	cost, systemKey, ok := ledger.FeeCost(from.Kind, to.Kind, override)
+	if !ok {
+		return 0, nil, "", invalid("fee_cost_account_id", "fee_cost_not_changeable", "whose cost the fee is follows from the accounts, except between two investments")
+	}
+	return payer, cost, systemKey, nil
+}
+
 // writeTransfer checks a transfer against the user and the fee rules and
 // stores it under id with fresh legs (replacing any it had).
 func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string, in TransferInput, create bool) error {
@@ -163,37 +204,9 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 	if err != nil {
 		return err
 	}
-	sideOf := func(accountID, fieldName, code string) (ledger.Side, error) {
-		switch accountID {
-		case from.ID:
-			return ledger.From, nil
-		case to.ID:
-			return ledger.To, nil
-		}
-		// Neither side: an id of the user's, or not: either way not usable.
-		if _, err := getAccount(ctx, tx, userID, accountID); err != nil {
-			return 0, err
-		}
-		return 0, invalid(fieldName, code, "the account must be one of the two of the transfer")
-	}
-
-	payer := ledger.From
-	if in.Fee > 0 && in.FeeAccountID != nil {
-		if payer, err = sideOf(*in.FeeAccountID, "fee_account_id", "fee_payer_invalid"); err != nil {
-			return err
-		}
-	}
-	var override *ledger.Side
-	if in.Fee > 0 && in.FeeCostAccountID != nil {
-		side, err := sideOf(*in.FeeCostAccountID, "fee_cost_account_id", "fee_cost_not_changeable")
-		if err != nil {
-			return err
-		}
-		override = &side
-	}
-	costSide, systemKey, ok := ledger.FeeCost(from.Kind, to.Kind, override)
-	if !ok {
-		return invalid("fee_cost_account_id", "fee_cost_not_changeable", "whose cost the fee is follows from the accounts, except between two investments")
+	payer, costSide, systemKey, err := feeSides(ctx, tx, userID, from, to, in.Fee, in.FeeAccountID, in.FeeCostAccountID)
+	if err != nil {
+		return err
 	}
 
 	var feeAccount, feeCost, feeCategory *string

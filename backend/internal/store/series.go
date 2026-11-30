@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
-	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 )
@@ -224,35 +223,8 @@ func (s *Store) checkSeries(ctx context.Context, tx *sql.Tx, userID string, in *
 	if err != nil {
 		return err
 	}
-	side := func(id string, fieldName, code string) (ledger.Side, error) {
-		switch id {
-		case from.ID:
-			return ledger.From, nil
-		case to.ID:
-			return ledger.To, nil
-		}
-		if _, err := getAccount(ctx, tx, userID, id); err != nil {
-			return 0, err
-		}
-		return 0, invalid(fieldName, code, "the account must be one of the two of the transfer")
-	}
-	if in.FeeAccountID != nil {
-		if _, err := side(*in.FeeAccountID, "fee_account_id", "fee_payer_invalid"); err != nil {
-			return err
-		}
-	}
-	var override *ledger.Side
-	if in.FeeCostAccountID != nil {
-		sd, err := side(*in.FeeCostAccountID, "fee_cost_account_id", "fee_cost_not_changeable")
-		if err != nil {
-			return err
-		}
-		override = &sd
-	}
-	if _, _, ok := ledger.FeeCost(from.Kind, to.Kind, override); !ok {
-		return invalid("fee_cost_account_id", "fee_cost_not_changeable", "whose cost the fee is follows from the accounts, except between two investments")
-	}
-	return nil
+	_, _, _, err = feeSides(ctx, tx, userID, from, to, in.Fee, in.FeeAccountID, in.FeeCostAccountID)
+	return err
 }
 
 // CreateSeries adds a series created on the given day, and posts what is

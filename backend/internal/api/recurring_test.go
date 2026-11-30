@@ -231,6 +231,41 @@ func TestTransferSeriesPostsTransferWithFee(t *testing.T) {
 		http.StatusUnprocessableEntity, "transfer_same_account")
 }
 
+// A transfer series checks its fee like a transfer does: who pays it and
+// whose cost it is must be one of the two accounts, and are ignored when
+// there is no fee.
+func TestTransferSeriesFeeChecks(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Conto titoli", "investment", "brokerage", 0)
+	base := func(extra map[string]any) map[string]any {
+		b := map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": cash.ID, "amount": 5000, "start_date": "2027-01-01"}
+		for k, v := range extra {
+			b[k] = v
+		}
+		return b
+	}
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"fee": 100, "fee_account_id": broker.ID}),
+		http.StatusUnprocessableEntity, "fee_payer_invalid")
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"fee": 100, "fee_cost_account_id": broker.ID}),
+		http.StatusUnprocessableEntity, "fee_cost_not_changeable")
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"fee": 100, "fee_cost_account_id": cash.ID}),
+		http.StatusUnprocessableEntity, "fee_cost_not_changeable")
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"fee": 100, "fee_account_id": "missing"}),
+		http.StatusNotFound, codeNotFound)
+	// Between a cash account and an investment the fee is the investment's
+	// cost: naming the investment is allowed, naming the cash side is not.
+	alice.series(base(map[string]any{"to_account_id": broker.ID, "fee": 100, "fee_cost_account_id": broker.ID}))
+	alice.wantProblem(http.MethodPost, "/recurring", base(map[string]any{"to_account_id": broker.ID, "fee": 100, "fee_cost_account_id": acc.ID}),
+		http.StatusUnprocessableEntity, "fee_cost_not_changeable")
+	// With no fee, as for a transfer, the fee accounts are not looked at.
+	alice.series(base(map[string]any{"fee_account_id": broker.ID, "fee_cost_account_id": broker.ID}))
+	// The fee payer is checked on the other side too.
+	alice.series(base(map[string]any{"fee": 100, "fee_account_id": cash.ID}))
+}
+
 func TestAccountInUseBySeries(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
