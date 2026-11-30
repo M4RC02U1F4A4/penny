@@ -154,6 +154,48 @@ func TestFilters(t *testing.T) {
 	alice.wantProblem(http.MethodGet, "/transactions?kind=other&limit=0", nil, http.StatusUnprocessableEntity, codeValidationFailed)
 }
 
+// Issue #45: the list counts income and expenses as the reports do.
+func TestListCountsLikeReports(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 100000)
+	cash := alice.account("Contanti", "cash", "cash", 0)
+	broker := alice.account("Conto titoli", "investment", "brokerage", 0)
+	alice.transfer(map[string]any{"from_account_id": acc.ID, "to_account_id": cash.ID, "date": "2026-11-10", "amount": 5000, "fee": 150})
+	alice.transfer(map[string]any{"from_account_id": acc.ID, "to_account_id": broker.ID, "date": "2026-11-11", "amount": 40000, "fee": 295})
+	alice.transaction(map[string]any{"account_id": broker.ID, "date": "2026-11-12", "amount": 4500, "description": "Dividendo"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-13", "amount": -2000, "description": "Spesa"})
+
+	all := alice.list("")
+	var sum struct {
+		Summary struct{ Income, Expenses int64 }
+	}
+	alice.must(http.MethodGet, "/reports/summary?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &sum)
+	if all.Totals.Income != sum.Summary.Income || all.Totals.Expenses != sum.Summary.Expenses || all.Totals.Expenses != 2150 {
+		t.Fatalf("list %+v, report %+v", all.Totals, sum.Summary)
+	}
+	fee := func(p store.TransactionPage) bool {
+		for _, it := range p.Items {
+			if it.Leg != nil && *it.Leg == "fee" && it.Amount == -150 {
+				return true
+			}
+		}
+		return false
+	}
+	if p := alice.list("kind=expense"); len(p.Items) != 2 || !fee(p) || p.Totals.Expenses != 2150 {
+		t.Fatalf("kind=expense %+v", p)
+	}
+	if p := alice.list("category=none"); !fee(p) {
+		t.Fatalf("category=none %+v", p.Items)
+	}
+	if p := alice.list("kind=income"); len(p.Items) != 0 || p.Totals.Income != 0 {
+		t.Fatalf("kind=income %+v", p)
+	}
+	if p := alice.list("kind=transfer"); len(p.Items) != 4 {
+		t.Fatalf("kind=transfer: %d items", len(p.Items))
+	}
+}
+
 func TestPaginationStable(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

@@ -365,8 +365,8 @@ type TransactionFilter struct {
 	Q           string
 }
 
-// Totals sums a whole filter, not one page. Transfers are not income nor
-// expenses.
+// Totals sums a whole filter, not one page. Income and expenses are what
+// the reports count (see counted).
 type Totals struct {
 	Count    int   `json:"count"`
 	Income   int64 `json:"income"`
@@ -379,6 +379,14 @@ type TransactionPage struct {
 	NextCursor *string       `json:"next_cursor"`
 	Totals     Totals        `json:"totals"`
 }
+
+// counted is the condition of a transaction the reports count as income or
+// expense: one that is not a transfer leg, on a cash account, or the fee leg
+// of a transfer whose fee is nobody's management cost (between two cash
+// accounts). Transactions on investment accounts are part of their return,
+// and the other legs move money between the user's own accounts.
+const counted = `((t.transfer_id IS NULL AND EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash'))
+	OR (t.leg = 'fee' AND EXISTS (SELECT 1 FROM transfers ct WHERE ct.id = t.transfer_id AND ct.fee_cost_account_id IS NULL)))`
 
 func likeEscape(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -403,7 +411,7 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	switch f.CategoryID {
 	case "":
 	case "none":
-		conds = append(conds, "t.category_id IS NULL AND t.transfer_id IS NULL")
+		conds = append(conds, "t.category_id IS NULL AND (t.transfer_id IS NULL OR "+counted+")")
 	default:
 		p := arg(f.CategoryID)
 		conds = append(conds, "(t.category_id = "+p+" OR t.category_id IN (SELECT id FROM categories WHERE user_id = $1 AND parent_id = "+p+"))")
@@ -422,9 +430,9 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	}
 	switch f.Kind {
 	case KindExpense:
-		conds = append(conds, "t.transfer_id IS NULL AND t.amount < 0")
+		conds = append(conds, counted+" AND t.amount < 0")
 	case KindIncome:
-		conds = append(conds, "t.transfer_id IS NULL AND t.amount > 0")
+		conds = append(conds, counted+" AND t.amount > 0")
 	case KindTransfer:
 		conds = append(conds, "t.transfer_id IS NOT NULL")
 	}
@@ -459,8 +467,8 @@ func (s *Store) ListTransactions(ctx context.Context, userID string, f Transacti
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		where, args := f.where(userID)
 		err := tx.QueryRowContext(ctx, `SELECT COUNT(*),
-			COALESCE(SUM(CASE WHEN t.transfer_id IS NULL AND t.amount > 0 THEN t.amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN t.transfer_id IS NULL AND t.amount < 0 THEN -t.amount ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN t.amount > 0 AND `+counted+` THEN t.amount ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN t.amount < 0 AND `+counted+` THEN -t.amount ELSE 0 END), 0)
 			FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id WHERE `+where, args...).
 			Scan(&page.Totals.Count, &page.Totals.Income, &page.Totals.Expenses)
 		if err != nil {

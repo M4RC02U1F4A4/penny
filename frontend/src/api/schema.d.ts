@@ -1247,12 +1247,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached */
+        /**
+         * Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached
+         * @description Income and expenses (the `kind` filter and the totals) are what the
+         *     reports count: transactions on cash accounts that are not transfer
+         *     legs, and the fee leg of a transfer between two cash accounts (an
+         *     expense). Transactions on investment accounts are part of their
+         *     return and management costs go with the money invested: neither is
+         *     income or expense. `kind=transfer` lists every transfer leg, fee legs
+         *     included; an item's own `kind` is `transfer` for every leg.
+         */
         get: {
             parameters: {
                 query?: {
                     account?: string;
-                    /** @description a category id (its subcategories included) or none */
+                    /** @description a category id (its subcategories included) or none (uncategorised transactions and cash-to-cash fees) */
                     category?: string;
                     merchant?: string;
                     from?: string;
@@ -1282,7 +1291,9 @@ export interface paths {
                             next_cursor: string | null;
                             totals: {
                                 count?: number;
+                                /** @description money in the reports count as income */
                                 income?: number;
+                                /** @description money out the reports count as expenses, as a positive amount */
                                 expenses?: number;
                             };
                         };

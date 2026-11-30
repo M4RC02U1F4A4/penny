@@ -531,9 +531,17 @@ paths:
     get:
       tags: [transactions]
       summary: Transactions newest first; without an account filter a transfer is its outgoing leg plus its fee leg, if any, both with the transfer attached
+      description: |
+        Income and expenses (the `kind` filter and the totals) are what the
+        reports count: transactions on cash accounts that are not transfer
+        legs, and the fee leg of a transfer between two cash accounts (an
+        expense). Transactions on investment accounts are part of their
+        return and management costs go with the money invested: neither is
+        income or expense. `kind=transfer` lists every transfer leg, fee legs
+        included; an item's own `kind` is `transfer` for every leg.
       parameters:
         - { name: account, in: query, schema: { type: string } }
-        - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none" }
+        - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none (uncategorised transactions and cash-to-cash fees)" }
         - { name: merchant, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
@@ -557,8 +565,8 @@ paths:
                     type: object
                     properties:
                       count: { type: integer }
-                      income: { type: integer }
-                      expenses: { type: integer }
+                      income: { type: integer, description: "money in the reports count as income" }
+                      expenses: { type: integer, description: "money out the reports count as expenses, as a positive amount" }
         "422": { $ref: "#/components/responses/Problem" }
     post:
       tags: [transactions]
