@@ -1,6 +1,8 @@
 // Data hooks. Every write invalidates everything but the caller: the data
 // of one person is small, and stale totals are worse than a refetch.
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions } from '@tanstack/react-query'
+import { showError } from '../lib/notice'
 import { del, get, patch, post, qs } from './client'
 import type {
   Account,
@@ -125,13 +127,23 @@ export const useUsers = (enabled: boolean) =>
 export const useRegistration = (enabled: boolean) =>
   useQuery({ queryKey: ['registration'], enabled, queryFn: () => get<{ open: boolean }>('/settings/registration') })
 
-/** A mutation that refreshes the data afterwards. */
+/** A mutation that refreshes the data afterwards. A call that does not
+ * handle its error (no onError) gets it shown by the error notice. */
 export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>) {
   const qc = useQueryClient()
-  return useMutation({
+  const handled = useRef(false)
+  const m = useMutation({
     mutationFn: fn,
     onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'auth-config' }),
+    onError: (e) => {
+      if (!handled.current) showError(e)
+    },
   })
+  const mutate = (input: TIn, opts?: MutateOptions<TOut, Error, TIn>) => {
+    handled.current = !!opts?.onError
+    m.mutate(input, opts)
+  }
+  return { ...m, mutate }
 }
 
 /** The body of a PATCH, with the id of what it changes. */

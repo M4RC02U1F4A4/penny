@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { useMe } from './api/queries'
 import { ApiError } from './api/client'
+import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
 import { it } from './i18n/it'
@@ -39,6 +40,7 @@ function Shell() {
       <Sidebar onNewAccount={() => setNewAccount(true)} />
       <PhoneNav onNew={() => openTx(null)} onNewAccount={() => setNewAccount(true)} />
       {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
+      <ErrorNotice />
       <main className="main">
         <Routes>
           <Route path="/" element={<OverviewPage />} />

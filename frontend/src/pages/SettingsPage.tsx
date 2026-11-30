@@ -10,6 +10,7 @@ import { avatarColor } from '../components/Shell'
 import { errorText, fieldText, it } from '../i18n/it'
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
+import { showError } from '../lib/notice'
 import { loadTheme, saveTheme, type Theme } from '../lib/theme'
 import { Page } from './panels'
 import '../styles/settings.css'
@@ -460,8 +461,12 @@ function DataSection() {
   const fileName = `penny-export-${today()}.json`
 
   const downloadExport = async () => {
-    const fresh = await get<ExportDoc>('/export')
-    downloadFile(fileName, new Blob([JSON.stringify(fresh)], { type: 'application/json' }))
+    try {
+      const fresh = await get<ExportDoc>('/export')
+      downloadFile(fileName, new Blob([JSON.stringify(fresh)], { type: 'application/json' }))
+    } catch (x) {
+      showError(x)
+    }
   }
   const importFile = async (f: File) => {
     setMessage(null)

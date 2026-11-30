@@ -57,6 +57,7 @@
   .panel-form { position: fixed; inset: 0; z-index: 40; }
   .panel-ft .btn.dark { flex: 1; justify-content: center; height: 48px; font-size: 16px; }
   .panel-hint { display: none; }
+  .notice { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .input.big-amount { height: 64px; font-size: 32px; text-align: center; }
   .modal { max-width: 100% !important; }
 

@@ -112,3 +112,8 @@
 .chart-range-menu button small + svg { margin-left: 0; }
 .chart-range-menu button span + svg { margin-left: auto; }
 .acc-chart-tools { display: flex; align-items: center; gap: 12px; }
+
+/* The error of an action with no form of its own: the form-error line,
+   floating at the foot of the window. */
+.notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100% - 32px); box-shadow: var(--sh-pop); }
+.notice .icon-btn { width: 24px; height: 24px; margin-left: 4px; color: inherit; }
