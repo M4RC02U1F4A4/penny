@@ -6,7 +6,7 @@ import type { Account, Category, Occurrence, Series } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
-import { errorText, fieldText, it } from '../i18n/it'
+import { errorText, fieldText, formErrorText, it } from '../i18n/it'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
@@ -148,6 +148,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
     const bad: Record<string, string> = {}
     if (cents === null || cents === 0) bad.amount = fieldText('invalid')
     if (feeCents === null) bad.fee = fieldText('invalid')
+    if (!start) bad.start_date = fieldText('required')
     setLocal(bad)
     if (Object.keys(bad).length) throw new ApiError(422, 'validation_failed', '')
     const common = {
@@ -168,6 +169,15 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
     save.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) })
   }
   const err = (f: string) => local[f] ?? (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
+  /** The error under a field, of the first of its names that has one. */
+  const slot = (...fields: string[]) => {
+    const text = fields.map(err).find(Boolean)
+    return text && <span className="field-error">{text}</span>
+  }
+  const general = formErrorText(error, [
+    'account_id', 'amount', 'every_n', 'unit', 'start_date', 'anchor_date', 'end_date',
+    ...(kind === 'transfer' ? ['to_account_id', 'fee'] : ['category_id', 'description', 'merchant']),
+  ])
   const n = Number(everyN) || 1
   const units = it.recurring.units
 
@@ -196,7 +206,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
           </>
         }
       >
-        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        {general && <div className="form-error">{general}</div>}
         <div className="seg wide" role="group">
           <button type="button" aria-pressed={kind === 'transaction'} onClick={() => setKind('transaction')}>
             {it.recurring.kindTx}
@@ -211,6 +221,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
               <div className="field">
                 <label htmlFor="s-from">{it.form.from}</label>
                 <AccountSelect id="s-from" value={account} onChange={setAccount} accounts={accounts} exclude={to} />
+                {slot('account_id')}
               </div>
               <div className="field">
                 <label htmlFor="s-to">{it.form.to}</label>
@@ -227,6 +238,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
               <div className="field">
                 <label htmlFor="s-fee">{it.form.fee}</label>
                 <input id="s-fee" className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0,00" />
+                {slot('fee')}
               </div>
             </div>
           </>
@@ -249,10 +261,12 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
               <div className="field">
                 <label htmlFor="s-cat">{it.form.category}</label>
                 <CategorySelect id="s-cat" value={category} onChange={setCategory} categories={categories} />
+                {slot('category_id')}
               </div>
               <div className="field">
                 <label htmlFor="s-desc">{it.form.description}</label>
                 <input id="s-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+                {slot('description')}
               </div>
             </div>
             <div className="field">
@@ -263,6 +277,7 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
                   <option key={m.id} value={m.name} />
                 ))}
               </datalist>
+              {slot('merchant')}
             </div>
           </>
         )}
@@ -279,12 +294,13 @@ function SeriesPanel({ s, onClose }: { s: Series | null; onClose: () => void }) 
             </select>
             <span className="input rc-day">{scheduleDay({ unit, anchor_date: start }) ?? '—'}</span>
           </div>
-          {err('every_n') && <span className="field-error">{err('every_n')}</span>}
+          {slot('every_n', 'unit')}
         </div>
         <div className="row2">
           <div className="field">
             <label htmlFor="s-start">{it.recurring.start}</label>
             <input id="s-start" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
+            {slot('start_date', 'anchor_date')}
           </div>
           <div className="field">
             <label htmlFor="s-end">{it.recurring.end}</label>

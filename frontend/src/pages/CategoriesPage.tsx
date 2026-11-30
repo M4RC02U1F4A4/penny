@@ -6,7 +6,7 @@ import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
 import { Panel } from '../components/Shell'
-import { errorText, fieldText, it } from '../i18n/it'
+import { fieldText, formErrorText, it } from '../i18n/it'
 import { relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { Page, useCustomPanel } from './panels'
@@ -75,7 +75,7 @@ function CategoryPanel({ category, all, counts, onClose, parentFor }: {
           </>
         }
       >
-        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        {formErrorText(error, ['name']) && <div className="form-error">{formErrorText(error, ['name'])}</div>}
         <div className="field">
           <label htmlFor="c-name">{it.categories.name}</label>
           <input id="c-name" className="input" value={name} onChange={(e) => setName(e.target.value)} readOnly={system} aria-invalid={!!error?.fieldCode('name')} />

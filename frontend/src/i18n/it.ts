@@ -520,3 +520,12 @@ export function errorText(code: string | undefined): string {
 export function fieldText(code: string | undefined): string {
   return (code && (it.fields[code] || it.errors[code])) || it.fields.invalid!
 }
+
+/** The message on top of a form: the error's own text; for a validation
+ * error, the general one only when it names a field the form has no place
+ * for (the others show under their fields). */
+export function formErrorText(error: { code: string; fields: { field: string }[] } | null | undefined, slots: string[]): string | null {
+  if (!error) return null
+  if (error.code !== 'validation_failed') return errorText(error.code)
+  return error.fields.some((f) => !slots.includes(f.field)) ? errorText(error.code) : null
+}

@@ -7,7 +7,7 @@ import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSe
 import type { Token, User } from '../api/types'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
-import { errorText, fieldText, it } from '../i18n/it'
+import { errorText, fieldText, formErrorText, it } from '../i18n/it'
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { showError } from '../lib/notice'
@@ -259,7 +259,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
           </>
         }
       >
-        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        {formErrorText(error, ['username', 'email', 'password']) && <div className="form-error">{formErrorText(error, ['username', 'email', 'password'])}</div>}
         <div className="row2">
           <div className="field">
             <label htmlFor="u-name">{it.settings.username}</label>

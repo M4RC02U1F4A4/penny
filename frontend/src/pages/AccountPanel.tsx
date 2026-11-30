@@ -5,7 +5,7 @@ import { useWrite, writes } from '../api/queries'
 import type { Account, AccountInput } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
-import { errorText, fieldText, it } from '../i18n/it'
+import { fieldText, formErrorText, it } from '../i18n/it'
 import { today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 
@@ -36,11 +36,13 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const cents = balance.trim() === '' ? 0 : parseEuro(balance)
+    if (!opening) return setError(new ApiError(422, 'validation_failed', '', [{ field: 'opening_date', code: 'required' }]))
     if (cents === null) return setError(new ApiError(422, 'validation_failed', '', [{ field: 'opening_balance', code: 'invalid' }]))
     const icon = account && account.subtype === subtype ? account.icon : ICON[subtype] ?? 'wallet'
     save.mutate({ name: name.trim(), kind, subtype, opening_date: opening, opening_balance: cents, color, icon }, { onSuccess: onClose, onError: fail })
   }
   const err = (f: string) => (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
+  const general = formErrorText(error, ['name', 'opening_date', 'opening_balance'])
   return (
     <form onSubmit={submit} noValidate>
       <Modal
@@ -64,7 +66,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
           </>
         }
       >
-        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        {general && <div className="form-error">{general}</div>}
         <div className="field">
           <label htmlFor="a-name">{it.account.name}</label>
           <input id="a-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -106,6 +108,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
           <div className="field">
             <label htmlFor="a-open">{it.account.openingDate}</label>
             <input id="a-open" type="date" className="input" value={opening} onChange={(e) => setOpening(e.target.value)} />
+            {err('opening_date') && <span className="field-error">{err('opening_date')}</span>}
           </div>
           <div className="field">
             <label htmlFor="a-bal">{it.account.openingBalance}</label>

@@ -6,7 +6,7 @@ import type { Account, Category, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { MerchantInput } from '../components/MerchantInput'
 import { Panel } from '../components/Shell'
-import { errorText, fieldText, it } from '../i18n/it'
+import { fieldText, formErrorText, it } from '../i18n/it'
 import { today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 
@@ -122,6 +122,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (feeCents === null || (feeCents ?? 0) < 0) bad.fee = fieldText('invalid')
     if (!account) bad.account = fieldText('required')
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
+    if (!date) bad.date = fieldText('required')
     setLocal(bad)
     if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
     const abs = Math.abs(cents!)
@@ -169,6 +170,12 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const toAcc = allAccounts.find((a) => a.id === to)
   const bothInvest = fromAcc?.kind === 'investment' && toAcc?.kind === 'investment'
   const cat = categories.find((c) => c.id === category)
+  // The fields with a place for their error on this form.
+  const slots =
+    kind === 'transfer'
+      ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
+      : ['amount', 'account_id', 'date', 'merchant', 'category_id', 'description', 'note']
+  const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
   const icon = !editing ? (
@@ -223,7 +230,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               ))}
           </div>
         )}
-        {error && error.code !== 'validation_failed' && <div className="form-error">{errorText(error.code)}</div>}
+        {general && <div className="form-error">{general}</div>}
 
         {kind === 'transfer' ? (
           <>
@@ -240,7 +247,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
                 <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
               </Field>
-              <Field label={it.form.date} htmlFor="tp-date">
+              <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
@@ -256,14 +263,14 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               </Field>
             </div>
             {bothInvest && (
-              <Field label={it.form.feeCostOf} htmlFor="tp-cost">
+              <Field label={it.form.feeCostOf} htmlFor="tp-cost" error={fieldErr('fee_cost_account_id')}>
                 <select id="tp-cost" className="input" value={costOf} onChange={(e) => setCostOf(e.target.value as 'from' | 'to')}>
                   <option value="to">{toAcc?.name}</option>
                   <option value="from">{fromAcc?.name}</option>
                 </select>
               </Field>
             )}
-            <Field label={it.form.note} htmlFor="tp-note">
+            <Field label={it.form.note} htmlFor="tp-note" error={fieldErr('note')}>
               <input id="tp-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
             <div className="note-box">{it.form.transferHelp}</div>
@@ -278,7 +285,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
                 <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} />
               </Field>
-              <Field label={it.form.date} htmlFor="tp-date">
+              <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>

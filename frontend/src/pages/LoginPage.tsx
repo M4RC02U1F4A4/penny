@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { ApiError, post } from '../api/client'
 import { dropUserData, useAuthConfig } from '../api/queries'
-import { errorText, fieldText, it } from '../i18n/it'
+import { fieldText, formErrorText, it } from '../i18n/it'
 import '../styles/login.css'
 
 type Mode = 'login' | 'register'
@@ -59,7 +59,7 @@ export function LoginPage() {
     }
   }
   const fieldErr = (f: string) => (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
-  const message = error && (error.code === 'unauthorized' ? it.login.wrong : error.code === 'validation_failed' ? null : errorText(error.code))
+  const message = error?.code === 'unauthorized' ? it.login.wrong : formErrorText(error, ['username', 'email', 'password'])
 
   return (
     <div className="login">
