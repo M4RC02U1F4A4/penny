@@ -107,6 +107,15 @@ func (a *api) register(w http.ResponseWriter, r *http.Request, _ *Caller) error 
 	if err := decode(r, &b); err != nil {
 		return err
 	}
+	// Closed is answered before the password is hashed (64 MiB of work);
+	// the store checks again in its transaction.
+	reg, err := a.store.Registration(r.Context())
+	if err != nil {
+		return err
+	}
+	if reg == store.RegistrationClosed {
+		return problem(http.StatusConflict, "registration_closed", "registration is closed")
+	}
 	in, err := b.check()
 	if err != nil {
 		return err

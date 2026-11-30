@@ -43,6 +43,15 @@ func TestRegisterClosed(t *testing.T) {
 		map[string]any{"username": "bob", "password": testPassword}, http.StatusConflict, "registration_closed")
 }
 
+// Issue #81: closed registration answers before the body is checked and
+// the password hashed.
+func TestRegisterClosedBeforeHashing(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	ts.browser().wantProblem(http.MethodPost, "/auth/register",
+		map[string]any{"username": "mallory", "password": "corta"}, http.StatusConflict, "registration_closed")
+}
+
 func TestRegisterOpen(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
