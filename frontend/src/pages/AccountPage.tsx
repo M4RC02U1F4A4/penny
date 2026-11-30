@@ -75,9 +75,14 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
     const other = accounts.find((a) => a.id === (tr.from_account_id === account.id ? tr.to_account_id : tr.from_account_id))
     const into = tr.to_account_id === account.id
     const parts = [invest ? formatDayMonth(t.date, year) : null, invest ? (into ? it.accountPage.deposit : it.accountPage.withdrawal) : it.tx.transfer]
-    if (tr.fee > 0) {
-      parts.push(fee > 0 ? it.accountPage.feePaidHere(formatCents(fee)) : it.accountPage.feeOn(formatCents(tr.fee), name(accounts, tr.fee_account_id ?? '')))
-    }
+    const feeText =
+      tr.fee > 0 ? (
+        <>
+          {' · '}
+          {it.tx.feeLabel} <span className="num">{formatCents(fee > 0 ? fee : tr.fee)}</span>{' '}
+          {fee > 0 ? it.accountPage.feePaidHere : it.accountPage.feePaidBy(name(accounts, tr.fee_account_id ?? ''))}
+        </>
+      ) : null
     return (
       <button type="button" className="tx acc-tx" onClick={onOpen}>
         <span className="ic" style={{ '--c': other?.color ?? '#d97706' } as CSSProperties}>
@@ -89,7 +94,10 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
               {name(accounts, tr.from_account_id)} <ArrowRight /> {name(accounts, tr.to_account_id)}
             </span>
           </b>
-          <small>{parts.filter(Boolean).join(' · ')}</small>
+          <small>
+            {parts.filter(Boolean).join(' · ')}
+            {feeText}
+          </small>
         </span>
         {!invest && (
           <span className="tx-cat">

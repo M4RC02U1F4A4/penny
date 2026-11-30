@@ -56,7 +56,18 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
         {accountName(accounts, tr.from_account_id)} <ArrowRight /> {accountName(accounts, tr.to_account_id)}
       </span>
     )
-    subtitle = [it.tx.transfer, tr.fee > 0 ? it.tx.fee(formatCents(tr.fee)) : null, tr.note || null].filter(Boolean).join(' · ')
+    subtitle = (
+      <>
+        {it.tx.transfer}
+        {tr.fee > 0 && (
+          <>
+            {' · '}
+            {it.tx.feeLabel} <span className="num">{formatCents(tr.fee)}</span>
+          </>
+        )}
+        {tr.note && ` · ${tr.note}`}
+      </>
+    )
     pill = <span className="pill plain">{it.tx.transfer}</span>
     where = asLeg ? accountName(accounts, t.account_id) : it.tx.twoAccounts
     amount = asLeg ? <Money cents={t.amount} sign={t.amount > 0} tone="income" /> : <Money cents={tr.amount} tone="plain" />

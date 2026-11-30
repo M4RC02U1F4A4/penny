@@ -1,11 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
 import { useLogout } from './PhoneNav'
 import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
+import { loadPrivate, savePrivate } from '../lib/privacy'
 import { Icon } from './Icon'
 
 const AVATAR_COLORS = ['#1570ef', '#db2777', '#059669', '#7c3aed', '#d97706', '#0d9488']
@@ -108,11 +109,24 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   )
 }
 
+/** The eye of the top bar: blurs every amount on screen. */
+function PrivacyToggle() {
+  const [on, setOn] = useState(loadPrivate())
+  const label = on ? it.privacy.show : it.privacy.hide
+  return (
+    <button type="button" className="btn privacy-btn" aria-pressed={on} aria-label={label} title={label}
+      onClick={() => { savePrivate(!on); setOn(!on) }}>
+      {on ? <EyeOff /> : <Eye />}
+    </button>
+  )
+}
+
 export function TopBar({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <header className="top">
       <h1>{title}</h1>
       {children}
+      <PrivacyToggle />
     </header>
   )
 }

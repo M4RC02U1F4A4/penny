@@ -105,3 +105,13 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 
 .empty { color: var(--s); font-size: 13px; padding: 24px; text-align: center; }
 .spinner { color: var(--t); font-size: 13px; padding: 24px; }
+
+/* Nascondi gli importi: every amount on screen is blurred, what one types
+   in a form is not. */
+html.private :is(.num, .big, .sankey-value, .bar-value, .axis, .refund, .month .small, .card.fees .small, .info-rows b, .phone-chips .tag, .chips .tag, .tx-totals, .linechart-marks) {
+  filter: blur(7px);
+  user-select: none;
+}
+html.private :is(input, textarea, select) { filter: none; }
+.privacy-btn { width: 36px; padding: 0; justify-content: center; }
+.privacy-btn[aria-pressed='true'] { color: var(--blue); }
