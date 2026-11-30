@@ -191,7 +191,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete the caller's account and all its data (session only) */
+        /**
+         * Delete the caller's account and all its data (session only)
+         * @description Wrong passwords count with the login's failures for the user (429 `rate_limited` past the limit).
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -221,6 +224,7 @@ export interface paths {
                 };
                 409: components["responses"]["Problem"];
                 422: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
             };
         };
         options?: never;
@@ -263,7 +267,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Change the password; every session ends and this browser gets a new one */
+        /**
+         * Change the password; every session ends and this browser gets a new one
+         * @description Wrong current passwords count with the login's failures for the user (429 `rate_limited` past the limit).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -294,6 +301,7 @@ export interface paths {
                     content?: never;
                 };
                 422: components["responses"]["Problem"];
+                429: components["responses"]["Problem"];
             };
         };
         delete?: never;

@@ -122,6 +122,7 @@ paths:
     delete:
       tags: [session]
       summary: Delete the caller's account and all its data (session only)
+      description: Wrong passwords count with the login's failures for the user (429 `rate_limited` past the limit).
       requestBody:
         required: true
         content:
@@ -136,10 +137,12 @@ paths:
         "204": { description: Deleted }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /me/password:
     post:
       tags: [session]
       summary: Change the password; every session ends and this browser gets a new one
+      description: Wrong current passwords count with the login's failures for the user (429 `rate_limited` past the limit).
       requestBody:
         required: true
         content:
@@ -154,6 +157,7 @@ paths:
       responses:
         "204": { description: Changed }
         "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /tokens:
     get:
       tags: [tokens]

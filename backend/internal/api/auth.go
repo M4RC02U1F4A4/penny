@@ -239,7 +239,14 @@ func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	return nil
 }
 
+// checkOwnPassword checks the caller's password before a change of
+// password or the deletion of the account. Failures count in the same
+// per-user limiter as the login's: a slot is reserved before the check and
+// given back on success.
 func (a *api) checkOwnPassword(c *Caller, pw, fieldName string) error {
+	if ok, after := a.loginUser.Allow(c.UserID()); !ok {
+		return rateLimited(after)
+	}
 	ok, err := auth.VerifyPassword(c.User.PasswordHash, pw)
 	if err != nil {
 		return err
@@ -247,6 +254,7 @@ func (a *api) checkOwnPassword(c *Caller, pw, fieldName string) error {
 	if !ok {
 		return problem(http.StatusUnprocessableEntity, codeWrongPassword, "the password is not right", field(fieldName, codeWrongPassword))
 	}
+	a.loginUser.Release(c.UserID())
 	return nil
 }
 

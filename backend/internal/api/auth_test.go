@@ -200,6 +200,30 @@ func TestDeleteMeNeedsPassword(t *testing.T) {
 	}
 }
 
+// Issue #80: the password re-checks count failures like the login.
+func TestPasswordRecheckRateLimited(t *testing.T) {
+	ts := newTestServer(t)
+	ts.register("alice")
+	bob := ts.register("bob")
+	for i := range 5 {
+		body := map[string]any{"current_password": "sbagliata!!", "new_password": "una nuova password"}
+		if i%2 == 1 {
+			r := bob.do(http.MethodDelete, "/me", map[string]any{"password": "sbagliata!!"})
+			if r.status != http.StatusUnprocessableEntity {
+				t.Fatalf("attempt %d: %d", i, r.status)
+			}
+			continue
+		}
+		bob.wantProblem(http.MethodPost, "/me/password", body, http.StatusUnprocessableEntity, codeWrongPassword)
+	}
+	r := bob.do(http.MethodDelete, "/me", map[string]any{"password": testPassword})
+	if r.status != http.StatusTooManyRequests || r.header.Get("Retry-After") == "" {
+		t.Fatalf("6th: %d %s", r.status, r.body)
+	}
+	ts.clock.Advance(16 * time.Minute)
+	bob.must(http.MethodPost, "/me/password", map[string]any{"current_password": testPassword, "new_password": "una nuova password"}, http.StatusNoContent, nil)
+}
+
 func TestNewUserHasSystemCategories(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
