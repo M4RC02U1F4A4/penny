@@ -1416,6 +1416,7 @@ components:
         fee: { type: integer, minimum: 0 }
     Summary:
       type: object
+      required: [income, expenses, invested, put_aside, left_over, put_aside_bp, left_over_bp]
       properties:
         income: { type: integer }
         expenses: { type: integer }
