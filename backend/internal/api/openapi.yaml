@@ -22,6 +22,7 @@ tags:
   - name: session
   - name: tokens
   - name: users
+  - name: accounts
 paths:
   /auth/config:
     get:
@@ -280,6 +281,122 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Registration" }
+  /accounts:
+    get:
+      tags: [accounts]
+      summary: The caller's accounts in their order, each with its value today
+      parameters:
+        - { name: archived, in: query, schema: { type: boolean }, description: "include archived accounts" }
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Account" } }
+    post:
+      tags: [accounts]
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountInput" }
+            example: { name: Conto corrente, kind: cash, subtype: current, color: "#2563eb", icon: landmark, opening_date: "2026-01-01", opening_balance: 250000 }
+      responses:
+        "201": { $ref: "#/components/responses/Account" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [accounts]
+      summary: One account with its value today
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [accounts]
+      summary: Change an account; the kind is fixed once it holds anything
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountInput" }
+            example: { archived: true }
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [accounts]
+      summary: Delete an empty account (one with history can be archived instead)
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/valuations:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [accounts]
+      summary: The valuations of an investment account, newest first
+      responses:
+        "200":
+          description: Valuations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Valuation" } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [accounts]
+      summary: Record the value of an investment account at the end of a day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, value]
+              properties:
+                date: { type: string, format: date }
+                value: { type: integer, description: cents }
+            example: { date: "2026-11-27", value: 2345000 }
+      responses:
+        "201": { $ref: "#/components/responses/Valuation" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /valuations/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      tags: [accounts]
+      summary: Change the date or the value of a valuation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+                value: { type: integer }
+            example: { value: 2350000 }
+      responses:
+        "200": { $ref: "#/components/responses/Valuation" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [accounts]
+      summary: Delete a valuation
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: penny_session }
@@ -303,6 +420,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/User" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000001, username: alice, display_name: Alice, email: alice@penny.example.org, role: admin, disabled: false, created_at: "2026-11-30T10:00:00Z", last_login_at: null }
+    Account:
+      description: An account
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Account" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000002, name: Conto corrente, kind: cash, subtype: current, color: "#2563eb", icon: landmark, opening_date: "2026-01-01", opening_balance: 250000, archived: false, sort_order: 0, created_at: "2026-11-30T10:00:00Z", balance: 481240, last_valuation_date: null }
+    Valuation:
+      description: A valuation
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Valuation" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000003, account_id: 0193a8e2-7c00-7000-8000-000000000004, date: "2026-11-27", value: 2345000 }
   schemas:
     Problem:
       type: object
@@ -330,6 +459,12 @@ components:
             - username_taken
             - last_admin
             - cannot_disable_self
+            - name_taken
+            - account_not_empty
+            - account_in_use
+            - account_kind_locked
+            - valuation_on_cash_account
+            - valuation_date_taken
         detail: { type: string }
         errors:
           type: array
@@ -376,6 +511,44 @@ components:
       required: [open]
       properties:
         open: { type: boolean }
+    Account:
+      type: object
+      required: [id, name, kind, subtype, color, icon, opening_date, opening_balance, archived, sort_order, created_at, balance, last_valuation_date]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [cash, investment] }
+        subtype: { type: string, enum: [current, credit_card, cash, savings, brokerage, pension, deposit, other] }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        icon: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        opening_date: { type: string, format: date }
+        opening_balance: { type: integer, description: "cents; for an investment it counts as money paid in" }
+        archived: { type: boolean }
+        sort_order: { type: integer }
+        created_at: { type: string, format: date-time }
+        balance: { type: integer, description: "value at the end of today, cents" }
+        last_valuation_date: { type: [string, "null"], format: date }
+    AccountInput:
+      type: object
+      description: "On create, name, kind and subtype are required; on PATCH, absent fields keep their value"
+      properties:
+        name: { type: string, maxLength: 60 }
+        kind: { type: string, enum: [cash, investment] }
+        subtype: { type: string, description: "cash: current, credit_card, cash, savings; investment: brokerage, pension, deposit, other" }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        icon: { type: string, pattern: "^[a-z0-9-]{1,40}$" }
+        opening_date: { type: string, format: date }
+        opening_balance: { type: integer }
+        archived: { type: boolean }
+        sort_order: { type: integer }
+    Valuation:
+      type: object
+      required: [id, account_id, date, value]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        date: { type: string, format: date }
+        value: { type: integer }
 security:
   - session: []
   - token: []

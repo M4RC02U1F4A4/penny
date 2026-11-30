@@ -1,0 +1,124 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// world is one user with one of every resource, and their ids by kind.
+type world struct {
+	c   *client
+	ids map[string]string
+}
+
+// seedWorld gives c one of each resource through the API. Every task that
+// adds a resource with its own routes adds it here.
+func seedWorld(c *client) world {
+	c.ts.t.Helper()
+	w := world{c: c, ids: map[string]string{}}
+	w.ids["account"] = c.account("Portafoglio titoli", "investment", "brokerage", 100000).ID
+	var v struct{ ID string }
+	c.must(http.MethodPost, "/accounts/"+w.ids["account"]+"/valuations", map[string]any{"date": "2026-11-27", "value": 120000}, http.StatusCreated, &v)
+	w.ids["valuation"] = v.ID
+	var tok struct{ ID string }
+	c.must(http.MethodPost, "/tokens", map[string]any{"name": "script", "scope": "read"}, http.StatusCreated, &tok)
+	w.ids["token"] = tok.ID
+	return w
+}
+
+// crossUserCases names, for each route with an {id}, the kind of resource
+// the id is and a valid body, so that a 404 can only come from the owner
+// check. Routes of the administrator are not data and are left out.
+var crossUserCases = map[string]struct {
+	kind string
+	body any
+}{
+	"GET /accounts/{id}":             {"account", nil},
+	"PATCH /accounts/{id}":           {"account", map[string]any{"name": "Preso"}},
+	"DELETE /accounts/{id}":          {"account", nil},
+	"GET /accounts/{id}/valuations":  {"account", nil},
+	"POST /accounts/{id}/valuations": {"account", map[string]any{"date": "2026-11-28", "value": 1}},
+	"PATCH /valuations/{id}":         {"valuation", map[string]any{"value": 1}},
+	"DELETE /valuations/{id}":        {"valuation", nil},
+	"DELETE /tokens/{id}":            {"token", nil},
+}
+
+var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}
+
+// snapshot is everything a user owns, as text, to see that nothing changed.
+func snapshot(t *testing.T, ts *testServer, userID string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences"} {
+		rows, err := ts.store.DB().QueryContext(context.Background(), `SELECT * FROM `+table+` WHERE user_id = $1 ORDER BY id`, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cols, _ := rows.Columns()
+		for rows.Next() {
+			vals := make([]any, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintln(&b, table, vals)
+		}
+		rows.Close()
+	}
+	return b.String()
+}
+
+func TestEveryIDRouteHasCrossUserCase(t *testing.T) {
+	var missing []string
+	for _, r := range build(Options{}).routes {
+		key := r.Method + " " + r.Pattern
+		if strings.Contains(r.Pattern, "{id}") && !notData[key] {
+			if _, ok := crossUserCases[key]; !ok {
+				missing = append(missing, key)
+			}
+		}
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Fatalf("routes without a cross-user case: %v", missing)
+	}
+}
+
+// TestCrossUser calls every route with an id as alice, with bob's ids:
+// each must be 404 and leave bob's data as it was.
+func TestCrossUser(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	seedWorld(alice)
+	bob := seedWorld(ts.register("bob"))
+	before := snapshot(t, ts, bob.c.user.ID)
+
+	keys := make([]string, 0, len(crossUserCases))
+	for k := range crossUserCases {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		cs := crossUserCases[key]
+		method, pattern, _ := strings.Cut(key, " ")
+		id, ok := bob.ids[cs.kind]
+		if !ok {
+			t.Fatalf("%s: no %s in the world", key, cs.kind)
+		}
+		path := strings.Replace(pattern, "{id}", id, 1)
+		r := alice.do(method, path, cs.body)
+		if r.status != http.StatusNotFound || r.problem().Code != codeNotFound {
+			t.Errorf("%s with bob's id: %d %s", key, r.status, r.body)
+		}
+	}
+	if after := snapshot(t, ts, bob.c.user.ID); after != before {
+		t.Fatalf("bob's data changed:\nbefore %s\nafter %s", before, after)
+	}
+}

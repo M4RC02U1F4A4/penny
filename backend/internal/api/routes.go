@@ -32,4 +32,14 @@ func (a *api) registerRoutes() {
 	a.handle(delete, "/users/{id}", Admin, a.deleteUser)
 	a.handle(get, "/settings/registration", Admin, a.getRegistration)
 	a.handle(patch, "/settings/registration", Admin, a.patchRegistration)
+
+	a.handle(get, "/accounts", Data, a.listAccounts)
+	a.handle(post, "/accounts", Data, a.createAccount)
+	a.handle(get, "/accounts/{id}", Data, a.getAccount)
+	a.handle(patch, "/accounts/{id}", Data, a.patchAccount)
+	a.handle(delete, "/accounts/{id}", Data, a.deleteAccount)
+	a.handle(get, "/accounts/{id}/valuations", Data, a.listValuations)
+	a.handle(post, "/accounts/{id}/valuations", Data, a.createValuation)
+	a.handle(patch, "/valuations/{id}", Data, a.patchValuation)
+	a.handle(delete, "/valuations/{id}", Data, a.deleteValuation)
 }
