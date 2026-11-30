@@ -167,7 +167,11 @@ jobs:
   build:
     name: Build and smoke-test
     needs: [version, verified]
-    if: needs.version.outputs.skip != 'true' && needs.version.outputs.rebuild == 'true'
+    # A skipped verify job (nothing of its part changed) would skip this one
+    # by default: the condition decides on its own.
+    if: >-
+      !cancelled() && needs.verified.result == 'success' &&
+      needs.version.outputs.skip != 'true' && needs.version.outputs.rebuild == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
