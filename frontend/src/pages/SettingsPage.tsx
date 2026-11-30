@@ -331,6 +331,7 @@ function UsersCard({ me }: { me: User }) {
 
 function TokenDialog({ token, onClose }: { token: Token & { token: string }; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
+  const code = useRef<HTMLElement>(null)
   return (
     <Modal
       title={it.settings.tokenCreated}
@@ -351,13 +352,21 @@ function TokenDialog({ token, onClose }: { token: Token & { token: string }; onC
         <b className={token.scope === 'read-write' ? 'blue-text' : ''}>{token.scope === 'read-write' ? it.settings.readWrite : it.settings.readOnly}</b>
       </div>
       <div className="token-box">
-        <code>{token.token}</code>
+        <code ref={code}>{token.token}</code>
         <button
           type="button"
           className="btn"
-          onClick={() => {
-            void navigator.clipboard?.writeText(token.token)
-            setCopied(true)
+          onClick={async () => {
+            try {
+              if (!navigator.clipboard) throw new Error('no clipboard')
+              await navigator.clipboard.writeText(token.token)
+              setCopied(true)
+            } catch {
+              // Not copied (plain http, permission refused): select the
+              // token so it can be copied by hand.
+              setCopied(false)
+              if (code.current) window.getSelection()?.selectAllChildren(code.current)
+            }
           }}
         >
           <Copy />
