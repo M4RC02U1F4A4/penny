@@ -110,7 +110,7 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
         {nodes.length === 0 ? (
           <div className="empty">{it.overview.nothingYet}</div>
         ) : (
-          <Sankey nodes={nodes} links={folded.links} width={phone ? 420 : 1060} height={phone ? 560 : 620} compact={phone} />
+          <Sankey nodes={nodes} links={folded.links} height={phone ? 520 : 560} compact={phone} />
         )}
       </div>
     </>

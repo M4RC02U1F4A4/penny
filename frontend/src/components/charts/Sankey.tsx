@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { sankey, sankeyLinkHorizontal, type SankeyGraph } from 'd3-sankey'
 import type { SankeyLink, SankeyNode } from '../../api/types'
 import { formatCents } from '../../lib/money'
@@ -15,7 +15,7 @@ type L = { source: string | N; target: string | N; value: number; width?: number
 /** The vertical room a two-line label needs, in the chart's units (the
  * phone's chart is drawn smaller, so its labels need a little more). */
 const LABEL_ROOM = 32
-const LABEL_ROOM_COMPACT = 36
+const LABEL_ROOM_COMPACT = 40
 
 /** The gap between nodes of a column: the preferred one, unless the column
  * with the most nodes would spend more than 40% of the height on gaps. */
@@ -70,8 +70,31 @@ export function nodePath(x0: number, y0: number, x1: number, y1: number, roundLe
  * links shaded from the source's colour to the target's; wide rounded
  * nodes; labels on two lines (name; amount in mono figures) beside each
  * node, without a halo, hidden where they would crowd and shown passing
- * over the node, which also brings its links forward. */
-export function Sankey({ nodes, links, width = 1060, height = 560, compact = false }: { nodes: DrawnNode[]; links: SankeyLink[]; width?: number; height?: number; compact?: boolean }) {
+ * over the node, which also brings its links forward.
+ *
+ * The chart is laid out at the width its card really has (issue #125):
+ * drawn one to one, its text keeps its size and its lines stay sharp on
+ * any screen, instead of a fixed drawing scaled up or down. */
+export function Sankey({ nodes, links, height = 560, compact = false }: { nodes: DrawnNode[]; links: SankeyLink[]; height?: number; compact?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    setWidth(Math.round(el.getBoundingClientRect().width))
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => e && setWidth(Math.round(e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className="sankey-wrap" style={{ minHeight: height }}>
+      {width > 0 && <SankeyChart nodes={nodes} links={links} width={width} height={height} compact={compact} />}
+    </div>
+  )
+}
+
+function SankeyChart({ nodes, links, width, height, compact }: { nodes: DrawnNode[]; links: SankeyLink[]; width: number; height: number; compact: boolean }) {
   const hidden = usePrivate()
   const uid = useId().replace(/:/g, '')
   const [hover, setHover] = useState<string | null>(null)
@@ -104,7 +127,7 @@ export function Sankey({ nodes, links, width = 1060, height = 560, compact = fal
   )
   const touches = (l: L) => hover !== null && ((l.source as N).id === hover || (l.target as N).id === hover)
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" className={`sankey ${hover ? 'focus' : ''}`} role="img">
+    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className={`sankey ${hover ? 'focus' : ''}`} role="img">
       <defs>
         {graph.links.map((l, i) => {
           const [from, to] = ends(l)

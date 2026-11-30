@@ -5,7 +5,8 @@
 /* Issue #115: light links, labels without a halo (name and amount on two
    lines), the quiet ones shown passing over their node, which also brings
    its links forward. */
-.sankey-label { font-size: 13.5px; font-weight: 500; fill: var(--p); }
+.sankey-wrap { width: 100%; overflow: hidden; }
+.sankey-label { font-size: 13px; font-weight: 500; fill: var(--p); }
 .sankey-value { font-family: var(--font-mono); font-size: 12px; fill: var(--s); }
 .sankey-link { stroke-opacity: 0.12; transition: stroke-opacity .15s; }
 .sankey-link:hover, .sankey-link.on { stroke-opacity: 0.4; }
