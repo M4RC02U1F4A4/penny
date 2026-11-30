@@ -128,7 +128,7 @@ function CategoriesCard() {
   const report = useCategoryReport(periodRange(period))
   const rows = report.data ?? []
   const categories = useCategories().data ?? []
-  const leaves = expenseLeaves(rows, categories).slice(0, 5)
+  const leaves = expenseLeaves(rows, categories).slice(0, 6)
   const max = leaves[0]?.value ?? 1
   return (
     <div className="card">
@@ -185,7 +185,7 @@ function RecurringCard() {
       ...(s.next_due ? [{ s, date: s.next_due, pending: !s.auto_post }] : []),
     ])
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .slice(0, 4)
+    .slice(0, 6)
   return (
     <div className="card">
       <div className="card-hd">
@@ -232,7 +232,7 @@ export function transactionTitle(t: Transaction, accounts: Account[]): string {
 }
 
 function LatestCard() {
-  const latest = useTransactions({}, 4)
+  const latest = useTransactions({}, 6)
   const page = latest.data?.pages[0]
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []

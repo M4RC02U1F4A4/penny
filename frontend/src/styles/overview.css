@@ -1,5 +1,5 @@
 .ov-top { display: grid; grid-template-columns: 1.9fr 1fr; gap: 20px; }
-.ov-bottom { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: start; }
+.ov-bottom { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: stretch; }
 .nw { padding-bottom: 12px; }
 .nw-hd { display: flex; justify-content: space-between; align-items: flex-start; }
 .nw-delta { font-size: 13px; margin-top: 4px; }
