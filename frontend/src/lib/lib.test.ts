@@ -24,6 +24,16 @@ describe('money', () => {
     expect(parseEuro('abc')).toBeNull()
     expect(parseEuro('')).toBeNull()
   })
+  it('reads a single dot with one or two digits as a decimal point', () => {
+    expect(parseEuro('12.5')).toBe(1250)
+    expect(parseEuro('0.5')).toBe(50)
+    expect(parseEuro('-7.25')).toBe(-725)
+    expect(parseEuro('1234.56')).toBe(123456)
+    expect(parseEuro('1.234.567')).toBe(123456700)
+    expect(parseEuro('1.234.5')).toBeNull()
+    expect(parseEuro('12.')).toBeNull()
+    expect(parseEuro('12.345.6')).toBeNull()
+  })
   it('formats basis points', () => {
     expect(formatBP(476, { sign: true })).toBe('+4,8%')
     expect(formatBP(-1274)).toBe('−12,7%')

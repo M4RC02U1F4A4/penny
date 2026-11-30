@@ -31,8 +31,9 @@ export function formatCents(cents: number, opts: FormatOptions = {}): string {
 
 /**
  * Reads what a person types as an amount in euro: "1.234,5", "12", "-3,20",
- * "12.50" (a dot followed by exactly two digits at the end is read as a
- * decimal point too). Returns cents, or null when it is not an amount.
+ * "12.50", "12.5" (with no comma, a single dot followed by one or two digits
+ * is a decimal point; followed by three it groups thousands). Returns cents,
+ * or null when it is not an amount.
  */
 export function parseEuro(input: string): number | null {
   let s = input.trim().replace(/\s|€/g, '').replace(MINUS, '-')
@@ -52,7 +53,7 @@ export function parseEuro(input: string): number | null {
     whole = parts[0]!.replace(/\./g, '')
     frac = parts[1]!
     if (!/^\d{1,3}(\.\d{3})*$|^\d+$/.test(parts[0]!)) return null
-  } else if (/^\d+\.\d{2}$/.test(s)) {
+  } else if (/^\d+\.\d{1,2}$/.test(s)) {
     ;[whole, frac] = s.split('.') as [string, string]
   } else {
     if (!/^\d{1,3}(\.\d{3})*$|^\d+$/.test(s)) return null
