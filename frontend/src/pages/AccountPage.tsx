@@ -345,7 +345,7 @@ export function AccountPage() {
             <section key={d.date} className="tx-day">
               <header>
                 <span>{formatDayHeading(d.date)}</span>
-                <span className={`num ${d.total > 0 ? 'up' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
+                <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
               </header>
               {d.lines.map((l) => (
                 <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest={false} onOpen={() => open(l.t)} />

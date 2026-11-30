@@ -252,7 +252,7 @@ export function TransactionsPage() {
         {totals && (
           <span className="tx-totals muted">
             {it.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
-            <span className="num">{formatCents(-totals.expenses)}</span>
+            <span className={`num ${totals.expenses > 0 ? 'down' : ''}`}>{formatCents(-totals.expenses)}</span>
           </span>
         )}
       </div>
@@ -262,7 +262,7 @@ export function TransactionsPage() {
           <section key={d.date} className="tx-day">
             <header>
               <span>{d.date === now ? `${it.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
-              <span className={`num ${d.total > 0 ? 'up' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
+              <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
             {withFeesUnderTransfers(d.items).map(({ t, nested }) =>
               t.leg === 'fee' ? (
