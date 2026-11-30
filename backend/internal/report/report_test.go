@@ -492,3 +492,30 @@ func TestNetWorth(t *testing.T) {
 		t.Fatalf("%v %v %v %v", nw[0], nw[9], nw[19], nw[29])
 	}
 }
+
+func TestNetWorthParts(t *testing.T) {
+	b := newBook()
+	b.Accounts[0].OpeningBalance = 100000
+	b.transfer("corrente", "titoli", "2026-11-20", 40000, 0, "", "", "")
+	nw := NetWorth(b.Data, november)
+	last := nw[len(nw)-1]
+	if last.Cash != 60000 || last.Investment != 40000 || last.Value != 100000 {
+		t.Fatalf("%+v", last)
+	}
+	vals := AccountValues(b.Data, november)
+	for _, v := range vals {
+		if v.AccountID == "corrente" && (v.Start != 100000 || v.End != 60000) {
+			t.Fatalf("%+v", v)
+		}
+	}
+}
+
+func TestSummariseMonths(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-10-27", 286000, "stipendio")
+	b.tx("corrente", "2026-11-27", 290000, "stipendio")
+	ms := SummariseMonths(b.Data, Period{d("2026-10-15"), d("2026-11-30")})
+	if len(ms) != 2 || ms[0].Start.String() != "2026-10-01" || ms[0].Summary.Income != 286000 || ms[1].Summary.Income != 290000 {
+		t.Fatalf("%+v", ms)
+	}
+}

@@ -5,10 +5,13 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
-// Point is the net worth at the end of a day.
+// Point is the net worth at the end of a day, and its cash and investment
+// parts.
 type Point struct {
-	Date  civil.Date `json:"date"`
-	Value int64      `json:"value"`
+	Date       civil.Date `json:"date"`
+	Value      int64      `json:"value"`
+	Cash       int64      `json:"cash"`
+	Investment int64      `json:"investment"`
 }
 
 // Sampling thresholds: daily up to 92 days, weekly up to two years, monthly
@@ -89,7 +92,32 @@ func NetWorth(d Data, p Period) []Point {
 		for _, h := range hs {
 			v, _ := h.value(day)
 			out[i].Value += v
+			if h.acc.Kind == ledger.Investment {
+				out[i].Investment += v
+			} else {
+				out[i].Cash += v
+			}
 		}
+	}
+	return out
+}
+
+// AccountValue is an account's value before a period and at its end.
+type AccountValue struct {
+	AccountID string `json:"account_id"`
+	Start     int64  `json:"start"`
+	End       int64  `json:"end"`
+}
+
+// AccountValues returns, for every account, its value at the end of the day
+// before the period and at the end of the period.
+func AccountValues(d Data, p Period) []AccountValue {
+	hs := histories(d)
+	out := make([]AccountValue, len(hs))
+	for i, h := range hs {
+		start, _ := h.value(p.From.AddDays(-1))
+		end, _ := h.value(p.To)
+		out[i] = AccountValue{AccountID: h.acc.ID, Start: start, End: end}
 	}
 	return out
 }

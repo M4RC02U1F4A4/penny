@@ -216,3 +216,20 @@ func Categories(d Data, p Period, by string) []CategoryRow {
 	sort.Slice(out, func(i, j int) bool { return key(out[i]) < key(out[j]) })
 	return out
 }
+
+// MonthSummary is the summary of one month of a period.
+type MonthSummary struct {
+	Start   civil.Date `json:"start"`
+	Summary Summary    `json:"summary"`
+}
+
+// SummariseMonths splits a period into its months (the first and last ones
+// clipped to the period) and summarises each.
+func SummariseMonths(d Data, p Period) []MonthSummary {
+	var out []MonthSummary
+	for m := civil.StartOfMonth(p.From); m <= p.To; m = m.AddMonths(1, 1) {
+		part := Period{From: max(m, p.From), To: min(civil.EndOfMonth(m), p.To)}
+		out = append(out, MonthSummary{Start: m, Summary: Summarise(d, part)})
+	}
+	return out
+}

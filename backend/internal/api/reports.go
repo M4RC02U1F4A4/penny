@@ -49,7 +49,15 @@ func (a *api) reportSummary(w http.ResponseWriter, r *http.Request, c *Caller) e
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "summary": report.Summarise(d, p)})
+	out := map[string]any{"from": p.From, "to": p.To, "summary": report.Summarise(d, p)}
+	switch r.URL.Query().Get("by") {
+	case "":
+	case "month":
+		out["months"] = report.SummariseMonths(d, p)
+	default:
+		return invalid(field("by", "invalid"))
+	}
+	writeJSON(w, http.StatusOK, out)
 	return nil
 }
 
@@ -105,7 +113,7 @@ func (a *api) reportNetWorth(w http.ResponseWriter, r *http.Request, c *Caller) 
 		}
 		d.Accounts = kept
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "items": report.NetWorth(d, p)})
+	writeJSON(w, http.StatusOK, map[string]any{"from": p.From, "to": p.To, "items": report.NetWorth(d, p), "accounts": report.AccountValues(d, p)})
 	return nil
 }
 
