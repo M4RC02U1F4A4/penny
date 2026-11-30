@@ -14,6 +14,10 @@ the product: anything the web interface does, a script with a token can do.
 - Recurring series that post themselves on their due date.
 - Reports: income and expenses by category, a cash flow Sankey diagram, net
   worth over time, investment return per year (Modified Dietz).
+- Installable on a phone (PWA): no zoom, new releases applied by themselves
+  when nothing is open, amounts blurred while the app is in the background.
+  The service worker keeps only the app itself, never the API's answers:
+  without a connection the app opens and says so.
 
 The design is in `docs/superpowers/specs/2026-11-30-penny-design.md`.
 

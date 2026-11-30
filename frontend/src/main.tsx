@@ -9,11 +9,14 @@ import './styles/base.css'
 import './styles/shell.css'
 import { App } from './App'
 import { ApiError } from './api/client'
-import { applyPrivate, loadPrivate } from './lib/privacy'
+import { applyPrivate, hideWhenAway, loadPrivate } from './lib/privacy'
 import { applyTheme, loadTheme } from './lib/theme'
+import { registerUpdates } from './lib/updates'
 
 applyTheme(loadTheme())
 applyPrivate(loadPrivate())
+hideWhenAway()
+registerUpdates()
 
 // A 401 anywhere means the session may be over: ask /me, whose 401 brings
 // back the login page and drops the data (App).

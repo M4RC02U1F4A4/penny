@@ -134,6 +134,39 @@ func TestStaticFallsBackToIndex(t *testing.T) {
 	}
 }
 
+func TestStaticCaching(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir+"/assets", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index.html", "sw.js", "manifest.webmanifest", "assets/index-abc123.js"} {
+		if err := os.WriteFile(dir+"/"+name, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ts := newTestServer(t)
+	ts.api.cfg.StaticDir = dir
+	ts.api.mux.HandleFunc("/", ts.api.serveStatic)
+	for path, want := range map[string]string{
+		"/":                       "no-cache",
+		"/sw.js":                  "no-cache",
+		"/manifest.webmanifest":   "no-cache",
+		"/assets/index-abc123.js": "public, max-age=31536000, immutable",
+	} {
+		res, err := http.Get(ts.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if got := res.Header.Get("Cache-Control"); res.StatusCode != http.StatusOK || got != want {
+			t.Errorf("%s: %d, Cache-Control %q, want %q", path, res.StatusCode, got, want)
+		}
+		if path == "/manifest.webmanifest" && res.Header.Get("Content-Type") != "application/manifest+json" {
+			t.Errorf("manifest type: %q", res.Header.Get("Content-Type"))
+		}
+	}
+}
+
 func TestCSRF(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

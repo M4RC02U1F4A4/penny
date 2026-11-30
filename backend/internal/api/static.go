@@ -10,7 +10,13 @@ import (
 const (
 	indexFile    = "index.html"
 	assetsPrefix = "assets/"
+	manifestFile = "manifest.webmanifest"
 )
+
+// revalidated are the files that say which build is the current one: the
+// index, the service worker and the web app manifest. A stale copy of any
+// of them holds an installed app on an old release.
+var revalidated = map[string]bool{indexFile: true, "sw.js": true, manifestFile: true}
 
 // serveStatic serves the built frontend from the static directory. A path
 // that is not a file there is one of the app's own routes and gets the
@@ -44,11 +50,14 @@ func (a *api) serveStatic(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 
 	switch {
-	case name == indexFile:
-		// Always revalidated: it is what points at the current assets.
+	case revalidated[name]:
 		w.Header().Set("Cache-Control", "no-cache")
 	case strings.HasPrefix(name, assetsPrefix):
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	if name == manifestFile {
+		// Not in Go's table of types: sniffed, it would be text/plain.
+		w.Header().Set("Content-Type", "application/manifest+json")
 	}
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }

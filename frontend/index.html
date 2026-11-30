@@ -2,10 +2,23 @@
 <html lang="it">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- No zoom: installed, Penny behaves like an app (issue #129). iOS needs
+         maximum-scale too, it ignores user-scalable=no alone. viewport-fit
+         lets env(safe-area-inset-*) report the iPhone's insets. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The --surface of each scheme; a chosen theme rewrites both
+         (lib/theme.ts). -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101012" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Penny" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- The manifest link is added by vite-plugin-pwa at build time. -->
     <title>Penny</title>
   </head>
   <body>
