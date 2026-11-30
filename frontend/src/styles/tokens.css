@@ -21,6 +21,7 @@
   --ink: black;
   --ink-mix: 62%;
   --font: 'Geist Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   color-scheme: light;
 }
 

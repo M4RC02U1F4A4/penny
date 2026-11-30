@@ -2,10 +2,13 @@
 .rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .rep-cards .big { font-size: 22px; }
 .teal { color: #0d9488; }
-.sankey-label { font-size: 11px; fill: var(--p); }
-.sankey-label .strong { font-weight: 500; }
-.sankey-value { fill: var(--s); }
-.sankey-link:hover { stroke-opacity: 0.4; }
+/* Frame 5b: name and amount on two lines, haloed so they read over the
+   links. */
+.sankey-label, .sankey-value { paint-order: stroke; stroke: var(--container); stroke-width: 4px; stroke-linejoin: round; }
+.sankey-label { font-size: 13.5px; font-weight: 500; fill: var(--p); }
+.sankey-value { font-family: var(--font-mono); font-size: 12px; fill: var(--s); }
+.sankey-link { stroke-opacity: 0.3; transition: stroke-opacity .15s; }
+.sankey-link:hover { stroke-opacity: 0.5; }
 .rep-tabs { gap: 12px; }
 .rep-sub { align-self: flex-start; margin-top: -8px; }
 .rep-meta { margin-top: -10px; text-align: right; }
@@ -34,7 +37,7 @@
 .monthly-chart .axis, .nw-chart .axis { font-size: 11px; fill: var(--t); }
 .nw-table td:first-child { min-width: 200px; }
 /* On the dark ground the flows need more ink (frame 24). */
-:root[data-theme='dark'] .sankey-link { stroke-opacity: 0.34; }
+:root[data-theme='dark'] .sankey-link { stroke-opacity: 0.38; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sankey-link { stroke-opacity: 0.34; }
+  :root:not([data-theme='light']) .sankey-link { stroke-opacity: 0.38; }
 }
