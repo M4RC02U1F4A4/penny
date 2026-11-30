@@ -1,8 +1,9 @@
 # On every push to main:
-#   1. compute the next version from the latest semver tag plus the commits
-#      after it, one bump per commit (type!: major, feat: minor, anything
-#      else: patch — see .github/scripts/next-version.sh), and what changed
-#      since the previous release;
+#   1. compute the next version from the highest semver tag merged into HEAD
+#      plus the commits after it, one bump per commit (type!: or a BREAKING
+#      CHANGE footer: major, feat: minor, anything else: patch — see
+#      .github/scripts/next-version.sh), and what changed since the previous
+#      release;
 #   2. run the tests of what changed (verify-backend.yml, verify-frontend.yml):
 #      a red suite stops here and nothing is published;
 #   3. build the image for linux/amd64 and linux/arm64 in one job (the
