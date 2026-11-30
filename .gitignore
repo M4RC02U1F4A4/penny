@@ -20,6 +20,8 @@
 *.ndjson
 *.sql.gz
 *.dump
+*.zip
+penny-export*.json
 !**/testdata/**
 
 # Secrets and configuration

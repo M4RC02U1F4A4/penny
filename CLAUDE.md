@@ -48,9 +48,11 @@ How to work with that:
 
 ## Status
 
-Design phase: no code yet. The design, its decisions and the mockups come
-first; the code follows the approved design. Until the design document
-exists, the decisions below are the reference.
+First version in progress. The approved design is
+`docs/superpowers/specs/2026-11-30-penny-design.md` and the work follows
+`docs/superpowers/plans/2026-11-30-first-version.md`; the mockups are on the
+Doop canvas named there. Pages not drawn yet are drawn and approved before
+their code.
 
 ## What it does
 
