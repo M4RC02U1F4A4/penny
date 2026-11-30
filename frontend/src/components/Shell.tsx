@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
 import { useLogout } from './PhoneNav'
@@ -133,13 +133,32 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
   )
 }
 
+/** "/" typed outside a field focuses the input. */
+function useSlashFocus(ref: RefObject<HTMLInputElement | null>, on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      e.preventDefault()
+      ref.current?.focus()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [ref, on])
+}
+
 /** The search box of the top bar: it opens Movimenti with the text. */
 export function SearchBox({ placeholder = it.actions.search, value, onChange }: { placeholder?: string; value?: string; onChange?: (v: string) => void }) {
   const navigate = useNavigate()
+  const input = useRef<HTMLInputElement>(null)
+  useSlashFocus(input, !onChange)
   return (
     <label className={`btn search ${onChange ? "" : "global"}`}>
       <Search />
       <input
+        ref={input}
         className="search-input"
         placeholder={placeholder}
         value={value}
