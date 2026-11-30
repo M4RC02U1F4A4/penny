@@ -130,7 +130,7 @@ export function InvestmentsPage() {
                   <div className="lbl">{it.investments.thisYear}</div>
                   <div className={`big num ${(thisYear?.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatCents(thisYear?.gain ?? 0, { sign: true, currency: true })}</div>
                   <div className="small muted">
-                    <span className="up">{formatBP(thisYear?.return_bp, { sign: true })}</span> {it.investments.onAverage(year)}
+                    <span className={(thisYear?.gain ?? 0) >= 0 ? 'up' : 'down'}>{formatBP(thisYear?.return_bp, { sign: true })}</span> {it.investments.onAverage(year)}
                   </div>
                 </div>
               </div>
