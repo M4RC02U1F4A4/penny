@@ -108,6 +108,7 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 .input::placeholder { color: var(--t); }
 .input[aria-invalid='true'] { box-shadow: 0 0 0 1px var(--red); }
 .field-error { font-size: 12px; color: var(--red); }
+.field-help { font-size: 12px; line-height: 1.4; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-error { background: color-mix(in srgb, var(--red) 10%, var(--container)); color: var(--red); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .note-box { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--s); background: var(--surface); line-height: 1.5; }

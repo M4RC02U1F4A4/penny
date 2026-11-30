@@ -37,6 +37,7 @@ type transactionBody struct {
 	NeedsReview *bool            `json:"needs_review"`
 	ExternalID  optional[string] `json:"external_id"`
 	CapitalFlow *bool            `json:"capital_flow"`
+	FeeCost     optional[string] `json:"fee_cost_account_id"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -92,7 +93,7 @@ func (b *transactionBody) input() store.TransactionInput {
 		AccountID: *b.AccountID, Date: *b.Date, Amount: *b.Amount,
 		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
-		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow,
+		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
 	}
 	if b.Description != nil {
 		in.Description = *b.Description
@@ -187,7 +188,7 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		CategorySet: b.CategoryID.Set, CategoryID: b.CategoryID.Value,
 		MerchantSet: b.MerchantID.Set, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		Note: b.Note, NeedsReview: b.NeedsReview, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
-		CapitalFlow: b.CapitalFlow,
+		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
 	})
 	if err != nil {
 		return err

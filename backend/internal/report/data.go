@@ -35,6 +35,9 @@ type Txn struct {
 	// CapitalFlow is money paid into or taken out of an investment from
 	// outside Penny (see paidIn).
 	CapitalFlow bool
+	// FeeCostAccount makes a transaction of a cash account the management
+	// cost of that investment, like the fee of a transfer with it.
+	FeeCostAccount *string
 }
 
 // Transfer is what reports need of a transfer.
@@ -91,25 +94,33 @@ func (d Data) managementCosts() map[string]bool {
 // transaction on a cash account, a capital flow, or the fee leg of a
 // transfer between two cash accounts. Other transactions on investment
 // accounts are part of their return, and management costs (the fees of
-// transfers with an investment) go with the money invested: neither is
-// income or expense.
+// transfers with an investment, and transactions with a cost account) go
+// with the money invested: neither is income or expense.
 func (d Data) counter() func(Txn) bool {
 	kinds, mgmt := d.kinds(), d.managementCosts()
 	return func(t Txn) bool {
 		if t.TransferID != nil {
 			return t.Leg == "fee" && !mgmt[*t.TransferID]
 		}
+		if t.FeeCostAccount != nil {
+			return false
+		}
 		return t.CapitalFlow || kinds[t.AccountID] == ledger.Cash
 	}
 }
 
 // investmentFees is the management costs of the period, as a positive
-// amount, whichever account paid them.
+// amount, whichever account paid them: fees of transfers with an
+// investment, and transactions of cash accounts with a cost account (a
+// refund of one lowers it).
 func investmentFees(d Data, p Period) int64 {
 	mgmt := d.managementCosts()
 	var total int64
 	for _, t := range d.Transactions {
-		if t.TransferID != nil && t.Leg == "fee" && p.has(t.Date) && mgmt[*t.TransferID] {
+		if !p.has(t.Date) {
+			continue
+		}
+		if (t.TransferID == nil && t.FeeCostAccount != nil) || (t.TransferID != nil && t.Leg == "fee" && mgmt[*t.TransferID]) {
 			total -= t.Amount
 		}
 	}

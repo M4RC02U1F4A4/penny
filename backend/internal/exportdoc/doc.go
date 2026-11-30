@@ -94,6 +94,9 @@ type Transaction struct {
 	// CapitalFlow is left out when false, so a document without capital
 	// flows reads as one written before they existed.
 	CapitalFlow bool `json:"capital_flow,omitempty"`
+	// FeeCostAccountKey makes the transaction the management cost of that
+	// investment; left out when null, like CapitalFlow.
+	FeeCostAccountKey *string `json:"fee_cost_account_key,omitempty"`
 }
 
 type Transfer struct {

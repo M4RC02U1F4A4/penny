@@ -1482,8 +1482,10 @@ export interface paths {
          *     reports count: transactions on cash accounts that are not transfer
          *     legs, capital flows (`capital_flow`), and the fee leg of a transfer
          *     between two cash accounts (an expense). Other transactions on
-         *     investment accounts are part of their return and management costs go
-         *     with the money invested: neither is income or expense. `kind=transfer` lists every transfer leg, fee legs
+         *     investment accounts are part of their return and management costs (the
+         *     fees of transfers with an investment, and transactions with
+         *     `fee_cost_account_id`) go with the money invested: neither is income
+         *     or expense. `kind=transfer` lists every transfer leg, fee legs
          *     included; an item's own `kind` is `transfer` for every leg.
          */
         get: {
@@ -2251,7 +2253,8 @@ export interface paths {
          *     transfers between two cash accounts, netted per leaf (a
          *     subcategory, a parent's own transactions, a category without
          *     children, the uncategorised): a leaf with a positive net is income, a
-         *     negative one an expense. The fees of transfers with an investment are
+         *     negative one an expense. The fees of transfers with an investment, and
+         *     transactions of cash accounts with `fee_cost_account_id`, are
          *     management costs, investment_fees, whichever account paid them, and
          *     never expenses. Invested is money moved from cash accounts to
          *     investments minus what came back and minus fees paid by investment
@@ -2583,6 +2586,7 @@ export interface paths {
                                     end_value?: number;
                                     gain?: number;
                                     return_bp?: number | null;
+                                    /** @description management costs of the year: fees of transfers with the account and transactions naming it as fee_cost_account_id; never subtracted from the return */
                                     fees?: number;
                                     /** Format: date */
                                     last_valuation?: string | null;
@@ -2735,7 +2739,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -2866,7 +2870,7 @@ export interface components {
             icon: string;
             parent_id: string | null;
             /**
-             * @description Investimenti and its subcategory Spese di gestione: assigned by the server only, never picked by hand, and no other subcategory goes under them
+             * @description Investimenti and its subcategory Spese di gestione: assigned by the server only (Spese di gestione to the fee of a transfer with an investment and to a transaction with fee_cost_account_id), never through category_id, and no other subcategory goes under them
              * @enum {string|null}
              */
             system_key: "investments" | "investment_fees" | null;
@@ -2909,6 +2913,8 @@ export interface components {
             external_id: string | null;
             /** @description money paid into (positive) or taken out of (negative) an investment account from outside Penny: capital paid in, like a transfer, not gain; income or expense in its category */
             capital_flow: boolean;
+            /** @description the investment whose management cost this transaction of a cash account is: not an expense, part of investment_fees and of that account's fees; the category is then Spese di gestione */
+            fee_cost_account_id: string | null;
             transfer_id: string | null;
             /** @enum {string|null} */
             leg: "out" | "in" | "fee" | null;
@@ -2936,6 +2942,8 @@ export interface components {
             external_id?: string | null;
             /** @description default false; only on an investment account (capital_flow_on_cash_account otherwise). A PATCH turns a movement already recorded into a capital flow, or back */
             capital_flow?: boolean;
+            /** @description an investment account: the transaction (of a cash account, fee_cost_on_investment_account otherwise) is its management cost (fee_cost_not_investment when it is not an investment). The server sets the category to Spese di gestione; another category_id is category_not_assignable. Null clears it and, without a new category_id, the category too */
+            fee_cost_account_id?: string | null;
         };
         Transfer: {
             id: string;
@@ -3073,7 +3081,8 @@ export interface components {
         };
         /**
          * @description Income and expenses are net of refunds. Management costs of
-         *     investments (the fees of transfers with an investment) are not
+         *     investments (the fees of transfers with an investment, and
+         *     transactions with `fee_cost_account_id`) are not
          *     expenses: put_aside = income − expenses, left_over = put_aside −
          *     invested − investment_fees.
          */
@@ -3153,6 +3162,8 @@ export interface components {
                 external_id?: string | null;
                 /** @description left out when false; absent reads as false */
                 capital_flow?: boolean;
+                /** @description left out when null; the investment whose management cost the transaction is */
+                fee_cost_account_key?: string;
             }[];
             transfers: {
                 key: string;
@@ -3429,6 +3440,7 @@ export interface components {
                  *       "needs_review": false,
                  *       "external_id": null,
                  *       "capital_flow": false,
+                 *       "fee_cost_account_id": null,
                  *       "transfer_id": null,
                  *       "leg": null,
                  *       "kind": "expense",

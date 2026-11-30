@@ -260,7 +260,8 @@ func (s *Store) UpdateAccount(ctx context.Context, userID, id string, merge func
 
 // accountUsed names what keeps an account from being deleted:
 // account_not_empty (transactions or valuations), account_in_use (a
-// recurring series), or "" when nothing does.
+// recurring series, or a transaction of another account that is its
+// management cost), or "" when nothing does.
 func accountUsed(ctx context.Context, q querier, userID, id string) (string, error) {
 	var n int
 	if err := q.QueryRowContext(ctx, `SELECT
@@ -271,8 +272,10 @@ func accountUsed(ctx context.Context, q querier, userID, id string) (string, err
 	if n > 0 {
 		return "account_not_empty", nil
 	}
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM series WHERE user_id = $1
-			AND (account_id = $2 OR to_account_id = $2 OR fee_account_id = $2 OR fee_cost_account_id = $2)`, userID, id).Scan(&n); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT
+			(SELECT COUNT(*) FROM series WHERE user_id = $1
+				AND (account_id = $2 OR to_account_id = $2 OR fee_account_id = $2 OR fee_cost_account_id = $2)) +
+			(SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND fee_cost_account_id = $2)`, userID, id).Scan(&n); err != nil {
 		return "", err
 	}
 	if n > 0 {
@@ -296,7 +299,7 @@ func (s *Store) DeleteAccount(ctx context.Context, userID, id string) error {
 		case "account_not_empty":
 			return conflict(used, "the account has transactions or valuations: archive it instead")
 		case "account_in_use":
-			return conflict(used, "a recurring series uses this account")
+			return conflict(used, "a recurring series or a management cost uses this account")
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM accounts WHERE id = $1 AND user_id = $2`, id, userID)
 		return err

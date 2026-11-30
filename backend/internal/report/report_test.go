@@ -69,6 +69,13 @@ func (b *book) capital(account, date string, amount int64, category string) {
 	b.Transactions[len(b.Transactions)-1].CapitalFlow = true
 }
 
+// cost adds a transaction of a cash account that is the management cost
+// of an investment, as the store files it.
+func (b *book) cost(account, investment, date string, amount int64) {
+	b.tx(account, date, amount, "gestione")
+	b.Transactions[len(b.Transactions)-1].FeeCostAccount = s(investment)
+}
+
 func (b *book) valuation(account, date string, value int64) {
 	b.Valuations = append(b.Valuations, Valuation{AccountID: account, Date: d(date), Value: value})
 }
@@ -343,7 +350,11 @@ func TestEveryNodeBalances(t *testing.T) {
 			case 1, 2:
 				b.tx(accounts[r.IntN(2)], day, -int64(1+r.IntN(50000)), cats[r.IntN(len(cats))])
 			case 3:
-				b.capital(accounts[2+r.IntN(2)], day, int64(r.IntN(60000))-20000, cats[r.IntN(len(cats))])
+				if r.IntN(2) == 0 {
+					b.capital(accounts[2+r.IntN(2)], day, int64(r.IntN(60000))-20000, cats[r.IntN(len(cats))])
+				} else {
+					b.cost(accounts[r.IntN(2)], accounts[2+r.IntN(2)], day, -int64(1+r.IntN(3000)))
+				}
 			default:
 				from, to := accounts[r.IntN(4)], accounts[r.IntN(4)]
 				if from == to {
@@ -818,5 +829,38 @@ func TestCapitalFlowInReports(t *testing.T) {
 	}
 	if n := nodeBy(sk, "left_over"); n == nil || n.Value != 200000 {
 		t.Fatalf("left over %+v", sk.Nodes)
+	}
+}
+
+func TestCostOnCashAccountIsManagementCost(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-27", 200000, "stipendio")
+	b.tx("corrente", "2026-11-05", -50000, "spesa")
+	b.transfer("corrente", "titoli", "2026-11-20", 30000, 500, "corrente", "titoli", "gestione")
+	b.cost("corrente", "titoli", "2026-11-28", -3420)
+	sum := Summarise(b.Data, november)
+	if sum.Expenses != 50000 || sum.InvestmentFees != 500+3420 || sum.Invested != 30000 || sum.LeftOver != 200000-50000-30000-3920 {
+		t.Fatalf("%+v", sum)
+	}
+	if rowOf(Categories(b.Data, november, ""), "gestione").Net != 0 {
+		t.Fatal("management cost among the categories")
+	}
+	sk := Cashflow(b.Data, november)
+	if n := nodeBy(sk, "investment_fees"); n == nil || n.Value != 3920 {
+		t.Fatalf("%+v", sk.Nodes)
+	}
+}
+
+func TestCostOnCashAccountInFees(t *testing.T) {
+	b := investmentBook("2026-01-01", 100000)
+	b.valuation("titoli", "2026-11-30", 104000)
+	b.cost("corrente", "titoli", "2026-03-31", -3420)
+	b.cost("corrente", "pensione", "2026-03-31", -999)
+	r := Returns(b.Data, "titoli", d("2026-11-30"))
+	if y := r.Years[0]; y.Fees != 3420 || y.Gain != 4000 || y.NetPaidIn != 100000 {
+		t.Fatalf("%+v", y)
+	}
+	if r.Total.Fees != 3420 || r.Total.Gain != 4000 {
+		t.Fatalf("%+v", r.Total)
 	}
 }

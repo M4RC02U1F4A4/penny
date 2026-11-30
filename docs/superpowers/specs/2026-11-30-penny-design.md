@@ -170,7 +170,20 @@ can only point at its owner's account, category and merchant.
 
 - **Transaction**: account, date, signed amount, description, optional
   category, optional merchant, optional note, `needs_review` flag,
-  optional `external_id`, `capital_flow` flag.
+  optional `external_id`, `capital_flow` flag, optional
+  `fee_cost_account_id`.
+- `fee_cost_account_id` (issue #107) names the investment whose
+  management cost a transaction of a cash account is: a deposit's yearly
+  fee or a stamp duty charged on the current account without any
+  transfer. It needs a cash account and an investment account
+  (`fee_cost_on_investment_account`, `fee_cost_not_investment`): an
+  investment's own costs recorded on it stay part of its return. The
+  server then sets the category to "Spese di gestione" and refuses any
+  other; clearing it takes the category off unless a new one comes with
+  it. Reports treat it like the fee of a transfer with that investment:
+  not an expense, part of investment fees and of that account's yearly
+  fees. An account named by one cannot be deleted or change kind
+  (`account_in_use`, `account_kind_locked`).
 - `capital_flow` (issue #106, false by default) marks money paid into an
   investment account (positive) or taken out of it (negative) from outside
   Penny, without any cash account of the user: the employer's contribution,
@@ -242,7 +255,11 @@ can only point at its owner's account, category and merchant.
   - **Investimenti** (`investments`): the top category of the money that
     goes into investments. It takes no subcategory but the next one.
   - **Spese di gestione** (`investment_fees`), under Investimenti: the
-    fees of transfers to and from investments.
+    fees of transfers to and from investments, and the transactions of
+    cash accounts that name an investment as their cost account (issue
+    #107). The movement panel offers it on a cash account, where choosing
+    it asks "Di quale investimento"; the API takes the cost account, not
+    the category.
 
   "Commissioni" (`fees`) was a third one until issue #15. An existing
   installation loses it when it upgrades: deleted if unused, otherwise
@@ -300,7 +317,8 @@ filtered.
   invested (or lowers it) by the same amount: left over never moves
   (maintainer's choice, issue #106).
 - **Investment fees**: the management costs of the period, whichever
-  account paid them.
+  account paid them: fees of transfers with an investment and
+  transactions with a cost account (issue #107).
 - **Put aside** ("Messo da parte" on Panoramica): income − expenses, with
   the part of it that went into investments (invested + investment fees)
   shown beside it.
@@ -334,7 +352,8 @@ filtered.
     (dividends, its own fees, taxes) are not paid in: they are part of the
     gain (maintainer's choice);
   - management costs ("Spese di gestione": the fees of the transfers to
-    and from the account) are reported per year and in total next to the
+    and from the account, and the transactions of cash accounts that name
+    it as their cost account) are reported per year and in total next to the
     return, **never subtracted from it** (maintainer's choice);
   - gain = value at year end − value at year start − net paid in during
     the year;
@@ -491,11 +510,13 @@ To check while reading; each stands until the maintainer says otherwise.
 17. **"Spese di gestione" are not expenses** (changed by the maintainer,
     issue #15): they sit under the system category Investimenti and, in
     the Sankey, in the Investimenti branch next to the money invested.
-    Only transfer fees go there: an investment account's own fees,
-    recorded on the account, stay part of its return.
+    Transfer fees go there, and since issue #107 the costs charged on a
+    cash account that name their investment; an investment account's own
+    fees, recorded on the account, stay part of its return.
 18. **Which system categories, and how strict**: "Investimenti" with
     "Spese di gestione" under it, both server only, never picked by hand
-    (issue #15; "Commissioni" dropped). Name and place fixed; colour, icon
+    (issue #15; "Commissioni" dropped); Spese di gestione is chosen in the
+    panel only as a management cost of a named investment (issue #107). Name and place fixed; colour, icon
     and order editable; no other subcategories. The system categories
     themselves were the maintainer's request.
 

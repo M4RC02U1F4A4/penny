@@ -17,7 +17,8 @@ type YearReturn struct {
 	Gain       int64      `json:"gain"`
 	ReturnBP   *int       `json:"return_bp"`
 	// Fees are the management costs of the year: fees of transfers to and
-	// from the account, reported beside the return, never subtracted.
+	// from the account and transactions of cash accounts that name it as
+	// their cost account, reported beside the return, never subtracted.
 	Fees int64 `json:"fees"`
 	// LastValuation is the valuation the end value rests on: the year a
 	// gain lands in follows the valuations.
@@ -83,6 +84,11 @@ func Returns(d Data, accountID string, today civil.Date) AccountReturn {
 		for _, tr := range d.Transfers {
 			if tr.FeeCostAccount != nil && *tr.FeeCostAccount == accountID && p.has(tr.Date) {
 				f += tr.Fee
+			}
+		}
+		for _, t := range d.Transactions {
+			if t.TransferID == nil && t.FeeCostAccount != nil && *t.FeeCostAccount == accountID && p.has(t.Date) {
+				f -= t.Amount
 			}
 		}
 		return f

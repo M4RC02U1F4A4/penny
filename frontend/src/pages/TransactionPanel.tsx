@@ -50,13 +50,28 @@ export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
 }
 
 /** Categories grouped under their parents; the system ones (assigned by the
- * server only) are left out. */
-export function CategorySelect({ id, value, onChange, categories }: { id: string; value: string; onChange: (v: string) => void; categories: Category[] }) {
+ * server only) are left out, except Spese di gestione with withFees: on a
+ * movement of a cash account it makes the movement the management cost of
+ * an investment, and the server keeps that category. */
+export function CategorySelect({ id, value, onChange, categories, withFees }: {
+  id: string
+  value: string
+  onChange: (v: string) => void
+  categories: Category[]
+  withFees?: boolean
+}) {
   const pickable = categories.filter((c) => !c.system_key)
   const tops = pickable.filter((c) => !c.parent_id)
+  const fees = withFees ? categories.find((c) => c.system_key === 'investment_fees') : undefined
+  const feesParent = categories.find((c) => c.id === fees?.parent_id)
   return (
     <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{it.form.noCategory}</option>
+      {fees && (
+        <optgroup label={feesParent?.name ?? fees.name}>
+          <option value={fees.id}>{fees.name}</option>
+        </optgroup>
+      )}
       {tops.map((p) => {
         const kids = pickable.filter((c) => c.parent_id === p.id)
         if (kids.length === 0)
@@ -109,6 +124,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [merchant, setMerchant] = useState(tx?.merchant_name ?? '')
   const [note, setNote] = useState(tr?.note ?? tx?.note ?? '')
   const [capital, setCapital] = useState(tx?.capital_flow ?? false)
+  const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
@@ -127,6 +143,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (feeCents === null || (feeCents ?? 0) < 0) bad.fee = fieldText('invalid')
     if (!account) bad.account = fieldText('required')
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
+    const feesCat = categories.find((c) => c.system_key === 'investment_fees')
+    if (kind !== 'transfer' && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
     if (!date) bad.date = fieldText('required')
     setLocal(bad)
     if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
@@ -148,6 +166,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       return tr ? writes.updateTransfer({ id: tr.id, ...body }) : writes.createTransfer(body)
     }
     const invest = allAccounts.find((a) => a.id === account)?.kind === 'investment'
+    const fees = categories.find((c) => c.system_key === 'investment_fees')
+    const isCost = !invest && !!fees && category === fees.id
     const body = {
       account_id: account,
       date,
@@ -157,6 +177,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       note,
       needs_review: false,
       capital_flow: invest && capital,
+      fee_cost_account_id: isCost ? feeCost || null : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
@@ -177,11 +198,14 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const toAcc = allAccounts.find((a) => a.id === to)
   const bothInvest = fromAcc?.kind === 'investment' && toAcc?.kind === 'investment'
   const cat = categories.find((c) => c.id === category)
+  const cashAccount = fromAcc?.kind === 'cash'
+  const isCost = cashAccount && cat?.system_key === 'investment_fees'
+  const investments = accounts.filter((a) => a.kind === 'investment')
   // The fields with a place for their error on this form.
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
@@ -310,8 +334,23 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>
             <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
-              <CategorySelect id="tp-cat" value={category} onChange={setCategory} categories={categories} />
+              <CategorySelect
+                id="tp-cat"
+                value={category}
+                onChange={(v) => {
+                  setCategory(v)
+                  if (!feeCost && investments[0]) setFeeCost(investments[0].id)
+                }}
+                categories={categories}
+                withFees={cashAccount}
+              />
             </Field>
+            {isCost && (
+              <Field label={it.form.costOf} htmlFor="tp-costof" error={fieldErr('fee_cost_account_id') ?? local.feeCost}>
+                <AccountSelect id="tp-costof" value={feeCost} onChange={setFeeCost} accounts={investments} all={allAccounts} />
+                <small className="muted field-help">{it.form.costOfHelp}</small>
+              </Field>
+            )}
             <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
               <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
