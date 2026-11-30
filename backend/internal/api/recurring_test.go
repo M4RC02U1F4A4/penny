@@ -149,7 +149,7 @@ func TestCatchUpAfterDowntime(t *testing.T) {
 	alice := ts.register("alice")
 	acc := alice.account("Conto corrente", "cash", "current", 0)
 	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "start_date": "2026-11-05"})
-	script := alice.tokenClient("read") // the session would expire meanwhile
+	script := alice.tokenClient("read")   // the session would expire meanwhile
 	ts.clock.Advance(92 * 24 * time.Hour) // 2027-03-02
 	posted, _ := ts.runner().RunOnce(context.Background())
 	if posted != 3 {
