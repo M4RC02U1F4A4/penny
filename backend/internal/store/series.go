@@ -420,6 +420,11 @@ func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series,
 	return true, err
 }
 
+// maxCatchUpDays bounds how far back a run walks: after a longer downtime,
+// or for an imported series, older due dates are left to be posted by hand.
+// It also bounds the work of one run whatever a series says.
+const maxCatchUpDays = 400
+
 // runSeries stores the due dates of one series from the later of its start,
 // its creation and the day after its last stored date, up to today.
 func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, today civil.Date) (posted, pending int, err error) {
@@ -427,7 +432,7 @@ func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, to
 	if err != nil || !sr.Active {
 		return 0, 0, err
 	}
-	from := max(sr.StartDate, sr.CreatedOn)
+	from := max(sr.StartDate, sr.CreatedOn, today.AddDays(-maxCatchUpDays))
 	if sr.lastStored != nil {
 		from = max(from, sr.lastStored.AddDays(1))
 	}

@@ -164,6 +164,17 @@ func TestCatchUpAfterDowntime(t *testing.T) {
 	}
 }
 
+func TestCatchUpIsBounded(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1, "start_date": "2026-11-30", "unit": "day"})
+	ts.clock.Advance(10 * 365 * 24 * time.Hour)
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted > 401 {
+		t.Fatalf("posted %d after ten years", posted)
+	}
+}
+
 func TestRunUsesLocalToday(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

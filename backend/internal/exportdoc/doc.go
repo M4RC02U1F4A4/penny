@@ -254,8 +254,14 @@ func Validate(d Document) []Problem {
 		if s.Kind == "transfer" && s.ToAccountKey == nil {
 			bad("series[%d].to_account_key", "required", i)
 		}
-		if s.EveryN < 1 || !schedule.ValidUnit(s.Unit) {
+		if s.EveryN < 1 || s.EveryN > 1000 || !schedule.ValidUnit(s.Unit) {
 			bad("series[%d].unit", "invalid", i)
+		}
+		if (s.Kind == "transfer" && s.Amount <= 0) || s.Amount == 0 || s.Fee < 0 || !ledger.ValidAmount(s.Amount) || !ledger.ValidAmount(s.Fee) {
+			bad("series[%d].amount", "invalid", i)
+		}
+		if s.EndDate != nil && *s.EndDate < s.StartDate {
+			bad("series[%d].end_date", "before_start", i)
 		}
 	}
 	seenDue := map[string]bool{}
