@@ -35,7 +35,13 @@
 .search-input::placeholder { color: var(--t); }
 .search kbd { margin-left: auto; font-family: inherit; font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 
-.content { flex: 1; display: flex; min-height: 0; }
+.content { flex: 1; display: flex; min-height: 0; position: relative; }
+/* The side panel opens over the page, which keeps its layout under it
+   (issue #126). */
+@media (min-width: 761px) {
+  .content > .panel, .content > .panel-form { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.08); }
+  .content > .panel-form > .panel { height: 100%; }
+}
 .body { flex: 1; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; min-width: 0; }
 
 .panel { width: 380px; flex: none; border-left: 1px solid var(--line); background: var(--container); display: flex; flex-direction: column; min-height: 0; }
