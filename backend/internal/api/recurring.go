@@ -343,8 +343,7 @@ type seriesCost struct {
 // over the next 12 months: its amount times its due dates (issue #139).
 func (a *api) recurringCosts(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	today := a.today()
-	_, _, day := today.YMD()
-	to := today.AddMonths(12, day).AddDays(-1)
+	to := yearAfter(today)
 	srs, err := a.store.ListSeries(r.Context(), c.UserID(), today)
 	if err != nil {
 		return err
@@ -362,4 +361,12 @@ func (a *api) recurringCosts(w http.ResponseWriter, r *http.Request, c *Caller) 
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"from": today, "to": to, "items": items})
 	return nil
+}
+
+// yearAfter is the last day of the year that starts on from: the day before
+// the same date a year later, where 29 February a year later is 1 March
+// (issue #149).
+func yearAfter(from civil.Date) civil.Date {
+	y, m, d := from.YMD()
+	return civil.New(y+1, m, d).AddDays(-1)
 }

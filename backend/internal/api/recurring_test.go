@@ -533,3 +533,18 @@ func TestRecurringCosts(t *testing.T) {
 		}
 	}
 }
+
+// The window of the recurring costs is always a whole year, also from 29
+// February, so a series due on the 28th counts 12 times (issue #149).
+func TestRecurringCostsWindowIsAWholeYear(t *testing.T) {
+	for _, c := range []struct{ today, to string }{
+		{"2026-11-30", "2027-11-29"},
+		{"2028-02-29", "2029-02-28"},
+		{"2027-02-28", "2028-02-27"},
+		{"2026-01-31", "2027-01-30"},
+	} {
+		if got := yearAfter(civil.MustParse(c.today)); got.String() != c.to {
+			t.Errorf("%s: %s, want %s", c.today, got, c.to)
+		}
+	}
+}
