@@ -97,7 +97,7 @@ a { color: inherit; text-decoration: none; }
 /* Round icon on a tint */
 .ic {
   --c: #64748b;
-  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none;
   background: color-mix(in srgb, var(--c) var(--tint), var(--container));
   color: color-mix(in srgb, var(--c) 85%, var(--ink));
 }
@@ -179,3 +179,6 @@ html.private svg text.axis {
 .split-add svg { width: 14px; height: 14px; }
 .split-left { display: flex; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); background: var(--inset); font-size: 13px; font-weight: 600; }
 .split-box .field-error { display: block; padding: 0 10px 9px; background: var(--inset); }
+
+/* Table headings in the cards: small capitals in the faint ink (D3). */
+.card table thead th { font-size: 11px; font-weight: 700; color: var(--t); text-transform: uppercase; letter-spacing: 0.05em; }

@@ -17,7 +17,7 @@
 }
 .tx-day .tx:last-child { border-bottom: 0; }
 .tx:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-.tx.selected { background: color-mix(in srgb, var(--lav) 35%, var(--container)); box-shadow: inset 3px 0 0 var(--violet); }
+.tx.selected { background: color-mix(in srgb, var(--violet) 12%, var(--container)); box-shadow: inset 3px 0 0 var(--violet); }
 .tx > .ic { width: 30px; height: 30px; border-radius: 9px; }
 .tx > .ic svg { width: 15px; height: 15px; }
 .tx-main { min-width: 0; }

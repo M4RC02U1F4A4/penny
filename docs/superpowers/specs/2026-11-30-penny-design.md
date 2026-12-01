@@ -84,12 +84,16 @@ point of the product, an API good enough to be the only way in.
 - Approach A, Go backend + React frontend, SQLite. (PostgreSQL is not a
   target now: queries just avoid SQLite-only SQL, with no Postgres driver
   or CI matrix; author's call 15.)
-- The look follows Sure's visual language (light grey surface, white
-  cards with a hairline shadow, Geist, coloured category pills), with
-  **one sidebar holding every section**, and categories out of the
+- The look first followed Sure's visual language (light grey surface,
+  white cards with a hairline shadow, Geist, coloured category pills),
+  with **one sidebar holding every section**, and categories out of the
   settings. Mockups: Doop canvas `SMC8Ficd94`, frames 1–6 (overview,
   transactions with the transfer panel, investments, categories, reports
-  with the Sankey, settings).
+  with the Sankey, settings). Since issue #171 it is the «D3» style of the
+  canvas page «Nuovo stile», palette A: a lilac-grey surface, white cards
+  with large rounded corners and no shadow, a dark rounded sidebar, the
+  net worth on a dark block, lilac and violet accents, titles and big
+  figures in Bricolage Grotesque, text in Inter, both self-hosted.
 - The cash flow Sankey must be there.
 - Functional scope (accepted as proposed): manual cash and investment
   accounts; transfers as one operation with an optional fee; two-level

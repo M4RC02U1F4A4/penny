@@ -43,6 +43,8 @@
   --r-ctl: 12px;
   --font: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* Only for codes to copy by hand (reset code): the system's own. */
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
