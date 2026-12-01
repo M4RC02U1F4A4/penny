@@ -58,6 +58,14 @@
 .bud-edit { opacity: 0; }
 .bud-row:hover .bud-edit, .bud-edit:focus-visible { opacity: 1; }
 
+/* Budgets the month does not show: not started yet, archived. */
+.bud-others { border-top: 1px solid var(--line); padding: 8px 12px 12px 20px; }
+.bud-sub { font-size: 12px; font-weight: 500; color: var(--s); padding: 4px 0 6px; }
+.bud-other { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 0; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: 13px; color: inherit; }
+.bud-other b { font-weight: 500; }
+.bud-other > svg { width: 14px; height: 14px; margin-left: auto; color: var(--t); }
+.bud-other .ic { width: 24px; height: 24px; }
+
 /* The dialog */
 .bud-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .bud-periods .tile { height: auto; padding: 8px 10px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, nextPeriodStart, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -49,5 +49,15 @@ describe('budget bar', () => {
   it('stays empty when nothing is spent or refunds exceed expenses', () => {
     expect(budgetBar({ available: 6000, spent: -300, upcoming: 0, elapsed_bp: null }).fill).toBe(0)
     expect(budgetBar({ available: 0, spent: 0, upcoming: 0, elapsed_bp: null }).fill).toBe(0)
+  })
+})
+
+describe('otherBudgets', () => {
+  const b = (id: string, start: string, archived = false, period = 'month', end: string | null = null) => ({ id, start, archived, period, end })
+  it('lists the budgets the month does not show: not started yet, and archived', () => {
+    const all = [b('cibo', '2026-10-01'), b('svago', '2027-01-01'), b('viaggi', '2026-12-20', false, 'custom', '2027-01-10'), b('casa', '2026-10-01', true), b('regali', '2026-11-01', false, 'custom', '2026-11-30')]
+    const got = otherBudgets(all, new Set(['cibo']), '2026-12-18')
+    expect(got.upcoming.map((x) => x.id)).toEqual(['viaggi', 'svago'])
+    expect(got.archived.map((x) => x.id)).toEqual(['casa'])
   })
 })

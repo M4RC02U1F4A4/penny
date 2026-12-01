@@ -78,7 +78,6 @@ export function EventsColumn() {
   const [dialog, setDialog] = useState(false)
   const now = today()
   const events = (eventsQ.data ?? []).filter((e) => all || e.state !== 'ended')
-  const hidden = !all && (eventsQ.data ?? []).some((e) => e.state === 'ended')
   return (
     <div className="card ev-card">
       <div className="bud-hd">
@@ -93,11 +92,9 @@ export function EventsColumn() {
         <Plus />
         {it.events.new}
       </button>
-      {(hidden || all) && (
-        <button type="button" className="link ev-more" onClick={() => setAll(!all)}>
-          {all ? it.events.hideEnded : it.events.showEnded}
-        </button>
-      )}
+      <button type="button" className="ev-more" onClick={() => setAll(!all)}>
+        {all ? it.events.hideEnded : it.events.showEnded}
+      </button>
       {dialog && <EventDialog onClose={() => setDialog(false)} />}
     </div>
   )
@@ -206,6 +203,11 @@ export function EventPage() {
                 </div>
               )
             })}
+            {txs.hasNextPage && (
+              <button type="button" className="btn ghost more" onClick={() => txs.fetchNextPage()} disabled={txs.isFetchingNextPage}>
+                {it.actions.loadMore}
+              </button>
+            )}
           </div>
         </div>
       )}

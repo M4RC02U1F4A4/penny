@@ -124,8 +124,10 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
  * searchable, to put in the event at once. */
 export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: () => void }) {
   const [q, setQ] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const search = useDebounced(q)
-  const query = useTransactions({ q: search }, 100)
+  const query = useTransactions({ q: search, from: from || undefined, to: to || undefined }, 100)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const events = useEvents(true).data ?? []
@@ -160,6 +162,16 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
         <Search />
         <input className="search-input" placeholder={it.events.pickSearch} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       </label>
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="ep-from">{it.events.pickFrom}</label>
+          <input id="ep-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="ep-to">{it.events.pickTo}</label>
+          <input id="ep-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      </div>
       <div className="ev-pick">
         {items.map((t) => {
           const cat = categories.find((c) => c.id === t.category_id)
@@ -179,6 +191,11 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
             </label>
           )
         })}
+        {query.hasNextPage && (
+          <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+            {it.actions.loadMore}
+          </button>
+        )}
       </div>
     </Modal>
   )

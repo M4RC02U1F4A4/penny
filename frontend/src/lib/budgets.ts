@@ -62,3 +62,15 @@ export function budgetBar(s: { available: number; spent: number; upcoming: numbe
   const fill = pct(s.spent)
   return { fill, overFrom: null, soon: Math.min(pct(s.upcoming), 100 - fill), today }
 }
+
+/** The budgets a month does not show that the page still lists below its
+ * rows (final review, findings 2 and 3): those that start after today,
+ * soonest first, and the archived ones, so both can be edited, reactivated
+ * or deleted. A custom budget that has ended shows in its own months. */
+export function otherBudgets<B extends { id: string; start: string; archived: boolean }>(budgets: B[], shown: Set<string>, today: string) {
+  const rest = budgets.filter((b) => !shown.has(b.id))
+  return {
+    upcoming: rest.filter((b) => !b.archived && b.start > today).sort((a, b) => a.start.localeCompare(b.start)),
+    archived: rest.filter((b) => b.archived),
+  }
+}

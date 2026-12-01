@@ -7,10 +7,10 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { usePeriod } from '../components/period'
 import { it } from '../i18n/it'
-import { budgetBar, periodTag, type BudgetPeriod } from '../lib/budgets'
-import { MONTHS, addMonths, daysInMonth, parse, today } from '../lib/dates'
+import { budgetBar, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { MONTHS, addMonths, daysInMonth, formatDayMonth, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
-import { BudgetDialog } from './BudgetDialog'
+import { BudgetDialog, periodName } from './BudgetDialog'
 import { EventsColumn } from './EventPage'
 import { Page } from './panels'
 import '../styles/budget.css'
@@ -105,6 +105,20 @@ export function BudgetPage() {
   const { setPeriod } = usePeriod()
   const items = (reportQ.data ?? []).filter((s) => budgets.some((b) => b.id === s.budget_id))
   const isCurrent = month === current
+  const [showArchived, setShowArchived] = useState(false)
+  const others = otherBudgets(budgets, new Set(items.map((s) => s.budget_id)), now)
+  const otherRow = (b: Budget, note: string) => {
+    const c = categories.find((x) => x.id === b.category_id)
+    return (
+      <button type="button" key={b.id} className="bud-other" onClick={() => setDialog({ budget: b })}>
+        {c && <Tinted color={categoryColor(c, categories)} icon={c.icon} />}
+        <b>{c?.name ?? '—'}</b>
+        <span className="tag">{periodTag(b.period as BudgetPeriod, b.start, b.end ?? b.start)}</span>
+        <small className="muted">{note}</small>
+        <Pencil />
+      </button>
+    )
+  }
   const over = items.filter((s) => s.left < 0).length
   const above = items.filter((s) => s.status === 'above_pace').length
   const first = `${month}-01`
@@ -173,6 +187,20 @@ export function BudgetPage() {
               const b = budgets.find((x) => x.id === s.budget_id)!
               return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b)} onEdit={() => setDialog({ budget: b })} />
             })}
+            {others.upcoming.length > 0 && (
+              <div className="bud-others">
+                <div className="bud-sub">{it.budget.later}</div>
+                {others.upcoming.map((b) => otherRow(b, it.budget.startsOn(periodName(b.period, b.start))))}
+              </div>
+            )}
+            {others.archived.length > 0 && (
+              <div className="bud-others">
+                {showArchived && others.archived.map((b) => otherRow(b, it.budget.archivedOn(formatDayMonth(b.archived_on ?? b.start, parse(now).y))))}
+                <button type="button" className="ev-more" onClick={() => setShowArchived(!showArchived)}>
+                  {showArchived ? it.budget.hideArchived : it.budget.showArchived}
+                </button>
+              </div>
+            )}
           </div>
         </div>
         <EventsColumn />
