@@ -25,3 +25,26 @@
 .val-row { display: grid; grid-template-columns: 1fr 120px 100px 32px; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; text-align: right; }
 .val-date { text-align: left; }
 .val-date small { display: block; color: var(--s); font-size: 12px; }
+
+/* "Spunta i movimenti" (frame 49, issue #157): a range, two counts, and the
+   movements with a box; a ticked one goes grey. */
+.spot-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 6px; }
+.spot-range { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.spot-range .input { width: auto; height: 34px; }
+.spot-sep { width: 1px; align-self: stretch; background: var(--line); }
+.spot-stat { display: flex; flex-direction: column; line-height: 1.25; font-size: 13px; }
+.spot-stat small { font-size: 11px; color: var(--s); }
+.spot-stat b { font-weight: 600; }
+.spot-stat.left b { color: var(--amber, #b45309); }
+.spot-actions { margin-left: auto; display: flex; gap: 8px; }
+.spot-actions .btn[aria-pressed='true'] { box-shadow: 0 0 0 1.5px var(--p); }
+.spot-help { margin: 0 2px 10px; }
+.tx.spot-tx { grid-template-columns: 22px minmax(0, 1fr) 110px; cursor: pointer; }
+.tx.spot-tx input { accent-color: var(--p); width: 18px; height: 18px; margin: 0; }
+.tx.spot-tx.done .tx-main, .tx.spot-tx.done .tx-amt { opacity: .45; }
+.tx.spot-tx.done .tx-title { font-weight: 400; }
+@media (max-width: 760px) {
+  .spot-range { width: 100%; }
+  .spot-range .input { flex: 1 1 0; min-width: 0; }
+  .spot-sep { display: none; }
+}

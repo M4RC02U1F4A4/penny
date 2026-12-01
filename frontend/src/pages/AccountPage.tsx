@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, CircleAlert, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, CircleAlert, ListChecks, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
 import { del } from '../api/client'
 import { useAccounts, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
@@ -15,6 +15,7 @@ import { accountName } from '../lib/accounts'
 import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, today } from '../lib/dates'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
+import { SpotCheck } from './SpotCheck'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
 import { withFeesUnderTransfers, type ListRow } from './TransactionsPage'
@@ -206,6 +207,8 @@ export function AccountPage() {
   const count = query.data?.pages[0]?.totals.count
   const returns = useInvestments().data?.items.find((r) => r.account_id === id)
   const [dialog, setDialog] = useState<'edit' | 'value' | null>(null)
+  // "Spunta i movimenti" (issue #157): the list becomes a check, until Fine.
+  const [checking, setChecking] = useState(false)
   const openTx = useTransactionPanel()
   const update = useWrite(writes.updateAccount)
 
@@ -252,6 +255,12 @@ export function AccountPage() {
             <Pencil />
             {ui.accountPage.edit}
           </button>
+          {!invest && (
+            <button type="button" className="btn" aria-pressed={checking} onClick={() => setChecking(!checking)}>
+              <ListChecks />
+              {ui.accountPage.check}
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => update.mutate({ id: account.id, archived: !account.archived })}>
             {account.archived ? <ArchiveRestore /> : <Archive />}
             {account.archived ? ui.accountPage.unarchive : ui.accountPage.archive}
@@ -367,6 +376,8 @@ export function AccountPage() {
             {query.isError ? <LoadError error={query.error} /> : lines.length === 0 && !query.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
           </div>
         </div>
+      ) : checking ? (
+        <SpotCheck account={account} accounts={accounts} categories={categories} onDone={() => setChecking(false)} />
       ) : (
         <div className="card tx-list">
           <div className="card-hd pad">
