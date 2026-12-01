@@ -2,12 +2,16 @@
 html, body, #root { height: 100%; }
 /* Installed, Penny behaves like an app (issue #129): no double-tap zoom
    (and no 300 ms wait for it), no grey flash on a tap, and scrolling to the
-   end of the page does not drag the whole app along. */
+   end of the page does not drag the whole app along. The page itself never
+   scrolls (.body does), so it must not bounce either: on iOS `contain`
+   still lets the root rubber-band, and a swipe at the end of a list, on a
+   short page or on the header moved the whole app while the list stayed
+   still. Only `none` stops it. */
 html {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-html, body { overscroll-behavior-y: contain; }
+html, body { overscroll-behavior: none; }
 body {
   font-family: var(--font);
   background: var(--surface);
