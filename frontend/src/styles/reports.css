@@ -1,13 +1,22 @@
 .rep-tabs { display: flex; align-items: center; justify-content: space-between; }
-.rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.rep-cards .big { font-size: 22px; }
+.rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.rep-cards .card { border-radius: 22px; padding: 16px 18px; }
+.rep-cards .big { font-size: 26px; font-weight: 800; }
+/* Income on lilac, what was invested on ink (D3). */
+.rep-cards:not(.three) > .card:nth-child(1) { background: var(--lav); }
+.rep-cards:not(.three) > .card:nth-child(1) .lbl { color: var(--lav-ink); }
+.rep-cards:not(.three) > .card:nth-child(1) .big { color: #15151c; }
+.rep-cards:not(.three) > .card:nth-child(3) { background: var(--hero); }
+.rep-cards:not(.three) > .card:nth-child(3) .lbl, .rep-cards:not(.three) > .card:nth-child(3) .muted { color: var(--hero-s); }
+.rep-cards:not(.three) > .card:nth-child(3) .big { color: var(--hero-p); }
 .teal { color: #0d9488; }
 /* Issue #115: light links, labels without a halo (name and amount on two
    lines), the quiet ones shown passing over their node, which also brings
    its links forward. */
 .sankey-wrap { width: 100%; overflow: hidden; }
 .sankey-label { font-size: 13px; font-weight: 500; fill: var(--p); }
-.sankey-value { font-family: var(--font-mono); font-size: 12px; fill: var(--s); }
+.sankey-label { font-weight: 700; }
+.sankey-value { font-size: 12px; font-weight: 500; fill: var(--s); font-variant-numeric: tabular-nums; }
 .sankey-link { stroke-opacity: 0.12; transition: stroke-opacity .15s; }
 .sankey-link:hover, .sankey-link.on { stroke-opacity: 0.4; }
 .sankey.focus .sankey-link:not(.on) { stroke-opacity: 0.05; }
@@ -19,18 +28,19 @@
 .rep-meta { margin-top: -10px; text-align: right; }
 .rep-cards.three { grid-template-columns: repeat(3, 1fr); }
 .rep-table-card { padding: 0; overflow-x: auto; }
-.rep-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.rep-table th { font-weight: 500; color: var(--s); text-align: right; padding: 12px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.rep-table th:first-child, .rep-table td:first-child { text-align: left; padding-left: 16px; }
+.rep-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rep-table th { font-size: 11px; font-weight: 700; color: var(--t); text-transform: uppercase; letter-spacing: 0.05em; text-align: right; padding: 16px 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rep-table th:first-child, .rep-table td:first-child { text-align: left; padding-left: 20px; }
 .rep-table td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.rep-table td:last-child, .rep-table th:last-child { padding-right: 16px; }
-.rep-table .total-col { background: var(--surface); font-weight: 600; }
+.rep-table td:last-child, .rep-table th:last-child { padding-right: 20px; }
+.rep-table td { font-weight: 500; }
+.rep-table .total-col { background: var(--surface); font-weight: 700; }
 .rep-table tr.child td { color: var(--s); border-bottom-color: transparent; }
-.rep-table tr.child td:first-child { padding-left: 36px; }
-.rep-table .sec-row td { font-size: 11px; color: var(--t); text-transform: uppercase; letter-spacing: 0.04em; padding-top: 16px; }
-.rep-table .sum-row td { font-weight: 600; border-bottom: 1px solid var(--line); }
+.rep-table tr.child td:first-child { padding-left: 38px; }
+.rep-table .sec-row td { font-size: 11px; font-weight: 700; color: var(--p); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 20px; }
+.rep-table .sum-row td { font-weight: 700; border-top: 2px solid var(--p); border-bottom: 0; }
 .rep-table .sum-row.up td { color: var(--green); }
-.rep-table tr.strong-first td:first-child { font-weight: 500; }
+.rep-table tr.strong-first td:first-child, .rep-table tr:not(.child):not(.sec-row) td:first-child { font-weight: 700; }
 .rep-table tr.archived td { color: var(--t); }
 .rep-table .note-row td { white-space: normal; font-size: 11px; }
 .cat-cell { display: flex; align-items: center; gap: 8px; }
@@ -48,3 +58,6 @@
   :root:not([data-theme='light']) .sankey-link { stroke-opacity: 0.16; }
   :root:not([data-theme='light']) .sankey-link.on { stroke-opacity: 0.55; }
 }
+/* Per categoria (D3, issue #171): the expense cells of the top categories
+   shaded in lilac by size. */
+.rep-table td.heat { background: color-mix(in srgb, var(--lav) calc(var(--k) * 75%), transparent); }

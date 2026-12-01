@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SankeyLink } from '../api/types'
 import type { DrawnNode } from '../components/charts/Sankey'
+import type { MonthSummary } from '../api/types'
 import { foldSmallGroups } from './ReportsPage'
+import { balanceRows, heat } from './reports/CategoryTab'
 
 const node = (id: string, kind: DrawnNode['kind'], value: number, column: number): DrawnNode => ({
   id, kind, value, column, category_id: null, parent_id: null, label: id, color: '#000',
@@ -46,5 +48,32 @@ describe('foldSmallGroups', () => {
   it('leaves a single small group alone', () => {
     const nodes = [node('total', 'income_total', 1000, 2), node('group:s1', 'expense_group', 10, 3)]
     expect(foldSmallGroups(nodes, []).nodes).toHaveLength(2)
+  })
+})
+
+describe('the «Saldo» block of Per categoria (issue #171)', () => {
+  const sum = (put_aside: number, invested: number, fees: number, left_over: number) =>
+    ({ income: 0, expenses: 0, invested, investment_fees: fees, put_aside, left_over, put_aside_bp: null, left_over_bp: null })
+  const months = [
+    { start: '2026-10-01', summary: sum(190000, 40000, 100, 149900) },
+    { start: '2026-11-01', summary: sum(186421, 40000, 100, 146321) },
+  ] as unknown as MonthSummary[]
+  it('lines up put aside, its parts and what was left with the months', () => {
+    const rows = balanceRows(months, ['2026-10-01', '2026-11-01', '2026-12-01'])
+    expect(rows.map((r) => [r.key, r.buckets, r.total])).toEqual([
+      ['put-aside', [190000, 186421, 0], 376421],
+      ['invested', [40000, 40000, 0], 80000],
+      ['fees', [100, 100, 0], 200],
+      ['left-over', [149900, 146321, 0], 296221],
+    ])
+  })
+})
+
+describe('the shading of Per categoria (issue #171)', () => {
+  it('gives each amount its share of the largest one, by size', () => {
+    expect(heat(-50, 200)).toBe(0.25)
+    expect(heat(-200, 200)).toBe(1)
+    expect(heat(0, 200)).toBe(0)
+    expect(heat(-10, 0)).toBe(0)
   })
 })

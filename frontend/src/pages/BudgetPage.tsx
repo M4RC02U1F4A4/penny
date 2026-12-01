@@ -192,7 +192,7 @@ export function BudgetPage() {
               <ChevronRight />
             </button>
           </div>
-          <button type="button" className="btn dark" onClick={() => setDialog({})}>
+          <button type="button" className="btn lav" onClick={() => setDialog({})}>
             <Plus />
             <span className="d-only">{ui.budget.new}</span>
           </button>

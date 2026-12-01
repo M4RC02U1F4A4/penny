@@ -322,6 +322,7 @@ export const it = {
     total: 'Totale',
     incomeSection: 'Entrate',
     expenseSection: 'Uscite, al netto dei rimborsi',
+    balanceSection: 'Saldo',
     totalIncome: 'Totale entrate',
     totalExpenses: 'Totale uscite',
     categoryNote: 'Un rimborso sta nella categoria della spesa che rimborsa e la riduce. I movimenti dentro i conti di investimento non sono qui: fanno parte del loro rendimento. Nemmeno le spese di gestione: stanno con gli investimenti.',

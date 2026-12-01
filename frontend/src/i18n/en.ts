@@ -320,6 +320,7 @@ export const en: Dict = {
     total: 'Total',
     incomeSection: 'Income',
     expenseSection: 'Expenses, net of refunds',
+    balanceSection: 'Balance',
     totalIncome: 'Total income',
     totalExpenses: 'Total expenses',
     categoryNote: 'A refund sits in the category of the expense it refunds and reduces it. Transactions inside investment accounts are not here: they are part of their return. Nor are management fees: they belong with the investments.',

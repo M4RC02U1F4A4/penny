@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { LoadError } from '../../components/LoadError'
 import { Zap } from 'lucide-react'
-import { useCategories, useCategoryReport } from '../../api/queries'
-import type { Category, CategoryRow } from '../../api/types'
+import { useCategories, useCategoryReport, useSummaryMonths } from '../../api/queries'
+import type { Category, CategoryRow, MonthSummary } from '../../api/types'
 import { categoryColor } from '../../components/CategoryPill'
 import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
@@ -51,6 +51,32 @@ export function categoryTable(rows: CategoryRow[], categories: Category[], start
   return { income, expenses, incomeTotals: sum(income), expenseTotals: sum(expenses) }
 }
 
+/** The «Saldo» block under income and expenses (D3, issue #171): what was
+ * put aside, its parts invested and paid in fees, and what was left on the
+ * accounts, month by month, from the summary of the same period. */
+export function balanceRows(months: MonthSummary[], starts: string[]) {
+  const of = (f: (m: MonthSummary) => number) => {
+    const buckets = starts.map((st) => {
+      const m = months.find((x) => x.start === st)
+      return m ? f(m) : 0
+    })
+    return { buckets, total: buckets.reduce((a, b) => a + b, 0) }
+  }
+  return [
+    { key: 'put-aside', label: ui.reports.rowPutAside, child: false, ...of((m) => m.summary.put_aside) },
+    { key: 'invested', label: ui.reports.rowInvested, child: true, ...of((m) => m.summary.invested) },
+    { key: 'fees', label: ui.reports.rowInvestmentFees, child: true, ...of((m) => m.summary.investment_fees) },
+    { key: 'left-over', label: ui.reports.rowLeftOver, child: false, ...of((m) => m.summary.left_over) },
+  ]
+}
+
+/** How strongly to shade an amount: its share of the largest one in the
+ * table, from 0 to 1 (D3, issue #171). */
+export function heat(value: number, max: number): number {
+  if (max <= 0 || value === 0) return 0
+  return Math.min(1, Math.abs(value) / max)
+}
+
 /** The months of the table: those up to today, and any later one with
  * movements, so the columns always add up to the totals (which are the
  * whole period's). */
@@ -85,8 +111,16 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
     return () => onCSV(null)
   }, [report, categoryList, from, to, onCSV])
   const cols = byMonth ? starts : []
-  const cell = (v: number, strong = false) => <td className={`num ${strong ? 'strong' : ''}`}>{v === 0 ? '—' : formatCents(v)}</td>
-  const section = (title: string, list: Row[], totals: number[], totalLabel: string, tone: string) => (
+  const monthsQ = useSummaryMonths(period)
+  const balance = balanceRows(monthsQ.data?.months ?? [], starts)
+  // The expense cells of the top categories are shaded by size.
+  const hottest = Math.max(0, ...t.expenses.filter((r) => !r.child).flatMap((r) => r.buckets.map(Math.abs)))
+  const cell = (v: number, shade = false) => (
+    <td className={`num ${shade && v !== 0 ? 'heat' : ''}`} style={shade && v !== 0 ? ({ '--k': heat(v, hottest).toFixed(2) } as CSSProperties) : undefined}>
+      {v === 0 ? '—' : formatCents(v)}
+    </td>
+  )
+  const section = (title: string, list: Row[], totals: number[], totalLabel: string, tone: string, shade = false) => (
     <>
       <tr className="sec-row">
         <td colSpan={cols.length + 2}>{title}</td>
@@ -104,7 +138,7 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
             )}
           </td>
           {cols.map((_, i) => (
-            <Fragment key={i}>{cell(r.buckets[i]!)}</Fragment>
+            <Fragment key={i}>{cell(r.buckets[i]!, shade && !r.child)}</Fragment>
           ))}
           <td className="num strong total-col">{formatCents(r.total)}</td>
         </tr>
@@ -144,7 +178,23 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
           </thead>
           <tbody>
             {section(ui.reports.incomeSection, t.income, t.incomeTotals, ui.reports.totalIncome, 'up')}
-            {section(ui.reports.expenseSection, t.expenses, t.expenseTotals, ui.reports.totalExpenses, '')}
+            {section(ui.reports.expenseSection, t.expenses, t.expenseTotals, ui.reports.totalExpenses, '', true)}
+            {monthsQ.data && (
+              <>
+                <tr className="sec-row">
+                  <td colSpan={cols.length + 2}>{ui.reports.balanceSection}</td>
+                </tr>
+                {balance.map((r) => (
+                  <tr key={r.key} className={r.key === 'left-over' ? 'sum-row up' : r.child ? 'child' : 'strong-first'}>
+                    <td>{r.label}</td>
+                    {cols.map((_, i) => (
+                      <Fragment key={i}>{cell(r.buckets[i]!)}</Fragment>
+                    ))}
+                    <td className="num strong total-col">{formatCents(r.total)}</td>
+                  </tr>
+                ))}
+              </>
+            )}
           </tbody>
         </table>
       </div>

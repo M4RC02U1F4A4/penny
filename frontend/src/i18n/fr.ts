@@ -319,6 +319,7 @@ export const fr: Dict = {
     total: 'Total',
     incomeSection: 'Revenus',
     expenseSection: 'Dépenses, nettes des remboursements',
+    balanceSection: 'Solde',
     totalIncome: 'Total des revenus',
     totalExpenses: 'Total des dépenses',
     categoryNote: 'Un remboursement va dans la catégorie de la dépense qu’il rembourse et la réduit. Les opérations à l’intérieur des comptes d’investissement ne sont pas ici : elles font partie de leur rendement. Les frais de gestion non plus : ils sont avec les investissements.',

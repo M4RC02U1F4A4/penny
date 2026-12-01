@@ -314,6 +314,7 @@ export const de: Dict = {
     total: 'Gesamt',
     incomeSection: 'Einnahmen',
     expenseSection: 'Ausgaben, abzüglich Erstattungen',
+    balanceSection: 'Saldo',
     totalIncome: 'Einnahmen gesamt',
     totalExpenses: 'Ausgaben gesamt',
     categoryNote: 'Eine Erstattung steht in der Kategorie der Ausgabe, die sie erstattet, und verringert sie. Buchungen innerhalb von Investitionskonten sind nicht hier: Sie gehören zu deren Rendite. Ebenso wenig die Verwaltungskosten: Sie stehen bei den Investitionen.',

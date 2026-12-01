@@ -314,6 +314,7 @@ export const es: Dict = {
     total: 'Total',
     incomeSection: 'Ingresos',
     expenseSection: 'Gastos, netos de reembolsos',
+    balanceSection: 'Saldo',
     totalIncome: 'Total ingresos',
     totalExpenses: 'Total gastos',
     categoryNote: 'Un reembolso va en la categoría del gasto que reembolsa y lo reduce. Los movimientos dentro de las cuentas de inversión no están aquí: forman parte de su rentabilidad. Tampoco los gastos de gestión: están con las inversiones.',
