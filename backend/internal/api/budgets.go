@@ -6,6 +6,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
@@ -64,6 +65,11 @@ func (b budgetBody) apply(in store.BudgetInput) (store.BudgetInput, error) {
 	}
 	if in.Start == 0 {
 		fs = append(fs, field("start", "required"))
+	} else if y := in.Start.Year(); y < limits.BudgetFirstYear || y > limits.BudgetLastYear {
+		fs = append(fs, field("start", "out_of_range"))
+	}
+	if in.Period == report.BudgetCustom && in.End != nil && civil.DaysBetween(in.Start, *in.End) >= limits.BudgetCustomDays {
+		fs = append(fs, field("end", "range_too_long"))
 	}
 	if len(in.Amounts) == 0 {
 		fs = append(fs, field("amounts", "required"))

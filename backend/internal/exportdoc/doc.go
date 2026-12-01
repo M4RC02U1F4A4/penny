@@ -429,11 +429,14 @@ func Validate(d Document) []Problem {
 		switch b.Period {
 		case "month", "quarter", "year":
 		case "custom":
-			if b.End == nil || *b.End < b.Start {
+			if b.End == nil || *b.End < b.Start || civil.DaysBetween(b.Start, *b.End) >= limits.BudgetCustomDays {
 				bad("budgets[%d].end", "invalid", i)
 			}
 		default:
 			bad("budgets[%d].period", "invalid", i)
+		}
+		if y := b.Start.Year(); y < limits.BudgetFirstYear || y > limits.BudgetLastYear {
+			bad("budgets[%d].start", "out_of_range", i)
 		}
 		if len(b.Amounts) == 0 || len(b.Amounts) > limits.BudgetAmounts {
 			bad("budgets[%d].amounts", "invalid", i)

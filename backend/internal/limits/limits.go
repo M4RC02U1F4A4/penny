@@ -25,6 +25,15 @@ const (
 // a change a month for fifty years.
 const BudgetAmounts = 600
 
+// The years a budget may start or end in, and the longest custom budget
+// in days (five years): a budget's figures walk its periods, and its pace
+// lists the payments of the series over its current period.
+const (
+	BudgetFirstYear  = 1970
+	BudgetLastYear   = 2200
+	BudgetCustomDays = 1830
+)
+
 // Tokens is how many API tokens one user may have.
 const Tokens = 100
 

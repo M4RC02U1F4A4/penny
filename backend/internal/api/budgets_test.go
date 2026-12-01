@@ -110,6 +110,14 @@ func TestBudgetValidation(t *testing.T) {
 		b["period"], b["start"], b["end"] = "custom", "2026-11-15", "2026-11-14"
 		b["amounts"] = []map[string]any{{"from": "2026-11-15", "amount": 100}}
 	}, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) {
+		b["period"], b["start"], b["end"] = "custom", "2026-01-01", "2031-06-01" // over five years
+		b["amounts"] = []map[string]any{{"from": "2026-01-01", "amount": 100}}
+	}, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) {
+		b["start"] = "1800-01-01"
+		b["amounts"] = []map[string]any{{"from": "1800-01-01", "amount": 100}}
+	}, http.StatusUnprocessableEntity, codeValidationFailed)
 	bad(func(b map[string]any) { b["category_id"] = "nope" }, http.StatusNotFound, codeNotFound)
 }
 

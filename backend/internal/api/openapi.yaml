@@ -1667,7 +1667,7 @@ components:
         - before_from: a report's to before its from.
         - before_start: a series' end_date before its start_date.
         - range_too_long: a report over about 50 years, occurrences over
-          about 10.
+          about 10, a custom budget over five years.
         - exclusive_with_merchant_id: merchant and merchant_id both given.
         - not_allowed: a field this operation does not take.
         - count: a batch with no line or more than 1000.
@@ -1971,8 +1971,8 @@ components:
         id: { type: string }
         category_id: { type: string, description: "any category but a system one; a parent's budget covers its subcategories" }
         period: { type: string, enum: [month, quarter, year, custom], description: "quarters and years are calendar ones; custom covers start to end once" }
-        start: { type: string, format: date, description: "the first day of the first period" }
-        end: { type: [string, "null"], format: date, description: "the last day of a custom budget" }
+        start: { type: string, format: date, description: "the first day of the first period, in 1970–2200" }
+        end: { type: [string, "null"], format: date, description: "the last day of a custom budget, less than five years after start" }
         carry: { type: boolean, description: "what a period leaves or overspends moves to the next one" }
         amounts: { type: array, items: { $ref: "#/components/schemas/BudgetAmount" }, description: "oldest first; the first starts with the budget" }
         archived: { type: boolean }
