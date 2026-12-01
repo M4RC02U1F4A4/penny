@@ -43,7 +43,8 @@
   .pn-plus svg { width: 22px; height: 22px; }
 
   .sheet-scrim { place-items: end center; padding: 0; }
-  .sheet { width: 100%; max-height: 92vh; overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; transition: transform 0.2s ease; }
+  /* On the bottom edge, its top never under the status bar (issue #163). */
+  .sheet { width: 100%; max-height: min(92dvh, calc(100dvh - var(--safe-top) - 8px)); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; transition: transform 0.2s ease; }
   .sheet > * { flex-shrink: 0; }
   .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 4px; }
   .sheet-hd { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
@@ -71,7 +72,7 @@
   /* A dialog stays between the status bar and the home indicator (issue
      #159): taller than the screen, it started 16px from the top, under the
      band iOS blurs; 100vh is also taller than what iOS shows. */
-  .scrim { padding: calc(8px + var(--safe-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  .scrim:not(.sheet-scrim) { padding: calc(8px + var(--safe-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
   .modal { max-height: calc(100dvh - var(--safe-top) - 20px - env(safe-area-inset-bottom)); }
 
   /* Grids collapse. */
