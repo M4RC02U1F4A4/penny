@@ -126,8 +126,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (!account) bad.account = fieldText('required')
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
     const feesCat = categories.find((c) => c.system_key === 'investment_fees')
-    if (kind !== 'transfer' && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
-    const withCashback = kind === 'expense' && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
+    const splitNow = kind === 'expense' && splitting
+    if (kind !== 'transfer' && !splitNow && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
+    const withCashback = kind === 'expense' && !splitNow && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
     const bp = parsePercent(cashbackPct)
     if (withCashback && bp === null) bad.cashbackPct = fieldText('invalid')
     if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
@@ -167,10 +168,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
         parts: parts.map((p, i) => ({ category_id: p.category || null, amount: -r.cents[i]! })),
       }
       if (sp) return writes.updateSplit({ id: sp.id, ...body })
-      const created = await writes.createSplit(body)
-      // A movement turned into a split: the split takes its place.
-      if (tx) await writes.deleteTransaction(tx.id)
-      return created
+      // A movement turned into a split: the server swaps them in one step.
+      return writes.createSplit(tx ? { ...body, replaces: tx.id } : body)
     }
     const invest = allAccounts.find((a) => a.id === account)?.kind === 'investment'
     const fees = categories.find((c) => c.system_key === 'investment_fees')
@@ -239,7 +238,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const canCashback = kind === 'expense' && cashAccount && !tr
   // A payment split into several expenses (issue #140): an expense of a
   // cash account; one already split stays a split.
-  const canSplit = kind === 'expense' && cashAccount && !tr
+  // Not a management cost, nor a movement with a cashback: the split could
+  // not keep them.
+  const canSplit = kind === 'expense' && cashAccount && !tr && !isCost && !(tx && !sp && tx.cashback_bp != null)
   const paid = parseEuro(amount)
   const splitLeft = splitParts(paid !== null ? Math.abs(paid) : 0, parts).left
   const setPart = (i: number, change: Partial<PartDraft>) => setParts(parts.map((p, j) => (j === i ? { ...p, ...change } : p)))
@@ -299,7 +300,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
           </>
         }
       >
-        {!tr && (
+        {!tr && !sp && (
           <div className="seg wide" role="group">
             {(['expense', 'income', 'transfer'] as Kind[])
               .filter((k) => !editing || k !== 'transfer')
@@ -364,7 +365,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             </Field>
             <div className="row2">
               <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
-                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} />
+                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={sp ? accounts.filter((a) => a.kind === 'cash') : accounts} all={allAccounts} />
               </Field>
               <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -385,7 +386,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             </Field>
             {canSplit && (
               <label className="toggle-row">
-                <input type="checkbox" role="switch" className="switch" checked={splitting} onChange={(e) => setSplitting(e.target.checked)} />
+                <input type="checkbox" role="switch" className="switch" checked={splitting} disabled={!!sp} onChange={(e) => setSplitting(e.target.checked)} />
                 <span>
                   <b>{it.form.split}</b>
                   <small className="muted">{it.form.splitHelp}</small>

@@ -1,6 +1,6 @@
 import { useBudgetHistory, useBudgetSuggestion } from '../api/queries'
 import { it } from '../i18n/it'
-import { MONTHS, parse, shortMonth } from '../lib/dates'
+import { parse, shortMonth } from '../lib/dates'
 import { formatCents } from '../lib/money'
 
 /** "In media 412,30 € al mese" with "Usa 410,00" (frame 43 left, issue
@@ -12,9 +12,11 @@ export function BudgetSuggestionBox({ category, period, onUse }: { category: str
   return (
     <div className="bud-sug">
       <b>{it.budget.average(formatCents(s.average), it.budget.per[period]!)}</b>
-      <button type="button" className="btn bud-sug-use" onClick={() => onUse(s.suggested)}>
-        {it.budget.use(formatCents(s.suggested))}
-      </button>
+      {s.suggested > 0 && (
+        <button type="button" className="btn bud-sug-use" onClick={() => onUse(s.suggested)}>
+          {it.budget.use(formatCents(s.suggested))}
+        </button>
+      )}
       <small>
         {it.budget.lastPeriods[period]} · {it.budget.range(formatCents(s.min), formatCents(s.max))}
       </small>
@@ -44,7 +46,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
   const last = items.slice(-3)
   const spent = items.reduce((n, s) => n + s.spent, 0)
   const available = items.reduce((n, s) => n + s.amount, 0)
-  const overIn = items.filter((s) => s.left < 0 && s.status === 'closed').map((s) => MONTHS[parse(s.from).m - 1]!)
+  const overIn = items.filter((s) => s.left < 0 && s.status === 'closed').map((s) => barLabel(period, s.from, s.to))
   return (
     <div className="bud-hist-box">
       <div className="bud-hist-leg">

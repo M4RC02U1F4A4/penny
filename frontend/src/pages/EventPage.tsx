@@ -197,9 +197,14 @@ export function EventPage() {
                     </span>
                     <Money cents={t.amount} sign={t.amount > 0} tone="income" />
                   </button>
-                  <button type="button" className="icon-btn" aria-label={it.events.remove} title={it.events.remove} onClick={() => removeTx.mutate(t.id)}>
-                    <X />
-                  </button>
+                  {t.split_id ? (
+                    // A part follows its split: the split's panel changes its event.
+                    <span className="icon-btn" aria-hidden />
+                  ) : (
+                    <button type="button" className="icon-btn" aria-label={it.events.remove} title={it.events.remove} onClick={() => removeTx.mutate(t.id)}>
+                      <X />
+                    </button>
+                  )}
                 </div>
               )
             })}
