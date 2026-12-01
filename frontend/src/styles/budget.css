@@ -165,3 +165,26 @@
   .ev { padding: 14px 16px; }
   .ev-icons { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* The budgets on the overview (frame 41), issue #137. */
+.ov-budgets { padding: 20px 0 8px; }
+.ov-budgets .card-hd { padding: 0 20px; margin-bottom: 6px; }
+.ov-bud-day { font-weight: 400; font-size: 13px; }
+.ov-bud { display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: start; }
+.ov-bud-counts { display: flex; flex-direction: column; gap: 10px; padding: 8px 20px 12px; }
+.ov-bud-counts div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--s); }
+.ov-bud-counts b { margin-left: auto; font-size: 18px; font-weight: 600; color: var(--p); }
+.ov-bud-counts b.down { color: var(--red); }
+.ov-bud-counts .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--p); display: block; }
+.ov-bud-counts .dot.amb { background: var(--amber); }
+.ov-bud-counts .dot.red { background: var(--red); }
+.ov-bud-rows .bud-row { grid-template-columns: 180px minmax(0, 1fr) 160px; border-top: 0; border-bottom: 1px solid var(--line); }
+.ov-bud-rows .bud-row:last-child { border-bottom: 0; }
+.ov-bud-ok { padding: 16px 20px; color: var(--s); font-size: 13px; }
+@media (max-width: 760px) {
+  .ov-bud { grid-template-columns: minmax(0, 1fr); }
+  .ov-bud-counts { flex-direction: row; gap: 14px; padding: 4px 16px 10px; }
+  .ov-bud-counts div { gap: 6px; }
+  .ov-bud-counts b { margin-left: 2px; font-size: 15px; }
+  .ov-bud-rows .bud-row { grid-template-columns: minmax(0, 1fr) auto; }
+}

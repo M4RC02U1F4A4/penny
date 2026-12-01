@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, needsAttention, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -59,5 +59,13 @@ describe('otherBudgets', () => {
     const got = otherBudgets(all, new Set(['cibo']), '2026-12-18')
     expect(got.upcoming.map((x) => x.id)).toEqual(['viaggi', 'svago'])
     expect(got.archived.map((x) => x.id)).toEqual(['casa'])
+  })
+})
+
+describe('needsAttention', () => {
+  it('keeps the budgets above pace or over, the worst first', () => {
+    const s = (budget_id: string, status: string, left: number) => ({ budget_id, status, left })
+    const got = needsAttention([s('cibo', 'on_track', 100), s('svago', 'above_pace', 17), s('abbigliamento', 'over', -25), s('casa', 'closed', -5)])
+    expect(got.map((x) => x.budget_id)).toEqual(['abbigliamento', 'casa', 'svago'])
   })
 })

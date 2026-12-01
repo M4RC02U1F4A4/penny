@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ChevronLeft, ChevronRight, Clock, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { useBudgetReport, useBudgets, useCategories } from '../api/queries'
 import type { Budget, BudgetStatus, Category } from '../api/types'
@@ -7,7 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { usePeriod } from '../components/period'
 import { it } from '../i18n/it'
-import { budgetBar, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { budgetBar, needsAttention, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { MONTHS, addMonths, daysInMonth, formatDayMonth, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog, periodName } from './BudgetDialog'
@@ -22,12 +22,12 @@ const monthWord = (date: string) => MONTHS[parse(date).m - 1]!
 /** The tone of a row's bar and caption. */
 const tone = (s: BudgetStatus) => (s.status === 'over' || s.left < 0 ? 'red' : s.status === 'above_pace' ? 'amb' : '')
 
-function BudgetRow({ s, b, categories, onOpen, onEdit }: {
+export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
   s: BudgetStatus
   b: Budget
   categories: Category[]
   onOpen: () => void
-  onEdit: () => void
+  onEdit?: () => void
 }) {
   const c = categories.find((x) => x.id === b.category_id)
   const bar = budgetBar(s)
@@ -83,10 +83,12 @@ function BudgetRow({ s, b, categories, onOpen, onEdit }: {
           )}
         </div>
       </div>
-      <button type="button" className="icon-btn bud-edit" aria-label={it.budget.edit} title={it.budget.edit}
-        onClick={(e) => { e.stopPropagation(); onEdit() }}>
-        <Pencil />
-      </button>
+      {onEdit && (
+        <button type="button" className="icon-btn bud-edit" aria-label={it.budget.edit} title={it.budget.edit}
+          onClick={(e) => { e.stopPropagation(); onEdit() }}>
+          <Pencil />
+        </button>
+      )}
     </div>
   )
 }
@@ -207,5 +209,50 @@ export function BudgetPage() {
       </div>
       {dialog && <BudgetDialog budget={dialog.budget} status={items.find((s) => s.budget_id === dialog.budget?.id)} onClose={() => setDialog(null)} />}
     </Page>
+  )
+}
+
+/** The budgets of a month on the overview (frame 41, issue #137): the
+ * counts, and only the budgets over or above their pace. */
+export function OverviewBudgetsCard({ month }: { month: string }) {
+  const current = today().slice(0, 7)
+  const reportQ = useBudgetReport(month === current ? undefined : month)
+  const budgets = useBudgets(true).data ?? []
+  const categories = useCategories().data ?? []
+  const navigate = useNavigate()
+  const items = (reportQ.data ?? []).filter((s) => budgets.some((b) => b.id === s.budget_id))
+  if (items.length === 0) return null
+  const worry = needsAttention(items)
+  const over = items.filter((s) => s.left < 0).length
+  const above = items.filter((s) => s.status === 'above_pace').length
+  const first = `${month}-01`
+  const open = () => navigate('/budget')
+  return (
+    <div className="card ov-budgets">
+      <div className="card-hd">
+        <h2>
+          {it.budget.ofMonth(monthWord(first))}
+          {month === current && <span className="muted ov-bud-day"> · {it.budget.dayOfShort(parse(today()).d, daysInMonth(parse(first).y, parse(first).m))}</span>}
+        </h2>
+        <Link to="/budget" className="link">{it.budget.all}</Link>
+      </div>
+      <div className="ov-bud">
+        <div className="ov-bud-counts">
+          <div><i className="dot" />{it.budget.onTrack}<b>{items.length - over - above}</b></div>
+          <div><i className="dot amb" />{it.budget.abovePace}<b>{above}</b></div>
+          <div><i className="dot red" />{it.budget.overMany}<b className={over > 0 ? 'down' : ''}>{over}</b></div>
+        </div>
+        <div className="ov-bud-rows">
+          {worry.length === 0 ? (
+            <div className="ov-bud-ok">{it.budget.allOnTrack(items.length)}</div>
+          ) : (
+            worry.map((s) => {
+              const b = budgets.find((x) => x.id === s.budget_id)!
+              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={open} />
+            })
+          )}
+        </div>
+      </div>
+    </div>
   )
 }

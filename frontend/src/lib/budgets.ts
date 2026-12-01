@@ -74,3 +74,11 @@ export function otherBudgets<B extends { id: string; start: string; archived: bo
     archived: rest.filter((b) => b.archived),
   }
 }
+
+/** The budgets the overview shows (issue #137): over first, then above
+ * their pace. */
+export function needsAttention<S extends { status: string; left: number }>(items: S[]): S[] {
+  const over = items.filter((s) => s.left < 0)
+  const above = items.filter((s) => s.left >= 0 && s.status === 'above_pace')
+  return [...over, ...above]
+}

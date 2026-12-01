@@ -6,6 +6,7 @@ import type { Account, Series, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
+import { OverviewBudgetsCard } from './BudgetPage'
 import { PeriodPicker, periodLabel, periodRange, periodWord, previousPeriod, usePeriod } from '../components/period'
 import { Donut } from '../components/charts/Donut'
 import { change, expenseGroups, type ExpenseGroup } from '../lib/expenses'
@@ -340,6 +341,7 @@ export function OverviewPage() {
         <NetWorthCard />
         <MonthCard />
       </div>
+      <OverviewBudgetsCard month={period.kind === 'month' ? period.value : today().slice(0, 7)} />
       <ExpensesCard />
       <div className="ov-bottom">
         <RecurringCard />
