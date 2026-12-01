@@ -321,6 +321,8 @@ export const es: Dict = {
     nwEnd: 'Patrimonio hoy',
     nwEndOf: (label: string) => `Patrimonio a ${label}`,
     nwChange: (label: string) => `Variación en ${label}`,
+    nwFirst: (date: string) => `Patrimonio al ${date}`,
+    nwSince: (date: string) => `Variación desde el ${date}`,
     nwChart: 'Patrimonio neto',
     legendTotal: 'Total',
     csvDate: 'Fecha',

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Download } from 'lucide-react'
-import { useCashflow, useCategories } from '../api/queries'
+import { useCashflow, useCategories, useFirstOpening } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
 import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState } from '../components/period'
@@ -132,7 +132,8 @@ export function ReportsPage() {
   const [csv, setCSV] = useState<(() => string) | null>(null)
   const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
   const [period, setPeriod] = usePeriodState(currentYear)
-  const range = periodRange(period)
+  // "Tutto" (issue #161) runs from the first account's opening.
+  const range = periodRange(period, useFirstOpening())
   const cashflow = useCashflow(range)
   const data = cashflow.data
   const categories = useCategories().data ?? []
@@ -150,7 +151,7 @@ export function ReportsPage() {
             <Download />
             {ui.actions.exportCSV}
           </button>
-          <PeriodPicker value={period} onChange={setPeriod} />
+          <PeriodPicker value={period} onChange={setPeriod} withAll />
         </>
       }
     >
@@ -168,7 +169,7 @@ export function ReportsPage() {
         (cashflow.isError ? <LoadError error={cashflow.error} className="card" /> : data && <CashflowView data={data} categories={categories} label={label} />)}
       {tab === 'categories' && <CategoryTab period={range} onCSV={onCSV} />}
       {tab === 'monthly' && <MonthlyTab period={range} onCSV={onCSV} />}
-      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={onCSV} />}
+      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={onCSV} whole={period.kind === 'all'} />}
     </Page>
   )
 }

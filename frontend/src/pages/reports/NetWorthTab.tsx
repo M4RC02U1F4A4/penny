@@ -6,7 +6,7 @@ import type { Account, AccountValue, Point } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
-import { daysBetween, shortMonth, today } from '../../lib/dates'
+import { daysBetween, formatLong, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
 import { niceStep } from '../../components/charts/BarChart'
 
@@ -48,6 +48,10 @@ function NetWorthChart({ points }: { points: Point[] }) {
   const ticks: number[] = []
   for (let v = min; v <= max; v += step) ticks.push(v)
   const months = points.filter((p, i) => i === 0 || p.date.slice(5, 7) !== points[i - 1]!.date.slice(5, 7))
+  // Over more than a year ("Tutto", issue #161) a label per month would
+  // overlap: the axis names the years, at their first point.
+  const long = months.length > 13
+  const marks = long ? points.filter((p, i) => i === 0 || p.date.slice(0, 4) !== points[i - 1]!.date.slice(0, 4)) : months
   const last = points[points.length - 1]!
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="nw-chart" role="img">
@@ -64,16 +68,19 @@ function NetWorthChart({ points }: { points: Point[] }) {
       <path d={inv} fill="color-mix(in srgb, #d97706 10%, transparent)" />
       <path d={total} fill="none" stroke="var(--p)" strokeWidth={2} />
       <circle cx={x(points.length - 1)} cy={y(last.value)} r={3.5} fill="var(--p)" />
-      {months.map((p) => (
+      {marks.map((p) => (
         <text key={p.date} x={x(points.indexOf(p))} y={H - 4} textAnchor="middle" className="axis">
-          {shortMonth(p.date)}
+          {long ? p.date.slice(0, 4) : shortMonth(p.date)}
         </text>
       ))}
     </svg>
   )
 }
 
-function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLabel, note }: {
+function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLabel, note, todayOnly }: {
+  /** The whole history (issue #161): every account starts from nothing,
+   * so only today's values tell anything. */
+  todayOnly?: boolean
   title: string
   accounts: Account[]
   values: AccountValue[]
@@ -94,9 +101,9 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
         <thead>
           <tr>
             <th>{title}</th>
-            <th>{labelStart}</th>
+            {!todayOnly && <th>{labelStart}</th>}
             <th>{labelEnd}</th>
-            <th>{ui.reports.colChange}</th>
+            {!todayOnly && <th>{ui.reports.colChange}</th>}
           </tr>
         </thead>
         <tbody>
@@ -111,24 +118,24 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
                   {a.name}
                   {a.archived && <span className="tag">{ui.accountPage.archived}</span>}
                 </td>
-                <td className="num">{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>
+                {!todayOnly && <td className="num">{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>}
                 <td className="num">{formatCents(v!.end)}</td>
-                <td className={`num ${a.archived ? '' : d >= 0 ? 'up' : 'down'}`}>{formatCents(d, { sign: true })}</td>
+                {!todayOnly && <td className={`num ${a.archived ? '' : d >= 0 ? 'up' : 'down'}`}>{formatCents(d, { sign: true })}</td>}
               </tr>
             )
           })}
-          {note && (
+          {note && !todayOnly && (
             <tr className="note-row">
-              <td colSpan={4} className="faint">
+              <td colSpan={todayOnly ? 2 : 4} className="faint">
                 {note}
               </td>
             </tr>
           )}
           <tr className="sum-row">
             <td>{totalLabel}</td>
-            <td className="num">{formatCents(start)}</td>
+            {!todayOnly && <td className="num">{formatCents(start)}</td>}
             <td className="num">{formatCents(end)}</td>
-            <td className={`num ${end - start >= 0 ? 'up' : 'down'}`}>{formatCents(end - start, { sign: true })}</td>
+            {!todayOnly && <td className={`num ${end - start >= 0 ? 'up' : 'down'}`}>{formatCents(end - start, { sign: true })}</td>}
           </tr>
         </tbody>
       </table>
@@ -140,7 +147,7 @@ export function netWorthCSV(points: Point[]): string {
   return toCSV([[ui.reports.csvDate, ui.reports.legendTotal, ui.reports.legendCash, ui.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
 }
 
-export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void }) {
+export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void; whole?: boolean }) {
   const now = today()
   const to = period.to < now ? period.to : now
   const q = useNetWorthFull({ from: period.from, to })
@@ -155,7 +162,10 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
   if (!data) return null
   const days = daysBetween(period.from, to) + 1
   const sampling = days <= 92 ? 'day' : days <= 731 ? 'week' : 'month'
-  const startValue = data.accounts.reduce((s, a) => s + a.start, 0)
+  // The whole history (issue #161) starts from the first point, opening
+  // balances included: the day before it everything is zero.
+  const first = data.items[0]
+  const startValue = whole ? (first?.value ?? 0) : data.accounts.reduce((s, a) => s + a.start, 0)
   const endValue = data.items[data.items.length - 1]?.value ?? 0
   const change = endValue - startValue
   const bp = startValue > 0 ? Math.round((change / startValue) * 10000) : null
@@ -170,7 +180,7 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
       </p>
       <div className="rep-cards three">
         <div className="card">
-          <div className="lbl">{ui.reports.nwStart(startLabel)}</div>
+          <div className="lbl">{whole && first ? ui.reports.nwFirst(formatLong(first.date)) : ui.reports.nwStart(startLabel)}</div>
           <div className="big num">{formatCents(startValue, { currency: true })}</div>
         </div>
         <div className="card">
@@ -178,7 +188,7 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
           <div className="big num">{formatCents(endValue, { currency: true })}</div>
         </div>
         <div className="card">
-          <div className="lbl">{ui.reports.nwChange(label)}</div>
+          <div className="lbl">{whole && first ? ui.reports.nwSince(formatLong(first.date)) : ui.reports.nwChange(label)}</div>
           <div className={`big num ${change >= 0 ? 'up' : 'down'}`}>
             {formatCents(change, { sign: true, currency: true })} <span className="pct">{formatBP(bp, { sign: true })}</span>
           </div>
@@ -197,10 +207,10 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
       </div>
       <div className="acc-grid">
         <AccountsTable title={ui.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} values={data.accounts}
-          labelStart={ui.reports.colStart(startPoint)} labelEnd={isToday ? ui.reports.colEnd : ui.reports.colEndOf(to)} totalLabel={ui.reports.totalCash} />
+          labelStart={ui.reports.colStart(startPoint)} labelEnd={isToday ? ui.reports.colEnd : ui.reports.colEndOf(to)} totalLabel={ui.reports.totalCash} todayOnly={whole} />
         <AccountsTable title={ui.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} values={data.accounts}
           labelStart={ui.reports.colStart(startPoint)} labelEnd={isToday ? ui.reports.colEnd : ui.reports.colEndOf(to)} totalLabel={ui.reports.totalInvestments}
-          note={ui.reports.investNote} />
+          note={ui.reports.investNote} todayOnly={whole} />
       </div>
     </>
   )

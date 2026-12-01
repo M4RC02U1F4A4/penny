@@ -329,6 +329,8 @@ export const it = {
     nwEnd: 'Patrimonio oggi',
     nwEndOf: (label: string) => `Patrimonio a ${label}`,
     nwChange: (label: string) => `Variazione nel ${label}`,
+    nwFirst: (date: string) => `Patrimonio al ${date}`,
+    nwSince: (date: string) => `Variazione dal ${date}`,
     nwChart: 'Patrimonio netto',
     legendTotal: 'Totale',
     csvDate: 'Data',

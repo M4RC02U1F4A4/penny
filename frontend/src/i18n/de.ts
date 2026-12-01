@@ -321,6 +321,8 @@ export const de: Dict = {
     nwEnd: 'Vermögen heute',
     nwEndOf: (label: string) => `Vermögen ${label}`,
     nwChange: (label: string) => `Veränderung ${label}`,
+    nwFirst: (date: string) => `Vermögen am ${date}`,
+    nwSince: (date: string) => `Veränderung seit ${date}`,
     nwChart: 'Nettovermögen',
     legendTotal: 'Gesamt',
     csvDate: 'Datum',

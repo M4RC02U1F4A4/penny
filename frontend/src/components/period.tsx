@@ -1,29 +1,38 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Calendar, ChevronDown } from 'lucide-react'
 import { useFirstOpening } from '../api/queries'
+import { ui } from '../i18n'
 import { addMonths, cap, endOfMonth, formatMonthYear, monthName, today } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
-/** A month ("2026-11") or a year ("2026"). */
-export type PeriodValue = { kind: 'month' | 'year'; value: string }
+/** A month ("2026-11"), a year ("2026"), or, in Resoconti only, the whole
+ * history (issue #161; value ""). */
+export type PeriodValue = { kind: 'month' | 'year' | 'all'; value: string }
 
-export function periodRange(p: PeriodValue): { from: string; to: string } {
+/** The dates of a period; the whole history runs from first (the first
+ * account's opening, a year ago until it is known) to today. */
+export function periodRange(p: PeriodValue, first?: string, now = today()): { from: string; to: string } {
+  if (p.kind === 'all') return { from: first ?? addMonths(now, -12), to: now }
   if (p.kind === 'year') return { from: `${p.value}-01-01`, to: `${p.value}-12-31` }
   return { from: `${p.value}-01`, to: endOfMonth(`${p.value}-01`) }
 }
 
-/** The period before p: the month before, or the year before. */
+/** The period before p: the month before, or the year before; the whole
+ * history has none, it is itself. */
 export function previousPeriod(p: PeriodValue): PeriodValue {
+  if (p.kind === 'all') return p
   if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) - 1) }
   return { kind: 'month', value: addMonths(`${p.value}-01`, -1).slice(0, 7) }
 }
 
 /** How a period reads inside a sentence: "novembre" or "2026". */
 export function periodWord(p: PeriodValue): string {
+  if (p.kind === 'all') return ui.chartRange.labels.all!.toLowerCase()
   return p.kind === 'year' ? p.value : monthName(Number(p.value.slice(5, 7)))
 }
 
 export function periodLabel(p: PeriodValue): string {
+  if (p.kind === 'all') return ui.chartRange.labels.all!
   if (p.kind === 'year') return p.value
   return cap(formatMonthYear(p.value))
 }
@@ -66,7 +75,7 @@ export function usePeriod() {
 
 /** The "Novembre 2026" button: months of this and last year, and every year
  * from the first account's on. */
-export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange: (p: PeriodValue) => void }) {
+export function PeriodPicker({ value, onChange, withAll }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean }) {
   const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
@@ -100,6 +109,12 @@ export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange
               </button>
             ))}
           </div>
+          {withAll && (
+            <button type="button" role="menuitem" className="picker-all" aria-current={value.kind === 'all'} onClick={() => pick({ kind: 'all', value: '' })}>
+              {ui.chartRange.labels.all}
+              <small>{ui.chartRange.allHint}</small>
+            </button>
+          )}
         </div>
       )}
     </div>
