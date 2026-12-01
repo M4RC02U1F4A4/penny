@@ -497,3 +497,39 @@ func TestTransferSeriesFeeOverride(t *testing.T) {
 	alice.wantProblem(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-09-30", "fee": -1},
 		http.StatusUnprocessableEntity, codeValidationFailed)
 }
+
+// Issue #139: what each active series takes in the next 12 months.
+func TestRecurringCosts(t *testing.T) {
+	ts := newTestServer(t) // today is 30 November 2026
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	inv := alice.account("Fondo pensione", "investment", "pension", 0)
+	monthly := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -5800, "description": "Abbonamento treno", "start_date": "2026-12-01", "every_n": 1, "unit": "month"})
+	bimonthly := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -7920, "description": "Bolletta luce", "start_date": "2026-12-10", "every_n": 2, "unit": "month"})
+	yearly := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -45000, "description": "Assicurazione auto", "start_date": "2027-03-01", "every_n": 1, "unit": "year"})
+	tr := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": inv.ID, "amount": 20000, "start_date": "2026-12-15", "every_n": 1, "unit": "month"})
+	paused := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -999, "description": "Musica", "start_date": "2026-12-05", "every_n": 1, "unit": "month"})
+	alice.must(http.MethodPatch, "/recurring/"+paused.ID, map[string]any{"active": false}, http.StatusOK, nil)
+	var out struct {
+		From, To string
+		Items    []struct {
+			SeriesID    string `json:"series_id"`
+			Occurrences int    `json:"occurrences"`
+			Total       int64  `json:"total"`
+		}
+	}
+	alice.must(http.MethodGet, "/recurring/costs", nil, http.StatusOK, &out)
+	got := map[string][2]int64{}
+	for _, it := range out.Items {
+		got[it.SeriesID] = [2]int64{int64(it.Occurrences), it.Total}
+	}
+	want := map[string][2]int64{monthly.ID: {12, -69600}, bimonthly.ID: {6, -47520}, yearly.ID: {1, -45000}, tr.ID: {12, 240000}}
+	if len(got) != len(want) || out.From != "2026-11-30" || out.To != "2027-11-29" {
+		t.Fatalf("got %+v from %s to %s", got, out.From, out.To)
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("%s: %v, want %v", id, got[id], w)
+		}
+	}
+}

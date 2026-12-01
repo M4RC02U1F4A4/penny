@@ -16,6 +16,7 @@ import { AccountSelect } from './TransactionPanel'
 import { CategoryInput } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { Page, useCustomPanel } from './panels'
+import { RecurringCostsCard } from './RecurringCosts'
 import '../styles/recurring.css'
 
 
@@ -381,6 +382,7 @@ export function RecurringPage() {
         </button>
       }
     >
+      <RecurringCostsCard series={series} accounts={accounts} categories={categories} onOpen={open} />
       <section>
         <div className="rc-hd">
           <h2>{it.recurring.toConfirm}</h2>

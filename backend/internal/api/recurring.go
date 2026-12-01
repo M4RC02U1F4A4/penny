@@ -331,3 +331,35 @@ func (a *api) skipOccurrence(w http.ResponseWriter, r *http.Request, c *Caller) 
 	writeJSON(w, http.StatusOK, o)
 	return nil
 }
+
+// seriesCost is what one active series takes over the next 12 months.
+type seriesCost struct {
+	SeriesID    string `json:"series_id"`
+	Occurrences int    `json:"occurrences"`
+	Total       int64  `json:"total"`
+}
+
+// recurringCosts is what each active series takes (or brings) from today
+// over the next 12 months: its amount times its due dates (issue #139).
+func (a *api) recurringCosts(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	today := a.today()
+	_, _, day := today.YMD()
+	to := today.AddMonths(12, day).AddDays(-1)
+	srs, err := a.store.ListSeries(r.Context(), c.UserID(), today)
+	if err != nil {
+		return err
+	}
+	items := []seriesCost{}
+	for _, s := range srs {
+		if !s.Active {
+			continue
+		}
+		n := len(schedule.DueDates(s.Schedule(), today, to))
+		if n == 0 {
+			continue
+		}
+		items = append(items, seriesCost{SeriesID: s.ID, Occurrences: n, Total: int64(n) * s.Amount})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": today, "to": to, "items": items})
+	return nil
+}

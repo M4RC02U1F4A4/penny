@@ -2412,6 +2412,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recurring/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each active series takes or brings over the next 12 months, its amount times its due dates (issue */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Costs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * Format: date
+                             * @description today
+                             */
+                            from?: string;
+                            /**
+                             * Format: date
+                             * @description the day before today in a year
+                             */
+                            to?: string;
+                            items?: {
+                                series_id?: string;
+                                occurrences?: number;
+                                /** @description signed like the series' amount: negative for an expense; a transfer's is positive */
+                                total?: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recurring/{id}": {
         parameters: {
             query?: never;

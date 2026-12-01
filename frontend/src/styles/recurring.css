@@ -36,3 +36,37 @@
 .small-text { font-size: 12px; font-weight: 500; }
 .rc-del { display: flex; align-items: center; gap: 10px; }
 .rc-del small { font-size: 11px; }
+
+/* What the series cost in a year (frame 44), issue #139. */
+.rc-costs { margin-bottom: 20px; }
+.rc-costs-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.rc-costs-hd h2 { font-size: 15px; font-weight: 600; }
+.rc-costs-hd .seg button { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.rc-costs-hd { gap: 12px; }
+.rc-costs-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+.rc-costs .small-l { font-size: 13px; }
+.rc-costs .big { margin: 4px 0 2px; }
+.rc-costs h3 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.rc-costs-kv { margin-top: 16px; }
+.rc-costs-kv div { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-top: 1px solid var(--line); }
+.rc-costs-kv div:first-child { border-top: 0; }
+.rc-costs-cat { display: grid; grid-template-columns: 110px minmax(0, 1fr) 84px; gap: 10px; align-items: center; font-size: 13px; padding: 5px 0; }
+.rc-costs-cat span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-costs-cat .b { height: 8px; border-radius: 4px; background: var(--inset); }
+.rc-costs-cat .b i { display: block; height: 100%; border-radius: 4px; }
+.rc-costs-cat .num { text-align: right; }
+.rc-costs-it { display: grid; grid-template-columns: minmax(0, 1fr) 96px 104px; gap: 8px; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid var(--line);
+  background: transparent; text-align: left; font-size: 13px; color: inherit; cursor: pointer; }
+.rc-costs-it:first-of-type { border-top: 0; }
+.rc-costs-it .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-costs-it .num { text-align: right; }
+.rc-costs-note { margin-top: 14px; }
+@media (max-width: 1100px) {
+  .rc-costs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rc-costs-grid > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .rc-costs-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .rc-costs-it { grid-template-columns: minmax(0, 1fr) auto; }
+  .rc-costs-it .muted { display: none; }
+}

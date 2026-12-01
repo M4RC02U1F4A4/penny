@@ -1127,6 +1127,29 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
+  /recurring/costs:
+    get:
+      tags: [recurring]
+      summary: What each active series takes or brings over the next 12 months, its amount times its due dates (issue #139)
+      responses:
+        "200":
+          description: Costs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date, description: today }
+                  to: { type: string, format: date, description: "the day before today in a year" }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        series_id: { type: string }
+                        occurrences: { type: integer }
+                        total: { type: integer, description: "signed like the series' amount: negative for an expense; a transfer's is positive" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /recurring/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
