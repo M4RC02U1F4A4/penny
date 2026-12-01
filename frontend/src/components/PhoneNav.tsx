@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode, type RefObject, type TouchEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
@@ -48,14 +48,18 @@ const SWIPE_CLOSE_PX = 80
 
 /** Drag a sheet down to close it, as its handle promises: from anywhere on
  * it while it is scrolled to the top, so a drag inside a long list scrolls
- * the list first. Let go short of the threshold and it springs back. */
-export function useSwipeDown(onClose: () => void) {
+ * the list first. Let go short of the threshold and it springs back. A
+ * panel (issue #162) scrolls in its body, given as scroller; a drag that
+ * starts on a field is the field's. */
+export function useSwipeDown(onClose: () => void, scroller?: RefObject<HTMLElement | null>) {
   const start = useRef<number | null>(null)
   const [dy, setDy] = useState(0)
   return {
     style: dy > 0 ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined,
     onTouchStart(e: TouchEvent<HTMLElement>) {
-      start.current = e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null
+      const onField = e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable="true"]')
+      const top = (scroller?.current ?? e.currentTarget).scrollTop <= 0
+      start.current = top && !onField ? e.touches[0]!.clientY : null
     },
     onTouchMove(e: TouchEvent<HTMLElement>) {
       if (start.current === null) return

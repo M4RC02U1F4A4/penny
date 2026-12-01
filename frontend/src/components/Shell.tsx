@@ -1,7 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
-import { useLogout } from './PhoneNav'
+import { useLogout, useSwipeDown } from './PhoneNav'
+import { usePhone } from '../lib/usePhone'
 import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { ui } from '../i18n'
@@ -184,8 +185,14 @@ export function Panel({ title, icon, onClose, children, footer }: {
   children: ReactNode
   footer?: ReactNode
 }) {
+  // On a phone a panel takes the screen and, like the Altro sheet, closes
+  // by dragging it down (issue #162).
+  const phone = usePhone()
+  const body = useRef<HTMLDivElement>(null)
+  const swipe = useSwipeDown(onClose, body)
   return (
-    <section className="panel" aria-label={typeof title === 'string' ? title : undefined}>
+    <section className="panel" aria-label={typeof title === 'string' ? title : undefined} {...(phone ? { ...swipe, onTouchCancel: swipe.onTouchEnd } : {})}>
+      {phone && <div className="sheet-handle panel-handle" aria-hidden />}
       <div className="panel-hd">
         {icon}
         <h2>{title}</h2>
@@ -193,7 +200,9 @@ export function Panel({ title, icon, onClose, children, footer }: {
           <X />
         </button>
       </div>
-      <div className="panel-body">{children}</div>
+      <div className="panel-body" ref={body}>
+        {children}
+      </div>
       {footer && <div className="panel-ft">{footer}</div>}
     </section>
   )

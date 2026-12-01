@@ -189,3 +189,10 @@
   .val-row > .num:not(.strong) { grid-area: diff; font-size: 12px; }
   .val-row > .icon-btn { grid-area: del; }
 }
+
+/* A panel can be dragged down to close (issue #162): its handle sits in
+   the safe area's margin, above the header. */
+@media (max-width: 760px) {
+  .panel { transition: transform 0.2s ease; }
+  .panel-handle { position: absolute; top: calc(6px + var(--safe-top) - 4px); left: 50%; transform: translateX(-50%); margin: 0; z-index: 1; }
+}
