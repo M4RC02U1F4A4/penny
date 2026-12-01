@@ -163,7 +163,8 @@ func Budgets(d Data, defs []BudgetDef, due []Due, month, today civil.Date) []Bud
 		cur := def.Start
 		for {
 			a := def.amountAt(cur)
-			if !def.Carry || a.ResetCarry {
+			// A reset zeroes the carry into the period of its own entry only.
+			if !def.Carry || (a.ResetCarry && a.From == cur) {
 				carry = 0
 			}
 			s.Amount, s.CarryIn, s.Available, s.Spent = a.Amount, carry, a.Amount+carry, spent[cur]

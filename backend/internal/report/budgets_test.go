@@ -198,3 +198,17 @@ func TestBudgetPeriodOf(t *testing.T) {
 		t.Error("IsPeriodStart")
 	}
 }
+
+// A reset zeroes the carry into its own period only: the next period
+// carries again (final review, finding 1).
+func TestBudgetResetIsForItsPeriodOnly(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-12-10", -30000, "spesa")
+	def := monthly("cibo", "2026-11-01", true,
+		BudgetAmount{From: d("2026-11-01"), Amount: 40000},
+		BudgetAmount{From: d("2026-12-01"), Amount: 40000, ResetCarry: true})
+	jan := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2027-01-01"), d("2027-01-18")))
+	if jan.CarryIn != 10000 {
+		t.Errorf("January carries %d, want 10000", jan.CarryIn)
+	}
+}
