@@ -203,7 +203,7 @@ func TestAdminCreatesAndResetsUsers(t *testing.T) {
 		if _, ok := u["password_hash"]; ok {
 			t.Fatal("hash in the list")
 		}
-		if len(u) != 8 {
+		if len(u) != 9 {
 			t.Fatalf("user carries more than the account: %v", u)
 		}
 	}
@@ -409,5 +409,33 @@ func TestAuthConfigGivesTimeZone(t *testing.T) {
 	ts.browser().must(http.MethodGet, "/auth/config", nil, http.StatusOK, &cfg)
 	if cfg.TimeZone != ts.api.cfg.Location.String() || cfg.TimeZone == "" {
 		t.Fatalf("%+v", cfg)
+	}
+}
+
+// Each user picks the interface language; it is saved on the account, read
+// back from /me, and null leaves the choice to the browser (issue #154).
+func TestMeLanguage(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	var me store.User
+	alice.must(http.MethodGet, "/me", nil, http.StatusOK, &me)
+	if me.Language != nil {
+		t.Fatalf("new user language %v", *me.Language)
+	}
+	alice.must(http.MethodPatch, "/me", map[string]any{"language": "de"}, http.StatusOK, &me)
+	if me.Language == nil || *me.Language != "de" {
+		t.Fatalf("patched %+v", me)
+	}
+	alice.must(http.MethodGet, "/me", nil, http.StatusOK, &me)
+	if me.Language == nil || *me.Language != "de" {
+		t.Fatalf("read back %+v", me)
+	}
+	p := alice.wantProblem(http.MethodPatch, "/me", map[string]any{"language": "pt"}, http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 1 || p.Errors[0].Field != "language" || p.Errors[0].Code != "invalid" {
+		t.Fatalf("%+v", p.Errors)
+	}
+	alice.must(http.MethodPatch, "/me", map[string]any{"language": nil}, http.StatusOK, &me)
+	if me.Language != nil {
+		t.Fatalf("cleared %+v", me)
 	}
 }

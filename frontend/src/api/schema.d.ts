@@ -302,7 +302,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Change display name or email (session only) */
+        /** Change display name, email or interface language (session only) */
         patch: {
             parameters: {
                 query?: never;
@@ -314,12 +314,18 @@ export interface paths {
                 content: {
                     /**
                      * @example {
-                     *       "display_name": "Alice"
+                     *       "display_name": "Alice",
+                     *       "language": "en"
                      *     }
                      */
                     "application/json": {
                         display_name?: string;
                         email?: string;
+                        /**
+                         * @description the interface language; null leaves it to the browser (another value is `invalid`)
+                         * @enum {string|null}
+                         */
+                        language?: "it" | "en" | "fr" | "es" | "de" | null;
                     };
                 };
             };
@@ -3549,6 +3555,11 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             last_login_at: string | null;
+            /**
+             * @description the interface language the user chose; null for the browser's
+             * @enum {string|null}
+             */
+            language: "it" | "en" | "fr" | "es" | "de" | null;
         };
         NewUser: {
             username: string;
@@ -4339,7 +4350,8 @@ export interface components {
                  *       "role": "admin",
                  *       "disabled": false,
                  *       "created_at": "2026-11-30T10:00:00Z",
-                 *       "last_login_at": null
+                 *       "last_login_at": null,
+                 *       "language": null
                  *     }
                  */
                 "application/json": components["schemas"]["User"];

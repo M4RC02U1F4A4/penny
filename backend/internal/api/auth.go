@@ -229,9 +229,13 @@ func (a *api) getMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 }
 
 type mePatch struct {
-	DisplayName *string `json:"display_name"`
-	Email       *string `json:"email"`
+	DisplayName *string          `json:"display_name"`
+	Email       *string          `json:"email"`
+	Language    optional[string] `json:"language"`
 }
+
+// languages are the interface languages a user can choose (issue #154).
+var languages = map[string]bool{"it": true, "en": true, "fr": true, "es": true, "de": true}
 
 func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	var b mePatch
@@ -239,10 +243,15 @@ func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 		return err
 	}
 	b.DisplayName, b.Email = trimPtr(b.DisplayName), trimPtr(b.Email)
-	if fs := checkProfile(b.DisplayName, b.Email); len(fs) > 0 {
+	fs := checkProfile(b.DisplayName, b.Email)
+	if b.Language.Set && b.Language.Value != nil && !languages[*b.Language.Value] {
+		fs = append(fs, field("language", "invalid"))
+	}
+	if len(fs) > 0 {
 		return invalid(fs...)
 	}
-	u, err := a.store.UpdateUser(r.Context(), c.UserID(), store.UserPatch{DisplayName: b.DisplayName, Email: b.Email})
+	u, err := a.store.UpdateUser(r.Context(), c.UserID(), store.UserPatch{DisplayName: b.DisplayName, Email: b.Email,
+		SetLanguage: b.Language.Set, Language: b.Language.Value})
 	if err != nil {
 		return err
 	}

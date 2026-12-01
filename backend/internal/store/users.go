@@ -16,14 +16,17 @@ const (
 // User is an account holder of the installation. The password hash never
 // leaves the store's callers through JSON.
 type User struct {
-	ID           string  `json:"id"`
-	Username     string  `json:"username"`
-	DisplayName  string  `json:"display_name"`
-	Email        string  `json:"email"`
-	Role         string  `json:"role"`
-	Disabled     bool    `json:"disabled"`
-	CreatedAt    string  `json:"created_at"`
-	LastLoginAt  *string `json:"last_login_at"`
+	ID          string  `json:"id"`
+	Username    string  `json:"username"`
+	DisplayName string  `json:"display_name"`
+	Email       string  `json:"email"`
+	Role        string  `json:"role"`
+	Disabled    bool    `json:"disabled"`
+	CreatedAt   string  `json:"created_at"`
+	LastLoginAt *string `json:"last_login_at"`
+	// Language is the interface language the user chose, or null for the
+	// browser's (issue #154).
+	Language     *string `json:"language"`
 	PasswordHash string  `json:"-"`
 }
 
@@ -37,15 +40,15 @@ type NewUser struct {
 }
 
 // userColumns are read from the users table under the alias u.
-const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash`
+const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash, u.language`
 
 // scanUser reads userColumns, then into more the columns that follow them
 // in a join.
 func scanUser(row scanner, more ...any) (User, error) {
 	var u User
 	var disabled int
-	var last sql.NullString
-	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash}, more...)...)
+	var last, lang sql.NullString
+	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash, &lang}, more...)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -54,6 +57,7 @@ func scanUser(row scanner, more ...any) (User, error) {
 	}
 	u.Disabled = disabled == 1
 	u.LastLoginAt = strPtr(last)
+	u.Language = strPtr(lang)
 	return u, nil
 }
 
@@ -197,6 +201,9 @@ type UserPatch struct {
 	Role         *string
 	Disabled     *bool
 	PasswordHash *string
+	// SetLanguage applies Language, which may be nil.
+	SetLanguage bool
+	Language    *string
 }
 
 // UpdateUser applies p. Leaving the installation without an active
@@ -231,8 +238,11 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p UserPatch) (User, e
 		if p.PasswordHash != nil {
 			cur.PasswordHash = *p.PasswordHash
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = $1, email = $2, role = $3, disabled = $4, password_hash = $5 WHERE id = $6`,
-			cur.DisplayName, cur.Email, cur.Role, b2i(cur.Disabled), cur.PasswordHash, id); err != nil {
+		if p.SetLanguage {
+			cur.Language = p.Language
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = $1, email = $2, role = $3, disabled = $4, password_hash = $5, language = $6 WHERE id = $7`,
+			cur.DisplayName, cur.Email, cur.Role, b2i(cur.Disabled), cur.PasswordHash, cur.Language, id); err != nil {
 			return err
 		}
 		if (p.Disabled != nil && *p.Disabled) || p.PasswordHash != nil {
