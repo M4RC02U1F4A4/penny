@@ -146,3 +146,39 @@ func TestSplitReplacesOnlyAPlainExpense(t *testing.T) {
 			http.StatusUnprocessableEntity, "split_replaces_invalid")
 	}
 }
+
+// Editing a split keeps the ids of the parts that stay (issue #148): parts
+// are matched by position, only added or removed ones are inserted or
+// deleted, and a replaced recurring payment stays on the first part.
+func TestSplitEditKeepsPartIDs(t *testing.T) {
+	ts, alice, card, cats := splitWorld(t)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": card.ID, "amount": -5800, "description": "Abbonamento", "start_date": "2026-11-30"})
+	posted := alice.list("account=" + card.ID + "&q=Abbonamento").Items[0]
+	sp := alice.split(map[string]any{"replaces": posted.ID, "account_id": card.ID, "date": "2026-11-30",
+		"parts": []map[string]any{{"category_id": cats["svago"], "amount": -5000}, {"category_id": cats["casa"], "amount": -800}}})
+	var got store.Split
+	alice.must(http.MethodPatch, "/splits/"+sp.ID, map[string]any{"note": "condiviso"}, http.StatusOK, &got)
+	if len(got.PartIDs) != 2 || got.PartIDs[0] != sp.PartIDs[0] || got.PartIDs[1] != sp.PartIDs[1] {
+		t.Fatalf("note edit changed ids: %v → %v", sp.PartIDs, got.PartIDs)
+	}
+	three := []map[string]any{{"category_id": cats["svago"], "amount": -4000}, {"category_id": cats["casa"], "amount": -800}, {"category_id": cats["spesa"], "amount": -1000}}
+	alice.must(http.MethodPatch, "/splits/"+sp.ID, map[string]any{"parts": three}, http.StatusOK, &got)
+	if len(got.PartIDs) != 3 || got.PartIDs[0] != sp.PartIDs[0] || got.PartIDs[1] != sp.PartIDs[1] || got.Amount != -5800 {
+		t.Fatalf("added part: %v → %+v", sp.PartIDs, got)
+	}
+	var part store.Transaction
+	alice.must(http.MethodGet, "/transactions/"+sp.PartIDs[0], nil, http.StatusOK, &part)
+	if part.Amount != -4000 || part.Note != "condiviso" {
+		t.Fatalf("first part %+v", part)
+	}
+	alice.must(http.MethodPatch, "/splits/"+sp.ID, map[string]any{"parts": three[:2]}, http.StatusOK, &got)
+	if len(got.PartIDs) != 2 || got.PartIDs[0] != sp.PartIDs[0] || got.PartIDs[1] != sp.PartIDs[1] {
+		t.Fatalf("removed part: %v → %v", sp.PartIDs, got.PartIDs)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE split_id = $1`, sp.ID); n != 2 {
+		t.Fatalf("%d parts stored", n)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM occurrences WHERE series_id = $1 AND transaction_id = $2`, s.ID, sp.PartIDs[0]); n != 1 {
+		t.Fatalf("occurrence lost")
+	}
+}

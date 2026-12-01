@@ -870,7 +870,7 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [splits]
-      summary: Change a split as a whole; parts, when given, replace the old ones
+      summary: Change a split as a whole; parts, when given, replace the old ones by position, so a part that stays keeps its id
       requestBody:
         required: true
         content:

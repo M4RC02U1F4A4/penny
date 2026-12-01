@@ -163,8 +163,9 @@ func attachSplits(ctx context.Context, q querier, userID string, items []Transac
 	return nil
 }
 
-// writeSplit checks a split and writes it with its parts, replacing the
-// parts of an existing one.
+// writeSplit checks a split and writes it with its parts; on an existing
+// one the parts are matched by position, and only added or removed ones are
+// inserted or deleted.
 func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, in SplitInput, create bool) error {
 	var occurrence *string
 	if in.Replaces != "" {
@@ -241,12 +242,24 @@ func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, i
 		merchant = &mid
 	}
 	now := s.stamp()
+	// The parts already stored, by position: an edit updates them in place,
+	// so the ids of the parts that stay do not change (issue #148).
+	var kept []string
 	if create {
 		_, err = tx.ExecContext(ctx, `INSERT INTO splits (id, user_id, account_id, date, description, merchant_id, note, event_id, external_id, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`, id, userID, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID, in.ExternalID, now)
 	} else {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND split_id = $2`, userID, id); err != nil {
+		kept, err = queryAll(ctx, tx, scanString, `SELECT id FROM transactions WHERE user_id = $1 AND split_id = $2 ORDER BY split_position`, userID, id)
+		if err != nil {
 			return err
+		}
+		if len(kept) > len(in.Parts) {
+			for _, pid := range kept[len(in.Parts):] {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND id = $2`, userID, pid); err != nil {
+					return err
+				}
+			}
+			kept = kept[:len(in.Parts)]
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE splits SET account_id = $1, date = $2, description = $3, merchant_id = $4, note = $5, event_id = $6,
 			external_id = $7, updated_at = $8 WHERE id = $9 AND user_id = $10`, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID,
@@ -256,6 +269,14 @@ func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, i
 		return duplicateExternal(err, "splits")
 	}
 	for i, p := range in.Parts {
+		if i < len(kept) {
+			if _, err := tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
+				merchant_id = $6, note = $7, event_id = $8, updated_at = $9 WHERE user_id = $10 AND id = $11`,
+				in.AccountID, in.Date, p.Amount, in.Description, p.CategoryID, merchant, in.Note, in.EventID, now, userID, kept[i]); err != nil {
+				return err
+			}
+			continue
+		}
 		pid := NewID()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
 			note, event_id, split_id, split_position, needs_review, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0, $13, $13)`,

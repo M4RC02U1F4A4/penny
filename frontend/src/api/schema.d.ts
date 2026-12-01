@@ -1844,7 +1844,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Change a split as a whole; parts, when given, replace the old ones */
+        /** Change a split as a whole; parts, when given, replace the old ones by position, so a part that stays keeps its id */
         patch: {
             parameters: {
                 query?: never;
