@@ -220,3 +220,33 @@ func TestBudgetsRoundTrip(t *testing.T) {
 		t.Fatalf("round trip differs:\n%s\n%s", x, y)
 	}
 }
+
+// Issue #138: a suggestion for a new budget, and the history of one.
+func TestBudgetSuggestionAndHistory(t *testing.T) {
+	ts := newTestServer(t) // today is 30 November 2026
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cibo := alice.category("Cibo", "")
+	for _, m := range []string{"05", "06", "07", "08", "09", "10"} {
+		alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-" + m + "-10", "amount": -41000, "category_id": cibo.ID})
+	}
+	var sug struct {
+		Suggestion *report.Suggestion `json:"suggestion"`
+	}
+	alice.must(http.MethodGet, "/reports/budgets/suggestion?category="+cibo.ID+"&period=month", nil, http.StatusOK, &sug)
+	if sug.Suggestion == nil || sug.Suggestion.Average != 41000 || sug.Suggestion.Suggested != 41000 || len(sug.Suggestion.Periods) != 6 {
+		t.Fatalf("suggestion %+v", sug.Suggestion)
+	}
+	alice.wantProblem(http.MethodGet, "/reports/budgets/suggestion?category="+cibo.ID+"&period=week", nil, http.StatusUnprocessableEntity, codeValidationFailed)
+	alice.wantProblem(http.MethodGet, "/reports/budgets/suggestion?category=nope&period=month", nil, http.StatusNotFound, codeNotFound)
+	b := alice.budget(monthlyBody(cibo.ID, "2026-09-01", 40000))
+	var hist struct{ Items []report.BudgetStatus }
+	alice.must(http.MethodGet, "/budgets/"+b.ID+"/history", nil, http.StatusOK, &hist)
+	if len(hist.Items) != 3 || hist.Items[0].From.String() != "2026-09-01" || hist.Items[1].CarryIn != -1000 {
+		t.Fatalf("history %+v", hist.Items)
+	}
+	alice.must(http.MethodGet, "/budgets/"+b.ID+"/history?periods=1", nil, http.StatusOK, &hist)
+	if len(hist.Items) != 1 || hist.Items[0].From.String() != "2026-11-01" {
+		t.Fatalf("one period %+v", hist.Items)
+	}
+}

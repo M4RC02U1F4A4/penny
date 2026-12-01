@@ -218,3 +218,90 @@ func divRound(a, b int64) int64 {
 	}
 	return q
 }
+
+// PeriodSpent is what a category spent over one period.
+type PeriodSpent struct {
+	From  civil.Date `json:"from"`
+	To    civil.Date `json:"to"`
+	Spent int64      `json:"spent"`
+}
+
+// Suggestion is the amount a new budget could start from (issue #138):
+// the average of the last complete periods, rounded to 10 €.
+type Suggestion struct {
+	Periods   []PeriodSpent `json:"periods"`
+	Average   int64         `json:"average"`
+	Min       int64         `json:"min"`
+	Max       int64         `json:"max"`
+	Suggested int64         `json:"suggested"`
+}
+
+// suggestionPeriods is how many past periods a suggestion looks at.
+var suggestionPeriods = map[string]int{BudgetMonth: 6, BudgetQuarter: 4, BudgetYear: 2}
+
+// BudgetSuggestion averages what a category (with its subcategories, net
+// of refunds) spent in the periods before the one containing today; nil
+// for a custom period or a category that spent nothing in them.
+func BudgetSuggestion(d Data, categoryID, period string, today civil.Date) *Suggestion {
+	n, ok := suggestionPeriods[period]
+	if !ok {
+		return nil
+	}
+	ps := make([]PeriodSpent, n)
+	start := periodOf(period, today).From
+	for i := n - 1; i >= 0; i-- {
+		p := periodOf(period, start.AddDays(-1))
+		ps[i] = PeriodSpent{From: p.From, To: p.To}
+		start = p.From
+	}
+	counts := d.counter()
+	t := newTree(d.Categories)
+	found := false
+	for _, tx := range d.Transactions {
+		if tx.CategoryID == nil || (*tx.CategoryID != categoryID && t.parent[*tx.CategoryID] != categoryID) || !counts(tx) {
+			continue
+		}
+		for i := range ps {
+			if tx.Date >= ps[i].From && tx.Date <= ps[i].To {
+				ps[i].Spent -= tx.Amount
+				found = true
+			}
+		}
+	}
+	if !found {
+		return nil
+	}
+	s := &Suggestion{Periods: ps, Min: ps[0].Spent, Max: ps[0].Spent}
+	var sum int64
+	for _, p := range ps {
+		sum += p.Spent
+		s.Min, s.Max = min(s.Min, p.Spent), max(s.Max, p.Spent)
+	}
+	s.Average = divRound(sum, int64(n))
+	s.Suggested = max(0, divRound(s.Average, 1000)*1000)
+	return s
+}
+
+// BudgetHistory is the budget's periods up to the one containing today
+// (or the last before it was archived, or its only one when custom), the
+// last n of them, oldest first (issue #138).
+func BudgetHistory(d Data, def BudgetDef, due []Due, today civil.Date, n int) []BudgetStatus {
+	if def.Period == BudgetCustom {
+		return Budgets(d, []BudgetDef{def}, due, civil.StartOfMonth(def.Start), today)
+	}
+	var starts []civil.Date
+	for p := def.Start; p <= today; p = periodOf(def.Period, p).To.AddDays(1) {
+		if _, ok := BudgetPeriod(def, p); !ok {
+			break
+		}
+		starts = append(starts, p)
+	}
+	if len(starts) > n {
+		starts = starts[len(starts)-n:]
+	}
+	out := []BudgetStatus{}
+	for _, p := range starts {
+		out = append(out, Budgets(d, []BudgetDef{def}, due, p, today)...)
+	}
+	return out
+}

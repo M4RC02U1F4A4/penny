@@ -74,6 +74,7 @@ var crossUserCases = map[string]struct {
 	"POST /occurrences/{id}/skip":      {"occurrence", nil},
 	"PATCH /budgets/{id}":              {"budget", map[string]any{"carry": false}},
 	"DELETE /budgets/{id}":             {"budget", nil},
+	"GET /budgets/{id}/history":        {"budget", nil},
 	"GET /events/{id}":                 {"event", nil},
 	"PATCH /events/{id}":               {"event", map[string]any{"amount": 1}},
 	"DELETE /events/{id}":              {"event", nil},

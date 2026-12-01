@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -164,5 +165,60 @@ func (a *api) reportBudgets(w http.ResponseWriter, r *http.Request, c *Caller) e
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"month": month, "items": report.Budgets(d, defs, due, month, today)})
+	return nil
+}
+
+// reportBudgetSuggestion proposes the amount of a new budget (issue #138):
+// ?category= and ?period= (month, quarter or year).
+func (a *api) reportBudgetSuggestion(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	q := r.URL.Query()
+	period := q.Get("period")
+	if period != report.BudgetMonth && period != report.BudgetQuarter && period != report.BudgetYear {
+		return invalid(field("period", "invalid"))
+	}
+	if _, err := a.store.GetCategory(r.Context(), c.UserID(), q.Get("category")); err != nil {
+		return err
+	}
+	today := a.today()
+	d, err := a.reportData(r, c, today)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suggestion": report.BudgetSuggestion(d, q.Get("category"), period, today)})
+	return nil
+}
+
+// maxHistory bounds ?periods of a budget's history.
+const maxHistory = 120
+
+// budgetHistory is a budget's last periods, oldest first (?periods, 12 by
+// default; issue #138).
+func (a *api) budgetHistory(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	n := 12
+	if v := r.URL.Query().Get("periods"); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > maxHistory {
+			return invalid(field("periods", "invalid"))
+		}
+		n = p
+	}
+	b, err := a.store.GetBudget(r.Context(), c.UserID(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	today := a.today()
+	_, due, err := a.store.LoadBudgets(r.Context(), c.UserID(), today)
+	if err != nil {
+		return err
+	}
+	to := civil.EndOfYear(today)
+	if b.End != nil && *b.End > to {
+		to = *b.End
+	}
+	d, err := a.reportData(r, c, to)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": report.BudgetHistory(d, b.Def(), due, today, n)})
 	return nil
 }

@@ -212,3 +212,41 @@ func TestBudgetResetIsForItsPeriodOnly(t *testing.T) {
 		t.Errorf("January carries %d, want 10000", jan.CarryIn)
 	}
 }
+
+// Issue #138: the suggestion averages the last complete periods before the
+// current one, net of refunds and with subcategories, rounded to 10 €.
+func TestBudgetSuggestion(t *testing.T) {
+	b := newBook()
+	for _, m := range []string{"06", "07", "08", "09", "10", "11"} {
+		b.tx("corrente", "2026-"+m+"-10", -40000, "spesa")
+	}
+	b.tx("carta", "2026-11-12", -1230, "ristoranti")
+	b.tx("carta", "2026-11-13", 500, "ristoranti")  // a refund lowers it
+	b.tx("corrente", "2026-12-05", -99900, "spesa") // the current month is left out
+	b.tx("corrente", "2026-05-05", -99900, "spesa") // seven months ago: out
+	s := BudgetSuggestion(b.Data, "cibo", BudgetMonth, d("2026-12-18"))
+	if s == nil || len(s.Periods) != 6 || s.Periods[0].From != d("2026-06-01") || s.Periods[5].Spent != 40730 ||
+		s.Average != 40122 || s.Min != 40000 || s.Max != 40730 || s.Suggested != 40000 {
+		t.Fatalf("got %+v", s)
+	}
+	if s := BudgetSuggestion(b.Data, "abbonamenti", BudgetMonth, d("2026-12-18")); s != nil {
+		t.Errorf("nothing spent, got %+v", s)
+	}
+	q := BudgetSuggestion(b.Data, "cibo", BudgetQuarter, d("2026-12-18"))
+	if q == nil || len(q.Periods) != 4 || q.Periods[0].From != d("2025-10-01") || q.Periods[3].To != d("2026-09-30") {
+		t.Fatalf("quarters %+v", q)
+	}
+}
+
+// Issue #138: the history is the budget's periods up to the current one,
+// the last n of them, oldest first, with their carry.
+func TestBudgetHistory(t *testing.T) {
+	b := carryBook() // October 340 €, November 490 € on a 400 € budget
+	h := BudgetHistory(b.Data, monthly("cibo", "2026-10-01", true), nil, d("2026-12-18"), 12)
+	if len(h) != 3 || h[0].From != d("2026-10-01") || h[1].CarryIn != 6000 || h[2].CarryIn != -3000 || h[2].Status == BudgetClosed {
+		t.Fatalf("got %+v", h)
+	}
+	if h := BudgetHistory(b.Data, monthly("cibo", "2026-10-01", true), nil, d("2026-12-18"), 2); len(h) != 2 || h[0].From != d("2026-11-01") {
+		t.Fatalf("last two %+v", h)
+	}
+}

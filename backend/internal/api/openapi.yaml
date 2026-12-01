@@ -985,6 +985,25 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
+  /budgets/{id}/history:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [budgets]
+      summary: The budget's last periods up to the current one, oldest first (issue #138)
+      parameters:
+        - { name: periods, in: query, schema: { type: integer, minimum: 1, maximum: 120, default: 12 } }
+      responses:
+        "200":
+          description: Budget statuses, one per period
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/BudgetStatus" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /events:
     get:
       tags: [events]
@@ -1424,6 +1443,44 @@ paths:
                   month: { type: string, format: date }
                   items: { type: array, items: { $ref: "#/components/schemas/BudgetStatus" } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /reports/budgets/suggestion:
+    get:
+      tags: [reports, budgets]
+      summary: "The amount a new budget could start from, after what the category spent in the last 6 months, 4 quarters or 2 years"
+      description: |
+        Spent is counted as a budget's (the category and its subcategories,
+        net of refunds), in the complete periods before the one containing
+        today. suggested is the average rounded to 10 €. The suggestion is
+        null when the category spent nothing in those periods.
+      parameters:
+        - { name: category, in: query, required: true, schema: { type: string } }
+        - { name: period, in: query, required: true, schema: { type: string, enum: [month, quarter, year] } }
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggestion:
+                    type: [object, "null"]
+                    properties:
+                      periods:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            from: { type: string, format: date }
+                            to: { type: string, format: date }
+                            spent: { type: integer }
+                      average: { type: integer }
+                      min: { type: integer }
+                      max: { type: integer }
+                      suggested: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /reports/investments:
     get:

@@ -72,6 +72,7 @@ func (a *api) registerRoutes() {
 	a.handle(post, "/budgets", Data, a.createBudget)
 	a.handle(patch, "/budgets/{id}", Data, a.patchBudget)
 	a.handle(delete, "/budgets/{id}", Data, a.deleteBudget)
+	a.handle(get, "/budgets/{id}/history", Data, a.budgetHistory)
 
 	a.handle(get, "/events", Data, a.listEvents)
 	a.handle(post, "/events", Data, a.createEvent)
@@ -96,6 +97,7 @@ func (a *api) registerRoutes() {
 	a.handle(get, "/reports/net-worth", Data, a.reportNetWorth)
 	a.handle(get, "/reports/investments", Data, a.reportInvestments)
 	a.handle(get, "/reports/budgets", Data, a.reportBudgets)
+	a.handle(get, "/reports/budgets/suggestion", Data, a.reportBudgetSuggestion)
 
 	a.handle(get, "/export", Data, a.export)
 	a.handle(post, "/import", Data, a.importDoc)

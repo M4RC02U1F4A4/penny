@@ -165,6 +165,30 @@ export const useBudgetReport = (month?: string) =>
     queryFn: () => get<{ month: string; items: BudgetStatus[] }>('/reports/budgets' + qs({ month })).then((r) => r.items),
   })
 
+export interface BudgetSuggestion {
+  periods: { from: string; to: string; spent: number }[]
+  average: number
+  min: number
+  max: number
+  suggested: number
+}
+
+/** What a category spent in the last periods, for a new budget (issue #138). */
+export const useBudgetSuggestion = (category: string, period: string) =>
+  useQuery({
+    queryKey: ['reports', 'budget-suggestion', category, period],
+    enabled: !!category && period !== 'custom',
+    queryFn: () => get<{ suggestion: BudgetSuggestion | null }>('/reports/budgets/suggestion' + qs({ category, period })).then((r) => r.suggestion),
+  })
+
+/** A budget's last periods, oldest first (issue #138). */
+export const useBudgetHistory = (id: string | undefined) =>
+  useQuery({
+    queryKey: ['reports', 'budget-history', id],
+    enabled: !!id,
+    queryFn: () => get<{ items: BudgetStatus[] }>(`/budgets/${id}/history`).then((r) => r.items),
+  })
+
 export const useEvents = (archived = false) =>
   useQuery({ queryKey: ['events', archived], queryFn: () => get<{ items: BudgetEvent[] }>('/events' + qs({ archived })).then((r) => r.items) })
 

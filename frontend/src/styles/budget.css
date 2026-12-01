@@ -188,3 +188,31 @@
   .ov-bud-counts b { margin-left: 2px; font-size: 15px; }
   .ov-bud-rows .bud-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* Suggested amount and history (frame 43), issue #138. */
+.bud-sug { border-radius: 10px; background: color-mix(in srgb, var(--blue) 7%, var(--container)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 22%, var(--container));
+  padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; font-size: 13px; }
+.bud-sug b { font-weight: 500; }
+.bud-sug small { grid-column: 1 / 2; font-size: 12px; color: var(--s); }
+.bud-sug-use { grid-row: 1 / 3; grid-column: 2; height: 30px; font-size: 13px; }
+.bud-sug-bars { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 4px; height: 30px; margin-top: 4px; }
+.bud-sug-bars i { flex: 1; display: block; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--blue) 35%, var(--container)); }
+.bud-hist-box { display: flex; flex-direction: column; gap: 8px; }
+.bud-hist-leg { display: flex; gap: 14px; font-size: 12px; color: var(--s); flex-wrap: wrap; }
+.bud-hist-leg span { display: flex; align-items: center; gap: 6px; }
+.bud-hist-leg i { display: block; width: 10px; height: 10px; border-radius: 2px; }
+.bud-hist-leg i.av { border: 1.5px dashed var(--t); border-bottom: 0; }
+.bud-hist-leg i.sp { background: var(--p); }
+.bud-hist-leg i.sp.over { background: var(--red); }
+.bud-hist-bars { height: 130px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--line); }
+.bud-hist-bars .m { flex: 1; height: 100%; position: relative; display: flex; align-items: flex-end; justify-content: center; }
+.bud-hist-bars .av { position: absolute; left: 1px; right: 1px; bottom: 0; border: 1.5px dashed var(--t); border-bottom: 0; border-radius: 3px 3px 0 0; }
+.bud-hist-bars .sp { width: 60%; background: var(--p); border-radius: 3px 3px 0 0; position: relative; z-index: 1; }
+.bud-hist-bars .sp.over { background: var(--red); }
+.bud-hist-bars .sp.now { opacity: 0.45; }
+.bud-hist-labels { display: flex; gap: 6px; font-size: 11px; color: var(--t); margin-top: -4px; }
+.bud-hist-labels span { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; }
+.bud-hist-tbl { font-size: 12.5px; }
+.bud-hist-tbl > div { display: grid; grid-template-columns: 1fr 86px 86px 80px; padding: 5px 0; border-top: 1px solid var(--line); }
+.bud-hist-tbl > div > span:not(:first-child) { text-align: right; }
+.bud-hist-tbl .h { border-top: 0; color: var(--t); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }

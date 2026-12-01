@@ -2073,6 +2073,53 @@ export interface paths {
         };
         trace?: never;
     };
+    "/budgets/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** The budget's last periods up to the current one, oldest first (issue */
+        get: {
+            parameters: {
+                query?: {
+                    periods?: number;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Budget statuses, one per period */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["BudgetStatus"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -2963,6 +3010,68 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/budgets/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The amount a new budget could start from, after what the category spent in the last 6 months, 4 quarters or 2 years
+         * @description Spent is counted as a budget's (the category and its subcategories,
+         *     net of refunds), in the complete periods before the one containing
+         *     today. suggested is the average rounded to 10 €. The suggestion is
+         *     null when the category spent nothing in those periods.
+         */
+        get: {
+            parameters: {
+                query: {
+                    category: string;
+                    period: "month" | "quarter" | "year";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The suggestion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            suggestion?: {
+                                periods?: {
+                                    /** Format: date */
+                                    from?: string;
+                                    /** Format: date */
+                                    to?: string;
+                                    spent?: number;
+                                }[];
+                                average?: number;
+                                min?: number;
+                                max?: number;
+                                suggested?: number;
+                            } | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
                 422: components["responses"]["Problem"];
             };
         };

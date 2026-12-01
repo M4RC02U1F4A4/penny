@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal'
 import { fieldText, formErrorText, it } from '../i18n/it'
 import { nextPeriodStart, periodStartOf, withAmount, type Amount, type BudgetPeriod } from '../lib/budgets'
 import { MONTHS, parse, shortMonth, today } from '../lib/dates'
+import { BudgetHistoryChart, BudgetSuggestionBox } from './BudgetInsights'
 import { formatCents, parseEuro } from '../lib/money'
 
 const PERIODS: BudgetPeriod[] = ['month', 'quarter', 'year', 'custom']
@@ -111,6 +112,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         }
       >
         {general && <div className="form-error">{general}</div>}
+        {budget && budget.period !== 'custom' && <BudgetHistoryChart id={budget.id} period={budget.period} />}
         {budget ? (
           <div className="row2">
             <div className="field">
@@ -139,6 +141,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
                 ))}
               </div>
             </div>
+            {category && period !== 'custom' && <BudgetSuggestionBox category={category} period={period} onUse={(c) => setAmount(formatCents(c))} />}
           </>
         )}
         {budget ? (
