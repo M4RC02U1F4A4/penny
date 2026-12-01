@@ -182,3 +182,17 @@ func TestSplitEditKeepsPartIDs(t *testing.T) {
 		t.Fatalf("occurrence lost")
 	}
 }
+
+// A split that replaced a recurring payment can be deleted; its occurrence
+// stays posted with no movement, as when a movement is deleted (issue #153).
+func TestSplitDeleteDetachesItsOccurrence(t *testing.T) {
+	ts, alice, card, cats := splitWorld(t)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": card.ID, "amount": -5800, "description": "Abbonamento", "start_date": "2026-11-30"})
+	posted := alice.list("account=" + card.ID + "&q=Abbonamento").Items[0]
+	sp := alice.split(map[string]any{"replaces": posted.ID, "account_id": card.ID, "date": "2026-11-30",
+		"parts": []map[string]any{{"category_id": cats["svago"], "amount": -5000}, {"category_id": cats["casa"], "amount": -800}}})
+	alice.must(http.MethodDelete, "/splits/"+sp.ID, nil, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM occurrences WHERE series_id = $1 AND state = 'posted' AND transaction_id IS NULL`, s.ID); n != 1 {
+		t.Fatalf("occurrence not kept posted and detached")
+	}
+}

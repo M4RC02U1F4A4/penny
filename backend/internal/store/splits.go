@@ -337,6 +337,10 @@ func (s *Store) DeleteSplit(ctx context.Context, userID, id string) error {
 			return err
 		}
 		for _, q := range []string{
+			// A recurring payment the split replaced stays posted, with no
+			// movement, as when a movement is deleted (issue #153).
+			`UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1
+				AND transaction_id IN (SELECT id FROM transactions WHERE user_id = $1 AND split_id = $2)`,
 			`DELETE FROM transactions WHERE user_id = $1 AND split_id = $2`,
 			`DELETE FROM splits WHERE user_id = $1 AND id = $2`,
 		} {
