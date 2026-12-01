@@ -41,7 +41,7 @@ export interface ListRow {
   t: Transaction
   nested: boolean
   /** The row that stands for a whole split (issue #140), its parts nested
-   * under ui. */
+   * under it. */
   splitHead?: boolean
   /** On a split's head, the parts in the list and their sum: a filter can
    * leave some out (issue #147). */

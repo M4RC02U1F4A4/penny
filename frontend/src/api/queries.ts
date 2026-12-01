@@ -87,7 +87,7 @@ export function withSystemNames<C extends { name: string; system_key?: string | 
 }
 
 export const useCategories = () =>
-  useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items), select: withSystemNames })
+  useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items), select: (items) => withSystemNames(items) })
 
 export const useMerchants = () =>
   useQuery({ queryKey: ['merchants'], queryFn: () => get<{ items: Merchant[] }>('/merchants').then((r) => r.items) })

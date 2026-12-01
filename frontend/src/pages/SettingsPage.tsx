@@ -9,7 +9,7 @@ import { useConfirm } from '../components/Confirm'
 import { LoadError } from '../components/LoadError'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
-import { errorText, fieldText, formErrorText, ui } from '../i18n'
+import { LANGUAGES, dictionary, errorText, fieldText, formErrorText, formatSample, language, ui, type Lang } from '../i18n'
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { showError } from '../lib/notice'
@@ -577,7 +577,7 @@ function DataSection() {
     if (f && empty) void importFile(f)
   }
   // What the export holds, from the lists already here and the movements'
-  // count; the export itself is fetched only to download ui.
+  // count; the export itself is fetched only to download it.
   const counts = (
     [
       ['accounts', accountList?.length],
@@ -672,6 +672,36 @@ function AppearanceSection() {
   )
 }
 
+/** The language of the interface (frame 48, variant A, issue #154): saved on
+ * the account and applied at once. Each language is named in itself, with
+ * how a date and an amount read in it. */
+function LanguageCard() {
+  const qc = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const pick = async (code: Lang) => {
+    setError(null)
+    try {
+      qc.setQueryData(['me'], await patch<User>('/me', { language: code }))
+    } catch (x) {
+      setError(errorText(x instanceof ApiError ? x.code : undefined))
+    }
+  }
+  return (
+    <Card title={ui.settings.languageTitle} help={ui.settings.languageHelp}>
+      <div className="set-body themes">
+        {LANGUAGES.map((l) => (
+          <label key={l.code} className={`theme-opt ${language === l.code ? 'on' : ''}`} lang={l.code}>
+            <input type="radio" name="language" checked={language === l.code} onChange={() => void pick(l.code)} />
+            <span className="theme-text">{l.name}</span>
+            <span className="lang-sample num">{formatSample(dictionary(l.code))}</span>
+          </label>
+        ))}
+        <span className={error ? 'form-error' : 'faint small'}>{error ?? ui.settings.languageNote}</span>
+      </div>
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   const me = useMe().data
   const admin = me?.role === 'admin'
@@ -704,7 +734,12 @@ export function SettingsPage() {
           )}
           {section === 'api' && <ApiCard />}
           {section === 'data' && <DataSection />}
-          {section === 'appearance' && <AppearanceSection />}
+          {section === 'appearance' && (
+            <>
+              <AppearanceSection />
+              <LanguageCard />
+            </>
+          )}
         </div>
       </div>
     </Page>

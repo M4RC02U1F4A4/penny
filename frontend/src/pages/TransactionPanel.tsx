@@ -40,7 +40,7 @@ function amountText(cents: number): string {
 }
 
 /** The active accounts; with all (archived included), also the archived one
- * already chosen, so editing on an archived account keeps ui. */
+ * already chosen, so editing on an archived account keeps it. */
 export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
   id: string
   value: string

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Calendar, Check, ChevronDown } from 'lucide-react'
 import { ui } from '../i18n'
-import { addDays, addMonths, daysBetween, formatDayMonth, formatLong, shortMonth, startOfMonth } from '../lib/dates'
+import { addDays, addMonths, daysBetween, formatDayMonth, formatMonthYear, shortMonth, startOfMonth } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
 /** The period of a net worth chart (issue #19): a rolling window, a whole
@@ -43,7 +43,7 @@ export function chartChange(r: ChartRange, now: string, first?: string): ChartCh
   const when = r.startsWith('y')
     ? ui.time.endOf(String(Number(r.slice(1)) - 1))
     : r === 'm12'
-      ? ui.time.endOf(formatLong(day).split(' ').slice(1).join(' '))
+      ? ui.time.endOf(formatMonthYear(day))
       : ui.chartRange.ago[r] ?? ''
   return { at: win.to, past: win.to < now, base, label: ui.overview.comparedTo(when) }
 }

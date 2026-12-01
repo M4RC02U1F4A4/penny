@@ -6,7 +6,7 @@ import { ApiError } from './api/client'
 import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
-import { ui } from './i18n'
+import { language, resolveLanguage, setLanguage, ui } from './i18n'
 import { AccountPage } from './pages/AccountPage'
 import { ApiDocsPage } from './pages/ApiDocsPage'
 import { AccountDialog } from './pages/AccountPanel'
@@ -72,10 +72,15 @@ export function App() {
   useAuthConfig()
   const qc = useQueryClient()
   const signedOut = me.error instanceof ApiError && me.error.status === 401
-  // The session is over (expired, disabled, deleted): its data goes with ui.
+  // The session is over (expired, disabled, deleted): its data goes with it.
   useEffect(() => {
     if (signedOut) dropUserData(qc)
   }, [signedOut, qc])
+  // The account's language, or the browser's before signing in or until one
+  // is chosen (issue #154). Every page reads `ui` as it draws, and a new
+  // /me draws them all again.
+  const lang = resolveLanguage(signedOut ? null : me.data?.language)
+  if (lang !== language) setLanguage(lang)
   if (me.isLoading) return null
   if (signedOut) return <LoginPage />
   return (

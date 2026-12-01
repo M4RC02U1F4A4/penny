@@ -1,6 +1,7 @@
 // What the Budget page computes from the API's figures (issue #135): the
 // server decided every amount, this only places them.
-import { addMonths, parse, shortMonth } from './dates'
+import { ui } from '../i18n'
+import { addMonths, formatDayMonth, parse, shortMonth } from './dates'
 
 export type BudgetPeriod = 'month' | 'quarter' | 'year' | 'custom'
 
@@ -25,20 +26,18 @@ export function nextPeriodStart(period: BudgetPeriod, date: string): string {
   return addMonths(periodStartOf(period, date), months)
 }
 
-const day = (date: string) => `${parse(date).d} ${shortMonth(date)}`
-
 /** The tag of a row: "mensile", "trimestrale · ott–dic", "annuale", or the
- * dates of a custom budget. */
+ * dates of a custom budget, in the interface's language. */
 export function periodTag(period: BudgetPeriod, from: string, to: string): string {
+  const word = (p: BudgetPeriod) => ui.budget.periods[p]![0].toLowerCase()
   switch (period) {
     case 'month':
-      return 'mensile'
-    case 'quarter':
-      return `trimestrale · ${shortMonth(from)}–${shortMonth(to)}`
     case 'year':
-      return 'annuale'
+      return word(period)
+    case 'quarter':
+      return `${word(period)} · ${shortMonth(from)}–${shortMonth(to)}`
     default:
-      return `${day(from)} – ${day(to)}`
+      return `${formatDayMonth(from)} – ${formatDayMonth(to)}`
   }
 }
 

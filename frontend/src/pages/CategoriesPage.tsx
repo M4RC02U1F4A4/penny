@@ -28,7 +28,7 @@ function countWithChildren(c: Category, all: Category[]): number {
 }
 
 /** The panel of a category (id) or of a new one (null). It reads the list
- * itself, so a subcategory added from it shows up in ui. */
+ * itself, so a subcategory added from it shows up in it. */
 function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose: () => void; parentFor?: string }) {
   const all = useCategories().data ?? []
   const budgets = useBudgets(true).data ?? []

@@ -12,7 +12,7 @@ const useRecurringCosts = () =>
   useQuery({ queryKey: ['recurring', 'costs'], queryFn: () => get<{ items: SeriesCost[] }>('/recurring/costs').then((r) => r.items) })
 
 /** "Quanto costano le ricorrenze" at the top of Ricorrenze (frame 44,
- * issue #139): a year of the active series, or a month of ui. */
+ * issue #139): a year of the active series, or a month of it. */
 export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
   series: Series[]
   accounts: Account[]

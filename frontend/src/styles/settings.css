@@ -46,6 +46,8 @@ code.hint { font-size: 12px; background: var(--inset); padding: 2px 6px; border-
 .themes { gap: 10px; }
 .theme-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; box-shadow: var(--sh); cursor: pointer; }
 .theme-opt input { accent-color: var(--p); width: 16px; height: 16px; }
+/* The picker's sample of a language: a date and an amount (issue #154). */
+.lang-sample { margin-left: auto; font-size: 12px; color: var(--t); white-space: nowrap; }
 .theme-text { flex: 1; font-size: 13px; }
 .theme-text small { display: block; color: var(--s); font-size: 12px; }
 .theme-swatch { width: 58px; height: 36px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }

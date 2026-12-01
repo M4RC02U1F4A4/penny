@@ -14,6 +14,9 @@ the product: anything the web interface does, a script with a token can do.
 - Recurring series that post themselves on their due date.
 - Reports: income and expenses by category, a cash flow Sankey diagram, net
   worth over time, investment return per year (Modified Dietz).
+- The interface in Italian, English, French, Spanish or German, chosen by
+  each user and saved on the account (the browser's language until then);
+  dates and amounts follow it.
 - Installable on a phone (PWA): no zoom, new releases applied by themselves
   when nothing is open, amounts blurred while the app is in the background.
   The service worker keeps only the app itself, never the API's answers:

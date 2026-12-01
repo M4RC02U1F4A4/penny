@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it as test } from 'vitest'
+import { formatCents, parseEuro } from '../lib/money'
+import { formatDayHeading, formatDayMonth } from '../lib/dates'
+import { describeSchedule } from '../lib/schedule'
+import { toCSV, csvAmount } from '../lib/csv'
+import { LANGUAGES, dictionary, resolveLanguage, setLanguage, type Dict } from './index'
+
+/** Every key of a dictionary, as paths: "nav.overview", "dates.months". */
+function keys(d: unknown, prefix = ''): string[] {
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) return [prefix]
+  return Object.entries(d as Record<string, unknown>).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k))
+}
+
+/** Every leaf: a non-empty string, a function that answers one, or a list
+ * of them. */
+function leaves(d: Dict): [string, unknown][] {
+  const walk = (v: unknown, path: string): [string, unknown][] =>
+    v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => walk(x, `${path}.${k}`)) : [[path, v]]
+  return walk(d, '')
+}
+
+/** Arguments the Italian function at a path takes without throwing: all
+ * text, or all numbers. */
+function argsFor(path: string, arity: number): unknown[] {
+  const fn = leaves(dictionary('it')).find(([p]) => p === path)![1] as (...a: unknown[]) => unknown
+  for (const v of ['Casa', 2]) {
+    const args = Array.from({ length: arity }, () => v)
+    try {
+      fn(...args)
+      return args
+    } catch {
+      // try the next kind
+    }
+  }
+  throw new Error(`no arguments for ${path}`)
+}
+
+afterEach(() => setLanguage('it'))
+
+describe('dictionaries (issue #154)', () => {
+  const it = dictionary('it')
+  for (const { code } of LANGUAGES.filter((l) => l.code !== 'it')) {
+    test(`${code} has exactly the Italian keys`, () => {
+      expect(keys(dictionary(code)).sort()).toEqual(keys(it).sort())
+    })
+    test(`${code} has every word`, () => {
+      const d = dictionary(code)
+      expect(d).not.toBe(it)
+      for (const [path, v] of leaves(d)) {
+        if (typeof v === 'function') {
+          expect(typeof v(...argsFor(path, v.length)), path).toBe('string')
+        } else if (Array.isArray(v)) {
+          for (const x of v) expect(String(x).length, path).toBeGreaterThan(0)
+        } else if (typeof v === 'string') {
+          expect(v.length, path).toBeGreaterThan(0)
+        }
+      }
+      expect(d.dates.weekdays).toHaveLength(7)
+      expect(d.dates.weekdaysShort).toHaveLength(7)
+    })
+  }
+})
+
+describe('formats follow the language', () => {
+  test('Italian', () => {
+    expect(formatCents(-123456, { currency: true })).toBe('−1.234,56 €')
+    expect(parseEuro('1.234,5')).toBe(123450)
+    expect(formatDayHeading('2026-11-28')).toBe('Sabato 28 novembre')
+    expect(describeSchedule({ every_n: 2, unit: 'week', anchor_date: '2026-11-30' })).toBe('ogni 2 settimane, di lunedì')
+  })
+  test('English', () => {
+    setLanguage('en')
+    expect(formatCents(-123456, { currency: true })).toBe('−€1,234.56')
+    expect(formatCents(123456)).toBe('1,234.56')
+    expect(parseEuro('1,234.5')).toBe(123450)
+    expect(parseEuro('12.50')).toBe(1250)
+    expect(parseEuro('12,500')).toBe(1250000)
+    expect(formatDayMonth('2026-11-27')).toBe('27 Nov')
+    expect(toCSV([['Rent', csvAmount(-174235)]])).toBe('Rent,-1742.35\r\n')
+  })
+  test('French and German', () => {
+    setLanguage('fr')
+    expect(formatCents(123456)).toBe('1 234,56')
+    expect(parseEuro('1 234,56')).toBe(123456)
+    setLanguage('de')
+    expect(formatCents(123456, { currency: true })).toBe('1.234,56 €')
+    expect(formatDayMonth('2026-11-27')).toBe('27. Nov.')
+  })
+})
+
+describe('resolveLanguage', () => {
+  test('takes the saved one, else the browser, else Italian', () => {
+    expect(resolveLanguage('de', ['en-US'])).toBe('de')
+    expect(resolveLanguage(null, ['pt-BR', 'fr-CA', 'en'])).toBe('fr')
+    expect(resolveLanguage(null, ['pt-BR'])).toBe('it')
+    expect(resolveLanguage('xx', [])).toBe('it')
+  })
+})

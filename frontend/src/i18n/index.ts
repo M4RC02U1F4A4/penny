@@ -3,6 +3,10 @@
 // i18n.test.ts. `ui` is a live binding: setLanguage swaps it, and the app
 // draws itself again (App keys its pages on the language).
 
+import { de } from './de'
+import { en } from './en'
+import { es } from './es'
+import { fr } from './fr'
 import { it } from './it'
 
 export type Dict = typeof it
@@ -17,10 +21,17 @@ export const LANGUAGES: { code: Lang; name: string }[] = [
   { code: 'de', name: 'Deutsch' },
 ]
 
-const dictionaries: Partial<Record<Lang, Dict>> = { it }
+const dictionaries: Record<Lang, Dict> = { it, en, fr, es, de }
 
-export function registerDictionary(code: Lang, dict: Dict) {
-  dictionaries[code] = dict
+/** The dictionary of a language, for showing one language in another's
+ * page (the picker's samples). */
+export function dictionary(code: Lang): Dict {
+  return dictionaries[code]
+}
+
+/** "27 nov · 1.234,56": how a date and an amount read in a dictionary. */
+export function formatSample(d: Dict): string {
+  return `${d.dates.dayMonth(27, d.dates.monthsShort[10]!)} · 1${d.format.group}234${d.format.decimal}56`
 }
 
 export let ui: Dict = it
@@ -30,12 +41,10 @@ export function isLang(v: unknown): v is Lang {
   return typeof v === 'string' && LANGUAGES.some((l) => l.code === v)
 }
 
-/** Switches the interface to a language; one without a dictionary falls
- * back to Italian. */
+/** Switches the interface to a language. */
 export function setLanguage(code: Lang) {
-  const dict = dictionaries[code]
-  language = dict ? code : 'it'
-  ui = dict ?? it
+  language = code
+  ui = dictionaries[code]
   if (typeof document !== 'undefined') document.documentElement.lang = language
 }
 

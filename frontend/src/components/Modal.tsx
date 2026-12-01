@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { ui } from '../i18n'
 
-/** A centred dialog over a scrim (frame 14). Escape and the scrim close ui. */
+/** A centred dialog over a scrim (frame 14). Escape and the scrim close it. */
 export function Modal({ title, icon, onClose, children, footer, width = 440 }: {
   title: ReactNode
   icon?: ReactNode

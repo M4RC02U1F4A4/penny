@@ -81,6 +81,9 @@ their code.
 - **Budgets**: per category (monthly, quarterly, yearly or over chosen
   dates) with carry-over, and per event (expenses of any category added by
   hand). Design: `docs/superpowers/specs/2026-12-01-budget-design.md`.
+- **Languages**: the interface in Italian, English, French, Spanish and
+  German, chosen per user (`users.language`, the browser's until then);
+  dates, amounts and the system categories' names follow it.
 - **Out of scope**: bank connections, market prices, AI, currencies other
   than the euro. Anything that needs an outside source is
   a separate script that talks to the public API.
@@ -129,8 +132,12 @@ their code.
    `fix:`; `docs:`, `chore:`, `refactor:`, `test:`, `ci:` for what changes
    no behaviour. Decide the type from the diff before writing the subject.
 4. **Everything in the repository is in English**: code, comments, logs,
-   docs, commit messages. The interface text is Italian by design: that is
-   product behaviour, not the language of the repository.
+   docs, commit messages. The interface speaks Italian, English, French,
+   Spanish and German: that is product behaviour, not the language of the
+   repository. Italian (`frontend/src/i18n/it.ts`) is the reference: a new
+   word goes there first and into every other dictionary in the same
+   change, and `i18n.test.ts` fails when their keys differ. Mockups stay
+   in Italian.
 5. **Issue first**: open the issue before writing the code that answers it,
    with `file:line` evidence, and make the last commit that implements it
    `Closes #<n>`. Issues follow rule zero like everything else.

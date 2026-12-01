@@ -12,7 +12,7 @@ import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
-import { formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
+import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, today } from '../lib/dates'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { ValuationDialog } from './ValuationDialog'
@@ -288,7 +288,7 @@ export function AccountPage() {
                 {invest && !change.past ? (
                   <span className="muted">
                     {account.last_valuation_date
-                      ? `${ui.accountPage.valuationOf(formatLong(account.last_valuation_date).split(' ').slice(0, 2).join(' '))} · ${
+                      ? `${ui.accountPage.valuationOf(formatDayMonthLong(account.last_valuation_date))} · ${
                           items.some((t) => t.date > account.last_valuation_date!) ? ui.accountPage.movesAfter : ui.accountPage.noMovesAfter
                         }`
                       : ui.investments.noValuation}
