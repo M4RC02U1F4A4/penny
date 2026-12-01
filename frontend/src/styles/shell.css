@@ -21,7 +21,10 @@
 .acc-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acc b { font-size: 13px; font-weight: 500; }
 .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
-.me { display: flex; align-items: center; gap: 10px; padding: 8px; }
+.me { display: flex; align-items: center; }
+.me-link { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; flex: 1; min-width: 0; color: inherit; }
+.me-link:hover { background: color-mix(in srgb, var(--container) 70%, transparent); }
+.me-link.active { background: var(--container); box-shadow: var(--sh); }
 .me-text { min-width: 0; }
 .me-text b { font-weight: 500; display: block; }
 .me small { display: block; color: var(--s); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }

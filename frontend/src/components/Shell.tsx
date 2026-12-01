@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ActionSheet, useLogout, useSwipeDown } from './PhoneNav'
 import { usePhone } from '../lib/usePhone'
 import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
@@ -97,16 +97,18 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
         {link('/esercenti', <Store />, ui.nav.merchants, merchants)}
       </nav>
       <div className="foot">
-        <nav className="nav">{link('/impostazioni', <SlidersHorizontal />, ui.nav.settings)}</nav>
         {me && (
           <div className="me">
-            <div className="av" style={{ background: avatarColor(me.username) }}>
-              {name.charAt(0).toUpperCase()}
-            </div>
-            <div className="me-text">
-              <b>{name}</b>
-              <small>{me.email || me.username}</small>
-            </div>
+            {/* The profile opens Impostazioni (issue #168). */}
+            <NavLink to="/impostazioni" className="me-link" aria-label={ui.nav.settings} title={ui.nav.settings}>
+              <div className="av" style={{ background: avatarColor(me.username) }}>
+                {name.charAt(0).toUpperCase()}
+              </div>
+              <div className="me-text">
+                <b>{name}</b>
+                <small>{me.email || me.username}</small>
+              </div>
+            </NavLink>
             <button type="button" className="icon-btn me-out" aria-label={ui.login.logout} title={ui.login.logout} onClick={() => void logout()}>
               <LogOut />
             </button>
