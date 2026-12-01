@@ -45,6 +45,7 @@ tags:
   - name: transfers
   - name: recurring
   - name: budgets
+  - name: events
   - name: reports
   - name: data
 paths:
@@ -722,6 +723,7 @@ paths:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: needs_review, in: query, schema: { type: boolean } }
+        - { name: event, in: query, schema: { type: string }, description: "the transactions of an event" }
         - { name: cashback, in: query, schema: { type: boolean }, description: "true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not" }
         - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
         - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note" }
@@ -983,6 +985,97 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
+  /events:
+    get:
+      tags: [events]
+      summary: The caller's events with what they spent, latest first; archived ones only with ?archived=true
+      parameters:
+        - { name: archived, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Event" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [events]
+      summary: Create an event; its transactions are put in it by hand (event_id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+            example: { name: Vacanza in Sardegna, amount: 150000, start: "2027-07-03", end: "2027-07-10", icon: plane, color: "#0ea5e9" }
+      responses:
+        "201": { $ref: "#/components/responses/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /events/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [events]
+      summary: One event with what it spent, split by top category
+      responses:
+        "200": { $ref: "#/components/responses/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [events]
+      summary: Change an event, or archive it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+            example: { amount: 180000 }
+      responses:
+        "200": { $ref: "#/components/responses/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [events]
+      summary: Delete an event; its transactions stay, out of it
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /events/{id}/transactions:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [events]
+      summary: Put several transactions in the event, all or none; one in another event moves
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: string }, minItems: 1, maxItems: 1000 }
+            example: { ids: [0193a8e2-7c00-7000-8000-000000000030] }
+      responses:
+        "204": { description: Added }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
   /recurring:
     get:
       tags: [recurring]
@@ -1563,6 +1656,12 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Budget" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000070, category_id: 0193a8e2-7c00-7000-8000-000000000011, period: month, start: "2026-12-01", end: null, carry: true, amounts: [{ from: "2026-12-01", amount: 40000, reset_carry: false }], archived: false, archived_on: null, created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" }
+    Event:
+      description: An event
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Event" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000080, name: Vacanza in Sardegna, amount: 150000, start: "2027-07-03", end: "2027-07-10", icon: plane, color: "#0ea5e9", archived: false, archived_on: null, created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z", spent: 42000, transaction_count: 1, state: upcoming, categories: [{ category_id: 0193a8e2-7c00-7000-8000-000000000015, spent: 42000 }] }
     Occurrence:
       description: An occurrence
       content:
@@ -1631,6 +1730,7 @@ components:
             - budget_start_invalid
             - budget_amounts_invalid
             - budget_fixed
+            - event_not_allowed
         detail: { type: string }
         errors:
           type: array
@@ -1803,7 +1903,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -1828,6 +1928,7 @@ components:
           type: [string, "null"]
           description: "the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment"
         cashback_of: { type: [string, "null"], description: "on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense" }
+        event_id: { type: [string, "null"], description: "the event the transaction was put in (issue #136)" }
         transfer_id: { type: [string, "null"] }
         leg: { type: [string, "null"], enum: [out, in, fee, null] }
         kind: { type: string, enum: [expense, income, transfer] }
@@ -1860,6 +1961,7 @@ components:
           maximum: 10000
           description: "a cashback on this expense, in basis points, with cashback_account_id (cashback_account_required otherwise). Only on an expense of a cash account (cashback_not_expense). Null takes it off, and its transaction with it"
         cashback_account_id: { type: [string, "null"], description: "the account the cashback goes to: any account of the user, the same one included" }
+        event_id: { type: [string, "null"], description: "puts the transaction in an event; only an income or expense of a cash account that is not a management cost (event_not_allowed); null takes it out" }
     Transfer:
       type: object
       required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]
@@ -2016,6 +2118,44 @@ components:
         due: { type: array, items: { $ref: "#/components/schemas/BudgetDue" } }
         projected: { type: [integer, "null"], description: "the spending expected at the period's end" }
         status: { type: string, enum: [on_track, above_pace, over, closed] }
+    Event:
+      type: object
+      required: [id, name, amount, start, end, icon, color, archived, archived_on, created_at, updated_at, spent, transaction_count, state, categories]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        amount: { type: integer, minimum: 0, description: "the event's total budget" }
+        start: { type: [string, "null"], format: date, description: "a reminder only: it never chooses transactions" }
+        end: { type: [string, "null"], format: date }
+        icon: { type: string }
+        color: { type: string }
+        archived: { type: boolean }
+        archived_on: { type: [string, "null"], format: date }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        spent: { type: integer, description: "minus the sum of its transactions: refunds put in it lower it; a cashback is never in an event" }
+        transaction_count: { type: integer }
+        state: { type: string, enum: [upcoming, ongoing, ended], description: "upcoming before start, ended after end, ongoing otherwise" }
+        categories:
+          type: array
+          description: "spent by top category (null: uncategorised), biggest first"
+          items:
+            type: object
+            required: [category_id, spent]
+            properties:
+              category_id: { type: [string, "null"] }
+              spent: { type: integer }
+    EventInput:
+      type: object
+      description: "On create, name and amount are required; icon defaults to plane, color to #1570ef"
+      properties:
+        name: { type: string }
+        amount: { type: integer, minimum: 0 }
+        start: { type: [string, "null"], format: date }
+        end: { type: [string, "null"], format: date }
+        icon: { type: string }
+        color: { type: string }
+        archived: { type: boolean }
     OccurrenceOverride:
       type: object
       properties:
@@ -2121,6 +2261,7 @@ components:
               fee_cost_account_key: { type: string, description: "left out when null; the investment whose management cost the transaction is" }
               cashback_bp: { type: integer, minimum: 1, maximum: 10000, description: "left out when null; the transaction kept for the cashback is not in the document, import makes it" }
               cashback_account_key: { type: string, description: "left out when null" }
+              event_key: { type: string, description: "the event it is in; left out when null" }
         transfers:
           type: array
           items:
@@ -2176,6 +2317,21 @@ components:
               state: { type: string, enum: [pending, posted, skipped] }
               transaction_key: { type: [string, "null"] }
               transfer_key: { type: [string, "null"] }
+        events:
+          type: array
+          description: "left out when there are none; a transaction points to its event with event_key"
+          items:
+            type: object
+            required: [key, name, amount, start, end, icon, color, archived_on]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              amount: { type: integer }
+              start: { type: [string, "null"], format: date }
+              end: { type: [string, "null"], format: date }
+              icon: { type: string }
+              color: { type: string }
+              archived_on: { type: [string, "null"], format: date }
         budgets:
           type: array
           description: "left out when there are none (documents before budgets have none)"

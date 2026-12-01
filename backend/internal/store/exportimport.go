@@ -48,6 +48,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		Series: []exportdoc.Series{}, Occurrences: []exportdoc.Occurrence{}}
 	accounts, categories, merchants := newKeyer("account"), newKeyer("category"), newKeyer("merchant")
 	transactions, transfers, series := newKeyer("transaction"), newKeyer("transfer"), newKeyer("series")
+	events := newKeyer("event")
 
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		accs, err := queryAll(ctx, tx, scanAccount, `SELECT `+accountColumns+` FROM accounts WHERE user_id = $1 ORDER BY sort_order, name, id`, userID)
@@ -95,6 +96,16 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		}
 		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
 
+		evs, err := listEvents(ctx, tx, userID, true, civil.Today(time.UTC, s.now()))
+		if err != nil {
+			return err
+		}
+		sort.SliceStable(evs, func(i, j int) bool { return evs[i].CreatedAt < evs[j].CreatedAt })
+		for _, e := range evs {
+			doc.Events = append(doc.Events, exportdoc.Event{Key: events.add(e.ID), Name: e.Name, Amount: e.Amount, Start: e.Start, End: e.End,
+				Icon: e.Icon, Color: e.Color, ArchivedOn: e.ArchivedOn})
+		}
+
 		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL AND t.cashback_of IS NULL ORDER BY t.date, t.id`, userID)
 		if err != nil {
 			return err
@@ -104,7 +115,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
 				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID,
 				CapitalFlow: t.CapitalFlow, FeeCostAccountKey: accounts.of(t.FeeCostAccountID),
-				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID)})
+				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID), EventKey: events.of(t.EventID)})
 		}
 
 		trs, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
@@ -313,12 +324,19 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				return err
 			}
 		}
+		for i, e := range doc.Events {
+			set("e", e.Key, NewID())
+			if _, err := tx.ExecContext(ctx, `INSERT INTO events (id, user_id, name, amount, start, end_date, icon, color, archived_on, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`, get("e", e.Key), userID, e.Name, e.Amount, e.Start, e.End, e.Icon, e.Color, e.ArchivedOn, now); err != nil {
+				return wrap("events", i, err)
+			}
+		}
 		for i, t := range doc.Transactions {
 			review := t.NeedsReview
 			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: get("a", t.AccountKey), Date: t.Date, Amount: t.Amount,
 				Description: t.Description, CategoryID: opt("c", t.CategoryKey), MerchantID: opt("m", t.MerchantKey), Note: t.Note,
 				NeedsReview: &review, ExternalID: t.ExternalID, CapitalFlow: t.CapitalFlow, FeeCostAccountID: opt("a", t.FeeCostAccountKey),
-				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey)})
+				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey), EventID: opt("e", t.EventKey)})
 			if err := wrap("transactions", i, err); err != nil {
 				return err
 			}

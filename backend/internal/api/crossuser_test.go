@@ -36,6 +36,7 @@ func seedWorld(c *client) world {
 	w.ids["series"] = s.ID
 	w.ids["occurrence"] = *s.Pending[0].ID
 	w.ids["budget"] = c.budget(monthlyBody(w.ids["category"], "2026-11-01", 40000)).ID
+	w.ids["event"] = c.event(map[string]any{"name": "Trasloco", "amount": 200000}).ID
 	return w
 }
 
@@ -73,6 +74,10 @@ var crossUserCases = map[string]struct {
 	"POST /occurrences/{id}/skip":      {"occurrence", nil},
 	"PATCH /budgets/{id}":              {"budget", map[string]any{"carry": false}},
 	"DELETE /budgets/{id}":             {"budget", nil},
+	"GET /events/{id}":                 {"event", nil},
+	"PATCH /events/{id}":               {"event", map[string]any{"amount": 1}},
+	"DELETE /events/{id}":              {"event", nil},
+	"POST /events/{id}/transactions":   {"event", map[string]any{"ids": []string{"x"}}},
 }
 
 var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true, "POST /users/{id}/reset-code": true}
@@ -81,7 +86,7 @@ var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": t
 func snapshot(t *testing.T, ts *testServer, userID string) string {
 	t.Helper()
 	var b strings.Builder
-	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets"} {
+	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events"} {
 		rows, err := ts.store.DB().QueryContext(context.Background(), `SELECT * FROM `+table+` WHERE user_id = $1 ORDER BY id`, userID)
 		if err != nil {
 			t.Fatal(err)

@@ -19,6 +19,7 @@ const (
 	Merchants  = 10_000
 	Series     = 1_000
 	Budgets    = 2_000
+	Events     = 1_000
 )
 
 // BudgetAmounts is how many amounts the history of one budget may have:

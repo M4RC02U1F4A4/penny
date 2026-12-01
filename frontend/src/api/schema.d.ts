@@ -1498,6 +1498,8 @@ export interface paths {
                     from?: string;
                     to?: string;
                     needs_review?: boolean;
+                    /** @description the transactions of an event */
+                    event?: string;
                     /** @description true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not */
                     cashback?: boolean;
                     kind?: "expense" | "income" | "transfer";
@@ -2069,6 +2071,223 @@ export interface paths {
                 422: components["responses"]["Problem"];
             };
         };
+        trace?: never;
+    };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's events with what they spent, latest first; archived ones only with ?archived=true */
+        get: {
+            parameters: {
+                query?: {
+                    archived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["Event"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create an event; its transactions are put in it by hand (event_id) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Vacanza in Sardegna",
+                     *       "amount": 150000,
+                     *       "start": "2027-07-03",
+                     *       "end": "2027-07-10",
+                     *       "icon": "plane",
+                     *       "color": "#0ea5e9"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventInput"];
+                };
+            };
+            responses: {
+                201: components["responses"]["Event"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** One event with what it spent, split by top category */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Event"];
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete an event; its transactions stay, out of it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change an event, or archive it */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": 180000
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventInput"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Event"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
+    "/events/{id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put several transactions in the event, all or none; one in another event moves */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "ids": [
+                     *         "0193a8e2-7c00-7000-8000-000000000030"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        ids: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/recurring": {
@@ -2964,7 +3183,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -3148,6 +3367,8 @@ export interface components {
             cashback_transaction_id: string | null;
             /** @description on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense */
             cashback_of: string | null;
+            /** @description the event the transaction was put in (issue #136) */
+            event_id: string | null;
             transfer_id: string | null;
             /** @enum {string|null} */
             leg: "out" | "in" | "fee" | null;
@@ -3181,6 +3402,8 @@ export interface components {
             cashback_bp?: number | null;
             /** @description the account the cashback goes to: any account of the user, the same one included */
             cashback_account_id?: string | null;
+            /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost (event_not_allowed); null takes it out */
+            event_id?: string | null;
         };
         Transfer: {
             id: string;
@@ -3398,6 +3621,53 @@ export interface components {
             /** @enum {string} */
             status: "on_track" | "above_pace" | "over" | "closed";
         };
+        Event: {
+            id: string;
+            name: string;
+            /** @description the event's total budget */
+            amount: number;
+            /**
+             * Format: date
+             * @description a reminder only: it never chooses transactions
+             */
+            start: string | null;
+            /** Format: date */
+            end: string | null;
+            icon: string;
+            color: string;
+            archived: boolean;
+            /** Format: date */
+            archived_on: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description minus the sum of its transactions: refunds put in it lower it; a cashback is never in an event */
+            spent: number;
+            transaction_count: number;
+            /**
+             * @description upcoming before start, ended after end, ongoing otherwise
+             * @enum {string}
+             */
+            state: "upcoming" | "ongoing" | "ended";
+            /** @description spent by top category (null: uncategorised), biggest first */
+            categories: {
+                category_id: string | null;
+                spent: number;
+            }[];
+        };
+        /** @description On create, name and amount are required; icon defaults to plane, color to #1570ef */
+        EventInput: {
+            name?: string;
+            amount?: number;
+            /** Format: date */
+            start?: string | null;
+            /** Format: date */
+            end?: string | null;
+            icon?: string;
+            color?: string;
+            archived?: boolean;
+        };
         OccurrenceOverride: {
             /**
              * Format: date
@@ -3499,6 +3769,8 @@ export interface components {
                 cashback_bp?: number;
                 /** @description left out when null */
                 cashback_account_key?: string;
+                /** @description the event it is in; left out when null */
+                event_key?: string;
             }[];
             transfers: {
                 key: string;
@@ -3552,6 +3824,20 @@ export interface components {
                 state: "pending" | "posted" | "skipped";
                 transaction_key?: string | null;
                 transfer_key?: string | null;
+            }[];
+            /** @description left out when there are none; a transaction points to its event with event_key */
+            events?: {
+                key: string;
+                name: string;
+                amount: number;
+                /** Format: date */
+                start: string | null;
+                /** Format: date */
+                end: string | null;
+                icon: string;
+                color: string;
+                /** Format: date */
+                archived_on: string | null;
             }[];
             /** @description left out when there are none (documents before budgets have none) */
             budgets?: {
@@ -3901,6 +4187,39 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["Budget"];
+            };
+        };
+        /** @description An event */
+        Event: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "id": "0193a8e2-7c00-7000-8000-000000000080",
+                 *       "name": "Vacanza in Sardegna",
+                 *       "amount": 150000,
+                 *       "start": "2027-07-03",
+                 *       "end": "2027-07-10",
+                 *       "icon": "plane",
+                 *       "color": "#0ea5e9",
+                 *       "archived": false,
+                 *       "archived_on": null,
+                 *       "created_at": "2026-12-01T08:00:00Z",
+                 *       "updated_at": "2026-12-01T08:00:00Z",
+                 *       "spent": 42000,
+                 *       "transaction_count": 1,
+                 *       "state": "upcoming",
+                 *       "categories": [
+                 *         {
+                 *           "category_id": "0193a8e2-7c00-7000-8000-000000000015",
+                 *           "spent": 42000
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["Event"];
             };
         };
         /** @description An occurrence */

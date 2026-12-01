@@ -40,6 +40,7 @@ type transactionBody struct {
 	FeeCost     optional[string] `json:"fee_cost_account_id"`
 	CashbackBP  optional[int]    `json:"cashback_bp"`
 	CashbackTo  optional[string] `json:"cashback_account_id"`
+	EventID     optional[string] `json:"event_id"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -99,7 +100,7 @@ func (b *transactionBody) input() store.TransactionInput {
 		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
-		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value,
+		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value, EventID: b.EventID.Value,
 	}
 	if b.Description != nil {
 		in.Description = *b.Description
@@ -196,6 +197,7 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		Note: b.Note, NeedsReview: b.NeedsReview, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
 		CashbackSet: b.CashbackBP.Set, CashbackBP: b.CashbackBP.Value, CashbackAccountSet: b.CashbackTo.Set, CashbackAccountID: b.CashbackTo.Value,
+		EventSet: b.EventID.Set, EventID: b.EventID.Value,
 	})
 	if err != nil {
 		return err
@@ -246,7 +248,7 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller
 	limit, cursor, fs := pageParams(r)
 	f := store.TransactionFilter{
 		AccountID: q.Get("account"), CategoryID: q.Get("category"), MerchantID: q.Get("merchant"),
-		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")),
+		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")), EventID: q.Get("event"),
 	}
 	f.From = dateParam(r, "from", &fs)
 	f.To = dateParam(r, "to", &fs)

@@ -39,6 +39,8 @@ type Document struct {
 	// Budgets is left out when empty, so a document without budgets reads
 	// as one written before they existed (issue #135).
 	Budgets []Budget `json:"budgets,omitempty"`
+	// Events, like Budgets, are left out when empty (issue #136).
+	Events []Event `json:"events,omitempty"`
 }
 
 // Header is read first, to refuse an unknown version before the rest.
@@ -105,6 +107,20 @@ type Transaction struct {
 	// Left out when null.
 	CashbackBP         *int    `json:"cashback_bp,omitempty"`
 	CashbackAccountKey *string `json:"cashback_account_key,omitempty"`
+	// EventKey puts the transaction in an event; left out when null.
+	EventKey *string `json:"event_key,omitempty"`
+}
+
+// Event is an event budget; its transactions point to it with event_key.
+type Event struct {
+	Key        string      `json:"key"`
+	Name       string      `json:"name"`
+	Amount     int64       `json:"amount"`
+	Start      *civil.Date `json:"start"`
+	End        *civil.Date `json:"end"`
+	Icon       string      `json:"icon"`
+	Color      string      `json:"color"`
+	ArchivedOn *civil.Date `json:"archived_on"`
 }
 
 type Transfer struct {
@@ -206,6 +222,7 @@ func Validate(d Document) []Problem {
 		{"series", len(d.Series), limits.Series},
 		{"occurrences", len(d.Occurrences), limits.Occurrences},
 		{"budgets", len(d.Budgets), limits.Budgets},
+		{"events", len(d.Events), limits.Events},
 	} {
 		if s.n > s.max {
 			bad(s.name, "too_many")
@@ -248,6 +265,7 @@ func Validate(d Document) []Problem {
 	transactions := keys("transactions", len(d.Transactions), func(i int) string { return d.Transactions[i].Key })
 	transfers := keys("transfers", len(d.Transfers), func(i int) string { return d.Transfers[i].Key })
 	series := keys("series", len(d.Series), func(i int) string { return d.Series[i].Key })
+	events := keys("events", len(d.Events), func(i int) string { return d.Events[i].Key })
 
 	ref := func(set map[string]bool, k *string, path string, args ...any) {
 		if k != nil && !set[*k] {
@@ -346,9 +364,22 @@ func Validate(d Document) []Problem {
 			bad("valuations[%d].value", "out_of_range", i)
 		}
 	}
+	for i, e := range d.Events {
+		if !limits.ValidName(e.Name) {
+			bad("events[%d].name", "invalid", i)
+		}
+		look("events", i, e.Color, e.Icon)
+		if e.Amount < 0 || !ledger.ValidAmount(e.Amount) {
+			bad("events[%d].amount", "out_of_range", i)
+		}
+		if e.Start != nil && e.End != nil && *e.End < *e.Start {
+			bad("events[%d].end", "before_start", i)
+		}
+	}
 	for i, t := range d.Transactions {
 		k := t.AccountKey
 		ref(accounts, &k, "transactions[%d].account_key", i)
+		ref(events, t.EventKey, "transactions[%d].event_key", i)
 		ref(categories, t.CategoryKey, "transactions[%d].category_key", i)
 		ref(merchants, t.MerchantKey, "transactions[%d].merchant_key", i)
 		ref(accounts, t.FeeCostAccountKey, "transactions[%d].fee_cost_account_key", i)
