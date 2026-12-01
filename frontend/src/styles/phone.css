@@ -5,6 +5,13 @@
 .m-only { display: none !important; }
 .me-out { margin-left: auto; width: 28px; height: 28px; }
 
+/* Where content may start on an installed iOS app, which draws the page
+   under the status bar (viewport-fit=cover): the inset plus 20px, because
+   iOS 26 blurs that band a little past the inset and smears whatever sits
+   at its edge. min(inset, 20px) adds the margin only where there is an
+   inset, so browsers, Android and desktop get 0 as before. */
+:root { --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 20px)); }
+
 @media (max-width: 760px) {
   .d-only { display: none !important; }
   /* 16px or iOS zooms the page into the field on focus. */
@@ -14,7 +21,7 @@
   .m-only { display: block !important; }
   .sidebar { display: none; }
   .main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .top { height: auto; min-height: 64px; padding: 14px 16px 8px; flex-wrap: wrap; border-bottom: 0; gap: 8px; }
+  .top { height: auto; min-height: 64px; padding: calc(14px + var(--safe-top)) 16px 8px; flex-wrap: wrap; border-bottom: 0; gap: 8px; }
   .top h1 { font-size: 24px; font-weight: 600; }
   .top .new-tx { display: none; }
   .top .search { order: 10; width: 100%; height: 44px; }
@@ -54,6 +61,7 @@
 
   /* Panels and dialogs take the whole screen. */
   .panel { position: fixed; inset: 0; z-index: 40; width: 100%; border-left: 0; }
+  .panel-hd { padding-top: calc(18px + var(--safe-top)); }
   .panel-form { position: fixed; inset: 0; z-index: 40; }
   .panel-ft .btn.dark { flex: 1; justify-content: center; height: 48px; font-size: 16px; }
   .panel-hint { display: none; }
