@@ -15,3 +15,13 @@ describe('withFeesUnderTransfers', () => {
     expect(rows.map((r) => [r.t.id, r.nested])).toEqual([['fee', false], ['b', false]])
   })
 })
+
+describe('splits in a list (issue #140)', () => {
+  const part = (id: string, split: string) => ({ id, transfer_id: null, leg: null, split_id: split }) as unknown as Transaction
+  it('heads a split with one row and nests its parts under it', () => {
+    const rows = withFeesUnderTransfers([tx('a'), part('p2', 's'), part('p1', 's'), tx('b')])
+    expect(rows.map((r) => [r.t.id, r.nested, !!r.splitHead])).toEqual([
+      ['a', false, false], ['p2', false, true], ['p2', true, false], ['p1', true, false], ['b', false, false],
+    ])
+  })
+})

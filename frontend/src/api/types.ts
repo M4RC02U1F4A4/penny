@@ -33,6 +33,8 @@ export type Budget = S['Budget']
 export type BudgetInput = S['BudgetInput']
 export type BudgetStatus = S['BudgetStatus']
 export type BudgetEvent = S['Event']
+export type Split = S['Split']
+export type SplitInput = S['SplitInput']
 export type EventInput = S['EventInput']
 export type Problem = S['Problem']
 

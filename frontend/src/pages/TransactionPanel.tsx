@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes } from '../api/queries'
 import type { Account, Transaction } from '../api/types'
@@ -12,6 +12,7 @@ import { fieldText, formErrorText, it } from '../i18n/it'
 import { accountName } from '../lib/accounts'
 import { formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
+import { splitParts, type PartDraft } from '../lib/splits'
 
 type Kind = 'expense' | 'income' | 'transfer'
 
@@ -82,24 +83,30 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const merchants = useMerchants().data ?? []
   const events = useEvents(true).data ?? []
   const tr = tx?.transfer ?? null
+  // A part opens its whole split (issue #140).
+  const sp = tx?.split ?? null
   const editing = tx !== null
   const initialKind: Kind = tr ? 'transfer' : tx ? (tx.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
 
   const [kind, setKind] = useState<Kind>(initialKind)
   const [account, setAccount] = useState(tr?.from_account_id ?? tx?.account_id ?? preset?.account ?? '')
   const [to, setTo] = useState(tr?.to_account_id ?? preset?.to ?? '')
-  const [amount, setAmount] = useState(tr ? amountText(tr.amount) : tx ? amountText(tx.amount) : '')
+  const [amount, setAmount] = useState(tr ? amountText(tr.amount) : sp ? amountText(sp.amount) : tx ? amountText(tx.amount) : '')
   const [date, setDate] = useState(tr?.date ?? tx?.date ?? today())
-  const [description, setDescription] = useState(tx && !tr ? tx.description : '')
+  const [description, setDescription] = useState(sp ? sp.description : tx && !tr ? tx.description : '')
   const [category, setCategory] = useState(tx?.category_id ?? '')
-  const [merchant, setMerchant] = useState(tx?.merchant_name ?? '')
-  const [note, setNote] = useState(tr?.note ?? tx?.note ?? '')
+  const [merchant, setMerchant] = useState(sp ? sp.merchant_name ?? '' : tx?.merchant_name ?? '')
+  const [note, setNote] = useState(tr?.note ?? sp?.note ?? tx?.note ?? '')
   const [capital, setCapital] = useState(tx?.capital_flow ?? false)
   const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
   const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
   const [cashbackPct, setCashbackPct] = useState(tx?.cashback_bp != null ? percentText(tx.cashback_bp) : '')
   const [cashbackTo, setCashbackTo] = useState(tx?.cashback_account_id ?? '')
-  const [event, setEvent] = useState(tx?.event_id ?? '')
+  const [event, setEvent] = useState(sp ? sp.event_id ?? '' : tx?.event_id ?? '')
+  const [splitting, setSplitting] = useState(!!sp)
+  const [parts, setParts] = useState<PartDraft[]>(
+    sp ? sp.parts.map((p) => ({ category: p.category_id ?? '', amount: amountText(p.amount) })) : [{ category: tx?.category_id ?? '', amount: '' }, { category: '', amount: '' }],
+  )
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
@@ -144,6 +151,27 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       }
       return tr ? writes.updateTransfer({ id: tr.id, ...body }) : writes.createTransfer(body)
     }
+    if (kind === 'expense' && splitting) {
+      const r = splitParts(abs, parts)
+      if (!r.ok) {
+        setLocal({ split: it.form.splitNotReady })
+        throw new ApiError(422, 'validation_failed', '')
+      }
+      const body = {
+        account_id: account,
+        date,
+        description,
+        note,
+        event_id: event || null,
+        ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
+        parts: parts.map((p, i) => ({ category_id: p.category || null, amount: -r.cents[i]! })),
+      }
+      if (sp) return writes.updateSplit({ id: sp.id, ...body })
+      const created = await writes.createSplit(body)
+      // A movement turned into a split: the split takes its place.
+      if (tx) await writes.deleteTransaction(tx.id)
+      return created
+    }
     const invest = allAccounts.find((a) => a.id === account)?.kind === 'investment'
     const fees = categories.find((c) => c.system_key === 'investment_fees')
     const isCost = !invest && !!fees && category === fees.id
@@ -165,7 +193,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
   })
-  const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : writes.deleteTransaction(tx!.id)))
+  const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : sp ? writes.deleteSplit(sp.id) : writes.deleteTransaction(tx!.id)))
   const ask = useConfirm()
   const confirmRemove = async () => {
     const day = tx ? formatLong(tx.date) : ''
@@ -178,7 +206,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
         : {
             title: it.confirm.movement,
             body: [
-              it.confirm.movementBody(tx!.merchant_name || tx!.description || it.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
+              sp
+                ? it.confirm.movementBody(sp.merchant_name || sp.description || it.tx.split, formatCents(sp.amount), day, accountName(allAccounts, sp.account_id))
+                : it.confirm.movementBody(tx!.merchant_name || tx!.description || it.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
+              sp ? it.form.splitDeletesParts : '',
               tx!.cashback_transaction_id ? it.confirm.withCashback : '',
             ].join(' '),
           },
@@ -206,6 +237,12 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   // Cashback (issue #110): on an expense of a cash account; the last
   // expense with a cashback of the same account gives its defaults.
   const canCashback = kind === 'expense' && cashAccount && !tr
+  // A payment split into several expenses (issue #140): an expense of a
+  // cash account; one already split stays a split.
+  const canSplit = kind === 'expense' && cashAccount && !tr
+  const paid = parseEuro(amount)
+  const splitLeft = splitParts(paid !== null ? Math.abs(paid) : 0, parts).left
+  const setPart = (i: number, change: Partial<PartDraft>) => setParts(parts.map((p, j) => (j === i ? { ...p, ...change } : p)))
   const lastCashback = useTransactions({ account, cashback: true }, 1, canCashback && !!account).data?.pages[0]?.items[0]
   const cashbackBP = parsePercent(cashbackPct)
   const cents = parseEuro(amount)
@@ -346,55 +383,91 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
               <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>
-            <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
-              <CategoryInput
-                id="tp-cat"
-                value={category}
-                onChange={(v) => {
-                  setCategory(v)
-                  if (!feeCost && investments[0]) setFeeCost(investments[0].id)
-                }}
-                categories={categories}
-                withFees={cashAccount}
-              />
-            </Field>
-            {isCost && (
-              <Field label={it.form.costOf} htmlFor="tp-costof" error={fieldErr('fee_cost_account_id') ?? local.feeCost}>
-                <AccountSelect id="tp-costof" value={feeCost} onChange={setFeeCost} accounts={investments} all={allAccounts} />
-                <small className="muted field-help">{it.form.costOfHelp}</small>
-              </Field>
+            {canSplit && (
+              <label className="toggle-row">
+                <input type="checkbox" role="switch" className="switch" checked={splitting} onChange={(e) => setSplitting(e.target.checked)} />
+                <span>
+                  <b>{it.form.split}</b>
+                  <small className="muted">{it.form.splitHelp}</small>
+                </span>
+              </label>
             )}
-            {canCashback && (
-              <>
-                <label className="toggle-row">
-                  <input type="checkbox" role="switch" className="switch" checked={cashbackOn} onChange={(e) => toggleCashback(e.target.checked)} />
-                  <span>
-                    <b>{it.form.cashback}</b>
-                    <small className="muted">{it.form.cashbackHelp}</small>
-                  </span>
-                </label>
-                {cashbackOn && (
-                  <div className="cashback-box">
-                    <div className="row2">
-                      <Field label={it.form.cashbackPct} htmlFor="tp-cbpct" error={fieldErr('cashback_bp') ?? local.cashbackPct}>
-                        <span className="pct-input">
-                          <input id="tp-cbpct" className="input num" inputMode="decimal" value={cashbackPct} onChange={(e) => setCashbackPct(e.target.value)}
-                            placeholder="1,0" />
-                          <span className="muted">%</span>
-                        </span>
-                      </Field>
-                      <Field label={it.form.cashbackTo} htmlFor="tp-cbto" error={fieldErr('cashback_account_id') ?? local.cashbackTo}>
-                        <AccountSelect id="tp-cbto" value={cashbackTo} onChange={setCashbackTo} accounts={accounts} all={allAccounts} />
-                      </Field>
-                    </div>
-                    {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (
-                      <p className="cashback-result">
-                        {it.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {it.form.cashbackOn(cashbackDest.name)}
-                        {cashbackDest.kind === 'investment' && <span className="tag capital">{it.tx.capitalIn}</span>}
-                      </p>
-                    )}
+            {canSplit && splitting ? (
+              <div className="split-box">
+                {parts.map((p, i) => (
+                  <div key={i} className="split-part">
+                    <CategoryInput id={`tp-part-${i}`} value={p.category} onChange={(v) => setPart(i, { category: v })} categories={categories} required />
+                    <input className="input num" inputMode="decimal" aria-label={it.form.amount} placeholder="0,00" value={p.amount}
+                      onChange={(e) => setPart(i, { amount: e.target.value })} />
+                    <button type="button" className="icon-btn" aria-label={it.form.removePart} disabled={parts.length <= 2}
+                      onClick={() => setParts(parts.filter((_, j) => j !== i))}>
+                      <X />
+                    </button>
                   </div>
-                )}
+                ))}
+                <button type="button" className="split-add" onClick={() => setParts([...parts, { category: '', amount: splitLeft > 0 ? formatCents(splitLeft) : '' }])}>
+                  <Plus />
+                  {it.form.addPart}
+                </button>
+                <div className={`split-left ${splitLeft === 0 ? 'up' : 'down'}`}>
+                  <span className="muted">{it.form.toAssign}</span>
+                  <span className="num">{splitLeft === 0 ? it.form.allAssigned : formatCents(splitLeft)}</span>
+                </div>
+                {local.split && <span className="field-error">{local.split}</span>}
+              </div>
+            ) : (
+              <>
+              <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
+                <CategoryInput
+                  id="tp-cat"
+                  value={category}
+                  onChange={(v) => {
+                    setCategory(v)
+                    if (!feeCost && investments[0]) setFeeCost(investments[0].id)
+                  }}
+                  categories={categories}
+                  withFees={cashAccount}
+                />
+              </Field>
+              {isCost && (
+                <Field label={it.form.costOf} htmlFor="tp-costof" error={fieldErr('fee_cost_account_id') ?? local.feeCost}>
+                  <AccountSelect id="tp-costof" value={feeCost} onChange={setFeeCost} accounts={investments} all={allAccounts} />
+                  <small className="muted field-help">{it.form.costOfHelp}</small>
+                </Field>
+              )}
+              {canCashback && (
+                <>
+                  <label className="toggle-row">
+                    <input type="checkbox" role="switch" className="switch" checked={cashbackOn} onChange={(e) => toggleCashback(e.target.checked)} />
+                    <span>
+                      <b>{it.form.cashback}</b>
+                      <small className="muted">{it.form.cashbackHelp}</small>
+                    </span>
+                  </label>
+                  {cashbackOn && (
+                    <div className="cashback-box">
+                      <div className="row2">
+                        <Field label={it.form.cashbackPct} htmlFor="tp-cbpct" error={fieldErr('cashback_bp') ?? local.cashbackPct}>
+                          <span className="pct-input">
+                            <input id="tp-cbpct" className="input num" inputMode="decimal" value={cashbackPct} onChange={(e) => setCashbackPct(e.target.value)}
+                              placeholder="1,0" />
+                            <span className="muted">%</span>
+                          </span>
+                        </Field>
+                        <Field label={it.form.cashbackTo} htmlFor="tp-cbto" error={fieldErr('cashback_account_id') ?? local.cashbackTo}>
+                          <AccountSelect id="tp-cbto" value={cashbackTo} onChange={setCashbackTo} accounts={accounts} all={allAccounts} />
+                        </Field>
+                      </div>
+                      {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (
+                        <p className="cashback-result">
+                          {it.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {it.form.cashbackOn(cashbackDest.name)}
+                          {cashbackDest.kind === 'investment' && <span className="tag capital">{it.tx.capitalIn}</span>}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
               </>
             )}
             {cashAccount && !isCost && (events.length > 0 || event) && (

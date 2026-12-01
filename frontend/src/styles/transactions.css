@@ -29,9 +29,11 @@
 
 /* A transfer's fee, nested under its transfer (issue #16): the same size
    as any row, its icon joined to the transfer's by a vertical line. */
-.tx:has(+ .tx.fee.nested) { border-bottom-color: transparent; }
-.tx.fee.nested { position: relative; }
-.tx.fee.nested::before {
+.tx:has(+ .tx.fee.nested), .tx:has(+ .tx.part.nested) { border-bottom-color: transparent; }
+.tx.fee.nested, .tx.part.nested { position: relative; }
+.tx.part.nested { padding-left: 44px; }
+.tx.part.nested .tx-title { font-weight: 400; }
+.tx.fee.nested::before, .tx.part.nested::before {
   content: ""; position: absolute; left: 31px; top: -12px; height: 20px;
   border-left: 1.5px solid var(--t); opacity: .5;
 }

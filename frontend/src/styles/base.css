@@ -145,3 +145,14 @@ html.private svg text.axis {
 }
 .privacy-btn { width: 36px; padding: 0; justify-content: center; }
 .privacy-btn[aria-pressed='true'] { color: var(--blue); }
+
+/* A payment split into several expenses (frame 45), issue #140. */
+.split-box { border-radius: 10px; box-shadow: var(--sh); overflow: hidden; flex-shrink: 0; }
+.split-part { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
+.split-part:first-child { border-top: 0; }
+.split-part .input.num { text-align: right; }
+.split-add { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 10px; border: 0; border-top: 1px solid var(--line); background: transparent;
+  color: var(--s); font-size: 13px; cursor: pointer; text-align: left; }
+.split-add svg { width: 14px; height: 14px; }
+.split-left { display: flex; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); background: var(--inset); font-size: 13px; }
+.split-box .field-error { display: block; padding: 0 10px 9px; background: var(--inset); }

@@ -46,7 +46,7 @@ export function useCustomPanel() {
 
 export function useOpenTransactionId(): string | undefined {
   const { state } = usePanelCtx()
-  return state?.kind === 'transaction' ? state.tx?.transfer_id ?? state.tx?.id : undefined
+  return state?.kind === 'transaction' ? state.tx?.split_id ?? state.tx?.transfer_id ?? state.tx?.id : undefined
 }
 
 export function CurrentPanel() {

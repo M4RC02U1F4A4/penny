@@ -2077,6 +2077,7 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         transfer: { $ref: "#/components/schemas/Transfer" }
+        split: { $ref: "#/components/schemas/Split", description: "on a part of a split in a list, the whole split" }
     TransactionInput:
       type: object
       description: "On create, account_id, date and amount are required; merchant (a name, created if missing) excludes merchant_id"

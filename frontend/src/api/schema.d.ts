@@ -3685,6 +3685,8 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             transfer?: components["schemas"]["Transfer"];
+            /** @description on a part of a split in a list, the whole split */
+            split?: components["schemas"]["Split"];
         };
         /** @description On create, account_id, date and amount are required; merchant (a name, created if missing) excludes merchant_id */
         TransactionInput: {

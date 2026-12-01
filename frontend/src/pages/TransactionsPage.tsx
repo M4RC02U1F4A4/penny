@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, ListChecks, Plus, Receipt, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, ListChecks, Plus, Receipt, X } from 'lucide-react'
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
 import type { Account, BudgetEvent, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
@@ -40,14 +40,29 @@ function Chip({ label, value, onChange, options }: { label: string; value: strin
 export interface ListRow {
   t: Transaction
   nested: boolean
+  /** The row that stands for a whole split (issue #140), its parts nested
+   * under it. */
+  splitHead?: boolean
 }
 
 export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
   const fees = items.filter((t) => t.leg === 'fee' && items.some((o) => o.transfer_id === t.transfer_id && o.leg !== 'fee'))
   const cashbacks = items.filter((t) => t.cashback_of && items.some((o) => o.id === t.cashback_of))
   const out: ListRow[] = []
+  const headed = new Set<string>()
   for (const t of items) {
     if (fees.includes(t) || cashbacks.includes(t)) continue
+    if (t.split_id) {
+      if (headed.has(t.split_id)) continue
+      headed.add(t.split_id)
+      out.push({ t, nested: false, splitHead: true })
+      // The parts in the order they were entered, not newest first.
+      const order = t.split?.part_ids ?? []
+      const parts = items.filter((p) => p.split_id === t.split_id)
+      parts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+      for (const p of parts) out.push({ t: p, nested: true })
+      continue
+    }
     out.push({ t, nested: false })
     for (const c of cashbacks) if (c.cashback_of === t.id) out.push({ t: c, nested: true })
     const next = items[items.indexOf(t) + 1]
@@ -92,6 +107,47 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
       <span className="tx-amt strong">
         <Money cents={t.amount} tone="income" />
       </span>
+    </button>
+  )
+}
+
+/** A split payment (issue #140): one row for the whole payment, with its
+ * parts nested under it; either opens the split. */
+function SplitRow({ t, accounts, categories, selected, onOpen, part }: {
+  t: Transaction
+  accounts: Account[]
+  categories: Category[]
+  selected: boolean
+  onOpen: () => void
+  part: boolean
+}) {
+  const cat = categories.find((c) => c.id === t.category_id)
+  const sp = t.split
+  if (part) {
+    return (
+      <button type="button" className={`tx part nested ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
+        {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" style={{ '--c': '#94a3b8' } as CSSProperties}><CircleAlert /></span>}
+        <span className="tx-main">
+          <b><span className="tx-title">{cat?.name ?? it.tx.uncategorised}</span></b>
+          <small className="m-only">{it.tx.splitPart}</small>
+        </span>
+        <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+        <span className="tx-acc muted" />
+        <span className="tx-amt"><Money cents={t.amount} tone="income" /></span>
+      </button>
+    )
+  }
+  const n = sp?.parts.length ?? 0
+  return (
+    <button type="button" className={`tx ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
+      <span className="ic" style={{ '--c': '#64748b' } as CSSProperties}><Divide /></span>
+      <span className="tx-main">
+        <b><span className="tx-title">{sp?.merchant_name || sp?.description || it.tx.split}</span></b>
+        <small>{it.tx.splitInto(n)}</small>
+      </span>
+      <span className="tx-cat"><span className="pill plain">{it.tx.splitCategories(new Set(sp?.parts.map((p) => p.category_id)).size)}</span></span>
+      <span className="tx-acc muted">{accountName(accounts, t.account_id)}</span>
+      <span className="tx-amt strong"><Money cents={sp?.amount ?? t.amount} tone="income" /></span>
     </button>
   )
 }
@@ -243,7 +299,7 @@ export function TransactionsPage() {
   const [chosen, setChosen] = useState<string[]>([])
   const events = (useEvents().data ?? []).filter((e) => e.state !== 'ended')
   const cashIds = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id))
-  const pickable = (t: Transaction) => !t.transfer_id && !t.cashback_of && !t.fee_cost_account_id && cashIds.has(t.account_id)
+  const pickable = (t: Transaction) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && cashIds.has(t.account_id)
   const open = (t: Transaction | null) => {
     if (!selecting) return panelOpen(t)
     if (t && pickable(t)) setChosen((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))
@@ -349,8 +405,18 @@ export function TransactionsPage() {
               <span>{d.date === now ? `${it.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
-            {withFeesUnderTransfers(d.items).map(({ t, nested }) =>
-              t.cashback_of ? (
+            {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead }) =>
+              t.split_id ? (
+                <SplitRow
+                  key={(splitHead ? 'head-' : '') + t.id}
+                  t={t}
+                  accounts={accounts}
+                  categories={categories}
+                  selected={!selecting && openId === t.split_id}
+                  onOpen={() => open(t)}
+                  part={nested}
+                />
+              ) : t.cashback_of ? (
                 <CashbackRow
                   key={t.id}
                   t={t}
