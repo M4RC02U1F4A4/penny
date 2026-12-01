@@ -280,3 +280,18 @@ func TestBudgetPaceDoesNotExtrapolateFutureMovements(t *testing.T) {
 		t.Errorf("with past spending: %+v", s)
 	}
 }
+
+// The payments to come are in date order, whatever the order of the series
+// (issue #144).
+func TestBudgetDueIsSortedByDate(t *testing.T) {
+	due := []Due{
+		{SeriesID: "assicurazione", CategoryID: "casa", Date: d("2026-11-28"), Amount: -8000},
+		{SeriesID: "pulizie", CategoryID: "casa", Date: d("2026-11-12"), Amount: -4000},
+		{SeriesID: "affitto", CategoryID: "casa", Date: d("2026-11-03"), Amount: -50000},
+	}
+	def := monthly("casa", "2026-11-01", false)
+	s := one(t, Budgets(newBook().Data, []BudgetDef{def}, due, d("2026-11-01"), d("2026-11-05")))
+	if len(s.Due) != 3 || s.Due[0].SeriesID != "affitto" || s.Due[1].SeriesID != "pulizie" || s.Due[2].SeriesID != "assicurazione" {
+		t.Errorf("got %+v", s.Due)
+	}
+}

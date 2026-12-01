@@ -1,6 +1,10 @@
 package report
 
-import "github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+import (
+	"sort"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+)
 
 // Budget periods (issue #135).
 const (
@@ -195,6 +199,8 @@ func pace(s *BudgetStatus, p Period, today civil.Date, known int64, due []Due, i
 			s.Due = append(s.Due, x)
 		}
 	}
+	// The series come one by one: the payments to come read by date (issue #144).
+	sort.SliceStable(s.Due, func(i, j int) bool { return s.Due[i].Date < s.Due[j].Date })
 	days := int64(civil.DaysBetween(p.From, p.To) + 1)
 	gone := int64(civil.DaysBetween(p.From, today) + 1)
 	s.ElapsedBP = ratioBP(gone, days)

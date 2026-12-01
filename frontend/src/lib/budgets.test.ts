@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, needsAttention, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -67,5 +67,21 @@ describe('needsAttention', () => {
     const s = (budget_id: string, status: string, left: number) => ({ budget_id, status, left })
     const got = needsAttention([s('cibo', 'on_track', 100), s('svago', 'above_pace', 17), s('abbigliamento', 'over', -25), s('casa', 'closed', -5)])
     expect(got.map((x) => x.budget_id)).toEqual(['abbigliamento', 'casa', 'svago'])
+  })
+})
+
+describe('next payment of a budget (issue #144)', () => {
+  const due = [
+    { date: '2026-11-03', amount: -50000 },
+    { date: '2026-11-12', amount: -4000 },
+    { date: '2026-11-28', amount: -8000 },
+  ]
+  it('is the first one due today or later', () => {
+    expect(nextDue(due, '2026-11-05')?.date).toBe('2026-11-12')
+    expect(nextDue(due, '2026-11-12')?.date).toBe('2026-11-12')
+  })
+  it('falls back to the earliest pending one when all are past', () => {
+    expect(nextDue(due, '2026-11-29')?.date).toBe('2026-11-03')
+    expect(nextDue([], '2026-11-29')).toBeUndefined()
   })
 })

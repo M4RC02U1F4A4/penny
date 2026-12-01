@@ -7,7 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { usePeriod } from '../components/period'
 import { it } from '../i18n/it'
-import { budgetBar, needsAttention, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { budgetBar, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { MONTHS, addMonths, daysInMonth, formatDayMonth, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog, periodName } from './BudgetDialog'
@@ -32,7 +32,7 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
   const c = categories.find((x) => x.id === b.category_id)
   const bar = budgetBar(s)
   const t = tone(s)
-  const next = s.due[0]
+  const next = nextDue(s.due, today())
   const caption = () => {
     const pct = s.available > 0 ? Math.round((s.spent / s.available) * 100) : null
     const head = pct === null ? it.budget.status[s.status] : `${pct}% · ${it.budget.status[s.status]}`

@@ -82,3 +82,10 @@ export function needsAttention<S extends { status: string; left: number }>(items
   const above = items.filter((s) => s.left >= 0 && s.status === 'above_pace')
   return [...over, ...above]
 }
+
+/** The payment a budget row names as the next one: the first due today or
+ * later, or, when every one left is past due, the earliest of them. The
+ * server sends them in date order (issue #144). */
+export function nextDue<D extends { date: string }>(due: D[], today: string): D | undefined {
+  return due.find((x) => x.date >= today) ?? due[0]
+}

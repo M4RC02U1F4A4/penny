@@ -1506,7 +1506,7 @@ paths:
         contains today, elapsed_bp, upcoming, due and projected give the
         pace: projected counts the series' payments and the movements dated
         after today once, and extrapolates the rest of the spending to the
-        period's end.
+        period's end. due is in date order.
       parameters:
         - { name: month, in: query, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }, example: "2026-12" }
       responses:
