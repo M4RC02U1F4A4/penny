@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, ListChecks, Plus, Receipt, X } from 'lucide-react'
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
@@ -17,6 +17,17 @@ import { usePopover } from '../lib/usePopover'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import { percentText } from './TransactionPanel'
 import '../styles/transactions.css'
+
+/** The account of a row, after a dot of its colour (D3, issue #171). */
+function AccCell({ accounts, id, children }: { accounts: Account[]; id: string | null | undefined; children: ReactNode }) {
+  const a = id ? accounts.find((x) => x.id === id) : undefined
+  return (
+    <span className="tx-acc muted">
+      {a && <i className="acc-dot" style={{ background: a.color }} />}
+      {children}
+    </span>
+  )
+}
 
 function Chip({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
@@ -106,7 +117,7 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
         <small className="m-only">{[cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.uncategorised}</span>}</span>
-      <span className="tx-acc muted">{where}</span>
+      <AccCell accounts={accounts} id={t.account_id}>{where}</AccCell>
       <span className="tx-amt strong">
         <Money cents={t.amount} tone="income" />
       </span>
@@ -150,7 +161,7 @@ function SplitRow({ t, accounts, categories, selected, onOpen, part, shown }: {
         <small>{ui.tx.splitInto(n)}</small>
       </span>
       <span className="tx-cat"><span className="pill plain">{ui.tx.splitCategories(new Set(sp?.parts.map((p) => p.category_id)).size)}</span></span>
-      <span className="tx-acc muted">{accountName(accounts, t.account_id)}</span>
+      <AccCell accounts={accounts} id={t.account_id}>{accountName(accounts, t.account_id)}</AccCell>
       <span className="tx-amt strong">
         {sp && shown && shown.count < n ? (
           <>
@@ -197,7 +208,7 @@ function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: 
         <small className="m-only">{[cat?.name ?? ui.form.cashback, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{cat && <CategoryPill category={cat} all={categories} />}</span>
-      <span className="tx-acc muted">{where}</span>
+      <AccCell accounts={accounts} id={t.account_id}>{where}</AccCell>
       <span className="tx-amt strong">
         <Money cents={t.amount} sign tone="income" />
       </span>
@@ -267,7 +278,7 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
         <small className="m-only">{tr ? subtitle : [cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{pill}</span>
-      <span className="tx-acc muted">{where}</span>
+      <AccCell accounts={accounts} id={tr && !asLeg ? null : t.account_id}>{where}</AccCell>
       <span className="tx-amt strong">{amount}</span>
     </button>
   )

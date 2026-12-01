@@ -243,10 +243,12 @@ export function AccountPage() {
           <span className="ic sq big-ic" style={{ '--c': account.color } as CSSProperties}>
             <Icon name={account.icon} />
           </span>
-          {account.name}
-          <span className="tag">
-            {ui.account.kinds[account.kind]} · {ui.account.subtypes[account.subtype]?.toLowerCase()}
-            {account.archived && ` · ${ui.accountPage.archived}`}
+          <span className="acc-title-t">
+            {account.name}
+            <small>
+              {ui.account.kinds[account.kind]} · {ui.account.subtypes[account.subtype]?.toLowerCase()}
+              {account.archived && ` · ${ui.accountPage.archived}`}
+            </small>
           </span>
         </span>
       }
@@ -296,7 +298,7 @@ export function AccountPage() {
       {dialog === 'edit' && <AccountDialog account={account} onClose={() => setDialog(null)} onDeleted={() => navigate('/')} />}
       {dialog === 'value' && <ValuationDialog account={account} onClose={() => setDialog(null)} />}
       <div className="ov-top">
-        <div className={`card nw ${invest ? 'invest' : 'cash'}`}>
+        <div className={`card nw hero ${invest ? 'invest' : 'cash'}`}>
           <div className="nw-hd">
             <div>
               <div className="lbl">
@@ -319,8 +321,8 @@ export function AccountPage() {
                 ) : (
                   delta !== null && (
                     <>
-                      <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>{formatCents(delta, { sign: true, currency: true })}</span>{' '}
-                      <span className="muted">{change.label}</span>
+                      <span className={`nw-tag num ${delta < 0 ? 'neg' : ''}`}>{formatCents(delta, { sign: true, currency: true })}</span>
+                      <span className="lbl">{change.label}</span>
                     </>
                   )
                 )}
@@ -335,7 +337,7 @@ export function AccountPage() {
               <ChartRangePicker value={range} onChange={setRange} now={now} first={account.opening_date} />
             </div>
           </div>
-          <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} height={120} color={invest ? '#d97706' : 'var(--blue)'}
+          <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} height={120} color="#ffffff" areaColor="#cfc8ff"
             fill={!invest} marks={invest ? (account.last_valuation_date ? [account.last_valuation_date] : []) : undefined} />
         </div>
         <div className="card acc-details">

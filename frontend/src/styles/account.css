@@ -1,8 +1,12 @@
-.acc-title { display: inline-flex; align-items: center; gap: 12px; }
-.acc-title .tag { font-weight: 500; }
-.big-ic { width: 32px; height: 32px; border-radius: 8px; }
-.big-ic svg { width: 16px; height: 16px; }
-.acc-details h2 { font-size: 15px; font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.acc-title { display: inline-flex; align-items: center; gap: 14px; }
+.acc-title-t { display: flex; flex-direction: column; line-height: 1.05; }
+.acc-title-t small { font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--s); margin-top: 4px; }
+.ic.sq.big-ic { width: 52px; height: 52px; border-radius: 16px; background: var(--c); color: #fff; }
+.ic.sq.big-ic svg { width: 24px; height: 24px; }
+.acc-details h2 { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+/* The investment's valuations on the dark block: amber dots. */
+.hero .legend { color: var(--hero-s); }
+.hero .linechart-marks i { background: #f5b841 !important; }
 .acc-details dl { display: grid; grid-template-columns: 1fr auto; font-size: 13px; }
 .acc-details dt, .acc-details dd { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .acc-details dt { color: var(--s); }
@@ -12,13 +16,13 @@
 .acc-details p { margin-top: 14px; line-height: 1.5; }
 .acc-details .link-blue { display: inline-block; margin-top: 14px; }
 .legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--s); }
-.legend i { width: 8px; height: 8px; border-radius: 50%; background: #d97706; }
+.legend i { width: 8px; height: 8px; border-radius: 50%; background: #f5b841; }
 .linechart-plot { position: relative; min-width: 0; }
 .linechart-marks { position: absolute; inset: 0 0 auto 0; pointer-events: none; }
 .linechart-marks i { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); }
-.acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
 .acc-card { padding: 0; overflow: hidden; }
-.pad { padding: 16px; margin: 0; }
+.pad { padding: 18px 22px; margin: 0; }
 .card-hd.pad { border-bottom: 1px solid var(--line); }
 .tx.acc-tx { grid-template-columns: 32px minmax(0, 1fr) 160px 110px; }
 .acc-card .tx.acc-tx { grid-template-columns: 32px minmax(0, 1fr) 110px; }

@@ -85,3 +85,5 @@ button.row { cursor: pointer; }
 .row .m small { color: var(--s); font-size: 12px; }
 /* Expenses in ink and income in green, like the D3 lists. */
 .row > .num.down { color: var(--p); }
+.hero .muted { color: var(--hero-s); }
+.hero .down { color: #ff9c87; }

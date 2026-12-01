@@ -185,3 +185,5 @@
    floating at the foot of the window. */
 .notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100% - 32px); box-shadow: var(--sh-pop); }
 .notice .icon-btn { width: 24px; height: 24px; margin-left: 4px; color: inherit; }
+/* A tag beside a title (the kind of an account) keeps the text's own type. */
+.top h1 .tag, .top .tag { font-family: var(--font); letter-spacing: 0; font-size: 12px; vertical-align: middle; }
