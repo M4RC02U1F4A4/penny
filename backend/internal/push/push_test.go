@@ -149,9 +149,33 @@ func TestEndpointAllowed(t *testing.T) {
 		{"https://192.168.1.10/push", false},
 		{"https://evil.example.org/fcm.googleapis.com", false},
 		{"https://fcm.googleapis.com.evil.example.org/x", false},
+		{"https://storage.googleapis.com/bucket/x", false},
+		{"https://googleapis.com/x", false},
 	} {
 		if got := EndpointAllowed(c.url); got != c.ok {
 			t.Errorf("%s: %v", c.url, got)
 		}
+	}
+}
+
+// A push service never redirects: the client does not follow one, so the
+// server cannot be sent anywhere else.
+func TestSendDoesNotFollowRedirects(t *testing.T) {
+	followed := false
+	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { followed = true }))
+	defer target.Close()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/elsewhere", http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	ua, _ := ecdh.P256().GenerateKey(nil)
+	keys, _ := NewKeys()
+	client := NewClient()
+	client.Transport = srv.Client().Transport
+	s := &Sender{Keys: keys, Client: client, Now: time.Now}
+	sub := Subscription{Endpoint: srv.URL + "/push/1", P256dh: base64.RawURLEncoding.EncodeToString(ua.PublicKey().Bytes()),
+		Auth: base64.RawURLEncoding.EncodeToString(make([]byte, 16)), Origin: "https://penny.example.org"}
+	if _, err := s.Send(context.Background(), sub, []byte("x")); err == nil || followed {
+		t.Fatalf("redirect followed %v, err %v", followed, err)
 	}
 }

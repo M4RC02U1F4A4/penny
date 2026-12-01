@@ -218,9 +218,23 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte) (go
 	return false, nil
 }
 
-// pushHosts are the push services of the browsers Penny runs in. The server
-// sends only there, so a subscription cannot make it call anything else.
-var pushHosts = []string{"googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"}
+// pushHosts are the push services of the browsers Penny runs in: Google's
+// host exactly, the others with their subdomains. The server sends only
+// there, so a subscription cannot make it call anything else.
+var (
+	pushHosts    = []string{"fcm.googleapis.com"}
+	pushSuffixes = []string{"push.services.mozilla.com", "push.apple.com", "notify.windows.com"}
+)
+
+// NewClient is the HTTP client to send with: a push service answers, it
+// never redirects, so a redirect is not followed (it would let a push host
+// send the server elsewhere).
+func NewClient() *http.Client {
+	return &http.Client{
+		Timeout:       15 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
 
 // EndpointAllowed says whether an endpoint is an https URL of a known push
 // service.
@@ -231,6 +245,11 @@ func EndpointAllowed(endpoint string) bool {
 	}
 	host := strings.ToLower(u.Hostname())
 	for _, h := range pushHosts {
+		if host == h {
+			return true
+		}
+	}
+	for _, h := range pushSuffixes {
 		if host == h || strings.HasSuffix(host, "."+h) {
 			return true
 		}

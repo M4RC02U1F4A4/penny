@@ -95,7 +95,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("push key: %w", err)
 	}
-	notifier := &notify.Notifier{Store: st, Sender: &push.Sender{Keys: keys, Client: &http.Client{Timeout: 15 * time.Second}, Now: time.Now},
+	notifier := &notify.Notifier{Store: st, Sender: &push.Sender{Keys: keys, Client: push.NewClient(), Now: time.Now},
 		Loc: cfg.Location, Now: time.Now, Log: log}
 
 	runner := &recurring.Runner{Store: st, Loc: cfg.Location, At: cfg.RecurringAt, Now: time.Now, Log: log, After: notifier.Run}
