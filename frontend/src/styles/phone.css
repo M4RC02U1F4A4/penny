@@ -68,6 +68,11 @@
   .notice { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .input.big-amount { height: 64px; font-size: 32px; text-align: center; }
   .modal { max-width: 100% !important; }
+  /* A dialog stays between the status bar and the home indicator (issue
+     #159): taller than the screen, it started 16px from the top, under the
+     band iOS blurs; 100vh is also taller than what iOS shows. */
+  .scrim { padding: calc(8px + var(--safe-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  .modal { max-height: calc(100dvh - var(--safe-top) - 20px - env(safe-area-inset-bottom)); }
 
   /* Grids collapse. */
   .ov-top, .ov-bottom, .inv-grid, .acc-grid, .rep-cards, .rep-cards.three, .set-layout, .set-body.grid2, .set-body.grid3, .docs { grid-template-columns: minmax(0, 1fr); }
