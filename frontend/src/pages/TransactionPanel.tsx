@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useAccounts, useCategories, useMerchants, useTransactions, useWrite, writes } from '../api/queries'
+import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes } from '../api/queries'
 import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CategoryInput } from '../components/CategoryInput'
@@ -80,6 +80,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const allAccounts = useAccounts(true).data ?? accounts
   const categories = useCategories().data ?? []
   const merchants = useMerchants().data ?? []
+  const events = useEvents(true).data ?? []
   const tr = tx?.transfer ?? null
   const editing = tx !== null
   const initialKind: Kind = tr ? 'transfer' : tx ? (tx.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
@@ -98,6 +99,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
   const [cashbackPct, setCashbackPct] = useState(tx?.cashback_bp != null ? percentText(tx.cashback_bp) : '')
   const [cashbackTo, setCashbackTo] = useState(tx?.cashback_account_id ?? '')
+  const [event, setEvent] = useState(tx?.event_id ?? '')
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
@@ -157,6 +159,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       fee_cost_account_id: isCost ? feeCost || null : null,
       cashback_bp: withCashback ? bp : null,
       cashback_account_id: withCashback ? cashbackTo : null,
+      // Only an income or expense of a cash account, not a management cost, can be in an event (issue #136).
+      event_id: !invest && !isCost ? event || null : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
@@ -216,7 +220,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'event_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
@@ -392,6 +396,20 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                   </div>
                 )}
               </>
+            )}
+            {cashAccount && !isCost && (events.length > 0 || event) && (
+              <Field label={it.events.field} htmlFor="tp-event" error={fieldErr('event_id')}>
+                <select id="tp-event" className="input" value={event} onChange={(e) => setEvent(e.target.value)}>
+                  <option value="">{it.events.noEvent}</option>
+                  {events
+                    .filter((e) => !e.archived || e.id === event)
+                    .map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
             )}
             <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
               <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />

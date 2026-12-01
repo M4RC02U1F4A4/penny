@@ -32,6 +32,8 @@ export type Summary = S['Summary']
 export type Budget = S['Budget']
 export type BudgetInput = S['BudgetInput']
 export type BudgetStatus = S['BudgetStatus']
+export type BudgetEvent = S['Event']
+export type EventInput = S['EventInput']
 export type Problem = S['Problem']
 
 export type SankeyNode = Elem<Ok<'/reports/cashflow'>['nodes']>

@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowLeftRight, ArrowRight, CircleAlert, Plus, Receipt } from 'lucide-react'
-import { useAccounts, useCategories, useMerchants, useTransactions, type TransactionFilter } from '../api/queries'
-import type { Account, Category, Transaction } from '../api/types'
+import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, ListChecks, Plus, Receipt, X } from 'lucide-react'
+import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
+import type { Account, BudgetEvent, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
@@ -13,6 +13,7 @@ import { accountName } from '../lib/accounts'
 import { formatDayHeading, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
+import { usePopover } from '../lib/usePopover'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import { percentText } from './TransactionPanel'
 import '../styles/transactions.css'
@@ -235,8 +236,22 @@ export function TransactionsPage() {
   const query = useTransactions(filter)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
-  const open = useTransactionPanel()
+  const panelOpen = useTransactionPanel()
   const openId = useOpenTransactionId()
+  // Several movements picked to put in an event at once (issue #136).
+  const [selecting, setSelecting] = useState(false)
+  const [chosen, setChosen] = useState<string[]>([])
+  const events = (useEvents().data ?? []).filter((e) => e.state !== 'ended')
+  const cashIds = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id))
+  const pickable = (t: Transaction) => !t.transfer_id && !t.cashback_of && !t.fee_cost_account_id && cashIds.has(t.account_id)
+  const open = (t: Transaction | null) => {
+    if (!selecting) return panelOpen(t)
+    if (t && pickable(t)) setChosen((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))
+  }
+  const stopSelecting = () => {
+    setSelecting(false)
+    setChosen([])
+  }
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const totals = query.data?.pages[0]?.totals
 
@@ -314,6 +329,11 @@ export function TransactionsPage() {
             <span className="tag review">{it.tx.toReview}</span> ✕
           </button>
         )}
+        {events.length > 0 && !selecting && (
+          <button type="button" className="chip d-only" onClick={() => setSelecting(true)}>
+            <ListChecks /> {it.events.select}
+          </button>
+        )}
         {totals && (
           <span className="tx-totals muted">
             {it.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
@@ -357,7 +377,7 @@ export function TransactionsPage() {
                   t={t}
                   accounts={accounts}
                   categories={categories}
-                  selected={openId === (t.transfer_id ?? t.id)}
+                  selected={selecting ? chosen.includes(t.id) : openId === (t.transfer_id ?? t.id)}
                   onOpen={() => open(t)}
                   asLeg={!!account}
                 />
@@ -371,6 +391,37 @@ export function TransactionsPage() {
           </button>
         )}
       </div>
+      {selecting && <SelectionBar picked={chosen} events={events} onDone={stopSelecting} />}
     </Page>
+  )
+}
+
+/** The bar of a selection in Movimenti (frame 38): how many are picked,
+ * and the event to put them in. */
+function SelectionBar({ picked, events, onDone }: { picked: string[]; events: BudgetEvent[]; onDone: () => void }) {
+  const { open, setOpen, ref } = usePopover()
+  const add = useWrite((id: string) => writes.addToEvent({ id, ids: picked }))
+  return (
+    <div className="sel-bar" ref={ref}>
+      <span>{it.events.selected(picked.length)}</span>
+      <button type="button" className="btn" disabled={picked.length === 0 || add.isPending} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {it.events.addTo}
+        <ChevronDown />
+      </button>
+      <button type="button" className="icon-btn" aria-label={it.events.cancelSelect} onClick={onDone}>
+        <X />
+      </button>
+      {open && (
+        <div className="sel-menu" role="menu">
+          {events.map((e) => (
+            <button type="button" role="menuitem" key={e.id} onClick={() => add.mutate(e.id, { onSuccess: onDone })}>
+              <Tinted color={e.color} icon={e.icon} square />
+              {e.name}
+              <small className="muted">{it.events.state[e.state]}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

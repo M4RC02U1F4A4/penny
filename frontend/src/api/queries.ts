@@ -22,6 +22,8 @@ import type {
   Budget,
   BudgetInput,
   BudgetStatus,
+  BudgetEvent,
+  EventInput,
   Series,
   SeriesInput,
   Summary,
@@ -98,6 +100,7 @@ export interface TransactionFilter {
   kind?: string
   q?: string
   cashback?: boolean
+  event?: string
 }
 
 /** A filtered list of movements, by pages; enabled false sends nothing. */
@@ -162,6 +165,12 @@ export const useBudgetReport = (month?: string) =>
     queryFn: () => get<{ month: string; items: BudgetStatus[] }>('/reports/budgets' + qs({ month })).then((r) => r.items),
   })
 
+export const useEvents = (archived = false) =>
+  useQuery({ queryKey: ['events', archived], queryFn: () => get<{ items: BudgetEvent[] }>('/events' + qs({ archived })).then((r) => r.items) })
+
+export const useEvent = (id: string | undefined) =>
+  useQuery({ queryKey: ['events', 'one', id], enabled: !!id, queryFn: () => get<BudgetEvent>(`/events/${id}`) })
+
 export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<{ items: Token[] }>('/tokens').then((r) => r.items) })
 
 export const useUsers = (enabled: boolean) =>
@@ -210,6 +219,10 @@ export const writes = {
   createBudget: (body: BudgetInput) => post<Budget>('/budgets', body),
   updateBudget: ({ id, ...body }: WithId<BudgetInput>) => patch<Budget>(`/budgets/${id}`, body),
   deleteBudget: (id: string) => del(`/budgets/${id}`),
+  createEvent: (body: EventInput) => post<BudgetEvent>('/events', body),
+  updateEvent: ({ id, ...body }: WithId<EventInput>) => patch<BudgetEvent>(`/events/${id}`, body),
+  deleteEvent: (id: string) => del(`/events/${id}`),
+  addToEvent: ({ id, ids }: { id: string; ids: string[] }) => post<void>(`/events/${id}/transactions`, { ids }),
   createToken: (body: { name: string; scope: Token['scope'] }) => post<Token & { token: string }>('/tokens', body),
   deleteToken: (id: string) => del(`/tokens/${id}`),
   createUser: (body: NewUser) => post<User>('/users', body),

@@ -19,6 +19,7 @@ import { Page, PanelProvider, useTransactionPanel } from './pages/panels'
 import { ConfirmProvider } from './components/Confirm'
 import { PhoneNav } from './components/PhoneNav'
 import { BudgetPage } from './pages/BudgetPage'
+import { EventPage } from './pages/EventPage'
 import { RecurringPage } from './pages/RecurringPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -55,6 +56,7 @@ function Shell() {
           <Route path="/impostazioni/api" element={<ApiDocsPage />} />
           <Route path="/ricorrenze" element={<RecurringPage />} />
           <Route path="/budget" element={<BudgetPage />} />
+          <Route path="/budget/eventi/:id" element={<EventPage />} />
           <Route path="/esercenti" element={<MerchantsPage />} />
           <Route path="/conti/:id" element={<AccountPage />} />
           <Route path="*" element={<NotDrawn title={it.app} />} />

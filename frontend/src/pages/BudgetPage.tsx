@@ -11,6 +11,7 @@ import { budgetBar, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { MONTHS, addMonths, daysInMonth, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog } from './BudgetDialog'
+import { EventsColumn } from './EventPage'
 import { Page } from './panels'
 import '../styles/budget.css'
 
@@ -136,7 +137,7 @@ export function BudgetPage() {
         </>
       }
     >
-      <div className="bud-wrap">
+      <div className="bud-wrap with-events">
         <div className="bud-main">
           <div className="card bud-strip">
             <div>
@@ -174,6 +175,7 @@ export function BudgetPage() {
             })}
           </div>
         </div>
+        <EventsColumn />
       </div>
       {dialog && <BudgetDialog budget={dialog.budget} status={items.find((s) => s.budget_id === dialog.budget?.id)} onClose={() => setDialog(null)} />}
     </Page>
