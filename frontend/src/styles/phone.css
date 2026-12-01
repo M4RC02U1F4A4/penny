@@ -6,11 +6,12 @@
 .me-out { margin-left: auto; width: 28px; height: 28px; }
 
 /* Where content may start on an installed iOS app, which draws the page
-   under the status bar (viewport-fit=cover): the inset plus 20px, because
-   iOS 26 blurs that band a little past the inset and smears whatever sits
-   at its edge. min(inset, 20px) adds the margin only where there is an
-   inset, so browsers, Android and desktop get 0 as before. */
-:root { --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 20px)); }
+   under the status bar (viewport-fit=cover): below the band iOS 26 blurs at
+   the top of the screen. That band reaches about as far again as the
+   safe-area inset (#134 allowed 20px and the title row stayed smeared,
+   issue #164), so content starts at twice the inset. With no inset
+   (browsers, Android, desktop) it is 0 as before. */
+:root { --safe-top: calc(2 * env(safe-area-inset-top, 0px)); }
 
 @media (max-width: 760px) {
   .d-only { display: none !important; }
