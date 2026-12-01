@@ -1961,7 +1961,7 @@ components:
           maximum: 10000
           description: "a cashback on this expense, in basis points, with cashback_account_id (cashback_account_required otherwise). Only on an expense of a cash account (cashback_not_expense). Null takes it off, and its transaction with it"
         cashback_account_id: { type: [string, "null"], description: "the account the cashback goes to: any account of the user, the same one included" }
-        event_id: { type: [string, "null"], description: "puts the transaction in an event; only an income or expense of a cash account that is not a management cost (event_not_allowed); null takes it out" }
+        event_id: { type: [string, "null"], description: "puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out" }
     Transfer:
       type: object
       required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]

@@ -228,7 +228,7 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 		in.CashbackAccountID = nil
 	}
 	if in.EventID != nil {
-		if err := checkEvent(ctx, tx, userID, *in.EventID, in.AccountID, in.FeeCostAccountID); err != nil {
+		if err := checkEvent(ctx, tx, userID, *in.EventID, in.AccountID, in.FeeCostAccountID, in.CategoryID); err != nil {
 			return "", err
 		}
 	}
@@ -479,7 +479,7 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 			cur.EventID = p.EventID
 		}
 		if cur.EventID != nil {
-			if err := checkEvent(ctx, tx, userID, *cur.EventID, cur.AccountID, cur.FeeCostAccountID); err != nil {
+			if err := checkEvent(ctx, tx, userID, *cur.EventID, cur.AccountID, cur.FeeCostAccountID, cur.CategoryID); err != nil {
 				return err
 			}
 		}

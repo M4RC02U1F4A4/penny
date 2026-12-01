@@ -3402,7 +3402,7 @@ export interface components {
             cashback_bp?: number | null;
             /** @description the account the cashback goes to: any account of the user, the same one included */
             cashback_account_id?: string | null;
-            /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost (event_not_allowed); null takes it out */
+            /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out */
             event_id?: string | null;
         };
         Transfer: {

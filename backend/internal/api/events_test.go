@@ -193,3 +193,22 @@ func TestEventsRoundTrip(t *testing.T) {
 		t.Fatalf("round trip differs:\n%s\n%s", x, y)
 	}
 }
+
+// A cashback typed by hand, in the Cashback category, stays out of events
+// too (final review, finding 4); so does a transfer leg.
+func TestEventRefusesHandCashbackAndLegs(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	card := alice.account("Carta di credito", "cash", "credit_card", 0)
+	cb := alice.systemCategory("cashback")
+	e := alice.event(map[string]any{"name": "Vacanza", "amount": 100000})
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": acc.ID, "date": "2026-11-20", "amount": 2000, "category_id": cb.ID, "event_id": e.ID},
+		http.StatusUnprocessableEntity, "event_not_allowed")
+	in := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-20", "amount": 2000, "event_id": e.ID})
+	alice.wantProblem(http.MethodPatch, "/transactions/"+in.ID, map[string]any{"category_id": cb.ID}, http.StatusUnprocessableEntity, "event_not_allowed")
+	other := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-20", "amount": 2000, "category_id": cb.ID})
+	alice.wantProblem(http.MethodPost, "/events/"+e.ID+"/transactions", map[string]any{"ids": []string{other.ID}}, http.StatusUnprocessableEntity, "event_not_allowed")
+	tr := alice.transfer(map[string]any{"from_account_id": acc.ID, "to_account_id": card.ID, "date": "2026-11-20", "amount": 5000})
+	alice.wantProblem(http.MethodPost, "/events/"+e.ID+"/transactions", map[string]any{"ids": []string{tr.LegIDs[0]}}, http.StatusUnprocessableEntity, "event_not_allowed")
+}

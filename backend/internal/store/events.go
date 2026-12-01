@@ -236,9 +236,11 @@ func errEventNotAllowed() error {
 }
 
 // checkEvent: the event is the user's, and the transaction counts as
-// income or expense (a cash account, not a management cost). Transfer
-// legs and cashbacks never reach here: they are read-only on their own.
-func checkEvent(ctx context.Context, q querier, userID, eventID, accountID string, feeCost *string) error {
+// income or expense (a cash account, not a management cost) and is not a
+// cashback, linked or typed by hand in the Cashback category: an extra,
+// not a refund. Transfer legs and linked cashbacks never reach here: they
+// are read-only on their own.
+func checkEvent(ctx context.Context, q querier, userID, eventID, accountID string, feeCost, categoryID *string) error {
 	if _, err := getEventRow(ctx, q, userID, eventID); err != nil {
 		return err
 	}
@@ -248,6 +250,15 @@ func checkEvent(ctx context.Context, q querier, userID, eventID, accountID strin
 	}
 	if a.Kind != ledger.Cash || feeCost != nil {
 		return errEventNotAllowed()
+	}
+	if categoryID != nil {
+		c, err := getCategory(ctx, q, userID, *categoryID)
+		if err != nil {
+			return err
+		}
+		if c.SystemKey != nil && *c.SystemKey == ledger.KeyCashback {
+			return errEventNotAllowed()
+		}
 	}
 	return nil
 }
@@ -267,7 +278,7 @@ func (s *Store) AddToEvent(ctx context.Context, userID, eventID string, ids []st
 			if t.TransferID != nil || t.CashbackOf != nil {
 				return errEventNotAllowed()
 			}
-			if err := checkEvent(ctx, tx, userID, eventID, t.AccountID, t.FeeCostAccountID); err != nil {
+			if err := checkEvent(ctx, tx, userID, eventID, t.AccountID, t.FeeCostAccountID, t.CategoryID); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE transactions SET event_id = $1, updated_at = $2 WHERE id = $3 AND user_id = $4`,
