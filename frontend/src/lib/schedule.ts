@@ -1,5 +1,6 @@
 import type { Series } from '../api/types'
-import { MONTHS, WEEKDAYS, parse, weekday } from './dates'
+import { ui } from '../i18n'
+import { monthName, parse, weekday, weekdayName } from './dates'
 
 type Schedule = Pick<Series, 'every_n' | 'unit' | 'anchor_date'>
 
@@ -11,11 +12,11 @@ export function scheduleDay(s: Pick<Schedule, 'unit' | 'anchor_date'>): string |
     case 'day':
       return null
     case 'week':
-      return `di ${WEEKDAYS[weekday(s.anchor_date)]}`
+      return ui.schedule.onWeekday(weekdayName(weekday(s.anchor_date)))
     case 'year':
-      return `il ${d} ${MONTHS[m - 1]}`
+      return ui.schedule.onDate(d, monthName(m))
     default:
-      return `il giorno ${d}`
+      return ui.schedule.onDayOfMonth(d)
   }
 }
 
@@ -23,13 +24,7 @@ export function scheduleDay(s: Pick<Schedule, 'unit' | 'anchor_date'>): string |
 export function describeSchedule(s: Schedule): string {
   const n = s.every_n
   const every =
-    s.unit === 'day'
-      ? n === 1 ? 'ogni giorno' : `ogni ${n} giorni`
-      : s.unit === 'week'
-        ? n === 1 ? 'ogni settimana' : `ogni ${n} settimane`
-        : s.unit === 'year'
-          ? n === 1 ? 'ogni anno' : `ogni ${n} anni`
-          : n === 1 ? 'ogni mese' : `ogni ${n} mesi`
+    s.unit === 'day' ? ui.schedule.everyDay(n) : s.unit === 'week' ? ui.schedule.everyWeek(n) : s.unit === 'year' ? ui.schedule.everyYear(n) : ui.schedule.everyMonth(n)
   const day = scheduleDay(s)
-  return day ? `${every}, ${day}` : every
+  return day ? ui.schedule.join(every, day) : every
 }

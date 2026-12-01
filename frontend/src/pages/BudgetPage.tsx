@@ -6,18 +6,17 @@ import type { Budget, BudgetStatus, Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { usePeriod } from '../components/period'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { budgetBar, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
-import { MONTHS, addMonths, daysInMonth, formatDayMonth, parse, today } from '../lib/dates'
+import { addMonths, cap, daysInMonth, formatDayMonth, formatMonthYear, monthName, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog, periodName } from './BudgetDialog'
 import { EventsColumn } from './EventPage'
 import { Page } from './panels'
 import '../styles/budget.css'
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const monthLabel = (month: string) => `${cap(MONTHS[parse(month).m - 1]!)} ${parse(month).y}`
-const monthWord = (date: string) => MONTHS[parse(date).m - 1]!
+const monthLabel = (month: string) => cap(formatMonthYear(month))
+const monthWord = (date: string) => monthName(parse(date).m)
 
 /** The tone of a row's bar and caption. */
 const tone = (s: BudgetStatus) => (s.status === 'over' || s.left < 0 ? 'red' : s.status === 'above_pace' ? 'amb' : '')
@@ -35,11 +34,11 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
   const next = nextDue(s.due, today())
   const caption = () => {
     const pct = s.available > 0 ? Math.round((s.spent / s.available) * 100) : null
-    const head = pct === null ? it.budget.status[s.status] : `${pct}% · ${it.budget.status[s.status]}`
+    const head = pct === null ? ui.budget.status[s.status] : `${pct}% · ${ui.budget.status[s.status]}`
     if (s.status === 'above_pace' && s.projected !== null && s.upcoming === 0)
-      return <>{head} · {it.budget.estimate} <span className="num">{formatCents(s.projected)}</span></>
+      return <>{head} · {ui.budget.estimate} <span className="num">{formatCents(s.projected)}</span></>
     if (next && s.status !== 'closed')
-      return <><Clock className="cap-ic" />{head} · {it.budget.nextPayment} <span className="num">{formatCents(-next.amount)}</span> {it.budget.on(String(parse(next.date).d))}</>
+      return <><Clock className="cap-ic" />{head} · {ui.budget.nextPayment} <span className="num">{formatCents(-next.amount)}</span> {ui.budget.on(String(parse(next.date).d))}</>
     return head
   }
   return (
@@ -56,7 +55,7 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
                 <span className="num">{formatCents(s.carry_in, { sign: true })}</span>
               </span>
             )}
-            {b.archived && <span className="tag">{it.budget.archived}</span>}
+            {b.archived && <span className="tag">{ui.budget.archived}</span>}
           </div>
         </div>
       </div>
@@ -71,20 +70,20 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
       </div>
       <div className="bud-am">
         <div className="num">
-          <b>{formatCents(s.spent)}</b> {it.budget.of} {formatCents(s.available)}
+          <b>{formatCents(s.spent)}</b> {ui.budget.of} {formatCents(s.available)}
         </div>
         <div className="r">
           {s.left < 0 ? (
-            <>{it.budget.overBy} <span className="num down">{formatCents(-s.left)}</span></>
+            <>{ui.budget.overBy} <span className="num down">{formatCents(-s.left)}</span></>
           ) : s.upcoming > 0 && s.status !== 'closed' ? (
-            <>{it.budget.afterRecurring} <span className="num">{formatCents(s.left - s.upcoming)}</span></>
+            <>{ui.budget.afterRecurring} <span className="num">{formatCents(s.left - s.upcoming)}</span></>
           ) : (
-            <>{it.budget.left} <span className="num up">{formatCents(s.left)}</span></>
+            <>{ui.budget.left} <span className="num up">{formatCents(s.left)}</span></>
           )}
         </div>
       </div>
       {onEdit && (
-        <button type="button" className="icon-btn bud-edit" aria-label={it.budget.edit} title={it.budget.edit}
+        <button type="button" className="icon-btn bud-edit" aria-label={ui.budget.edit} title={ui.budget.edit}
           onClick={(e) => { e.stopPropagation(); onEdit() }}>
           <Pencil />
         </button>
@@ -139,21 +138,21 @@ export function BudgetPage() {
 
   return (
     <Page
-      title={it.budget.title}
+      title={ui.budget.title}
       actions={
         <>
           <div className="bud-month">
-            <button type="button" className="icon-btn" aria-label={it.budget.prev} onClick={() => setMonth(addMonths(first, -1).slice(0, 7))}>
+            <button type="button" className="icon-btn" aria-label={ui.budget.prev} onClick={() => setMonth(addMonths(first, -1).slice(0, 7))}>
               <ChevronLeft />
             </button>
             <span>{monthLabel(first)}</span>
-            <button type="button" className="icon-btn" aria-label={it.budget.next} disabled={isCurrent} onClick={() => setMonth(addMonths(first, 1).slice(0, 7))}>
+            <button type="button" className="icon-btn" aria-label={ui.budget.next} disabled={isCurrent} onClick={() => setMonth(addMonths(first, 1).slice(0, 7))}>
               <ChevronRight />
             </button>
           </div>
           <button type="button" className="btn dark" onClick={() => setDialog({})}>
             <Plus />
-            <span className="d-only">{it.budget.new}</span>
+            <span className="d-only">{ui.budget.new}</span>
           </button>
         </>
       }
@@ -164,30 +163,30 @@ export function BudgetPage() {
             <div>
               {isCurrent ? (
                 <>
-                  <div className="l">{it.budget.dayOf(cap(monthWord(now)), day, days)}</div>
+                  <div className="l">{ui.budget.dayOf(cap(monthWord(now)), day, days)}</div>
                   <div className="v">
-                    {it.budget.daysLeft(days - day)} <small>{it.budget.toMonthEnd}</small>
+                    {ui.budget.daysLeft(days - day)} <small>{ui.budget.toMonthEnd}</small>
                   </div>
                   <div className="month-bar"><i style={{ width: `${Math.round((day / days) * 100)}%` } as CSSProperties} /></div>
                 </>
               ) : (
-                <div className="v small">{it.budget.closedMonth(monthLabel(first))}</div>
+                <div className="v small">{ui.budget.closedMonth(monthLabel(first))}</div>
               )}
             </div>
-            <div><div className="l"><i className="dot" />{it.budget.onTrack}</div><div className="v">{items.length - over - above}</div></div>
-            <div><div className="l"><i className="dot amb" />{it.budget.abovePace}</div><div className="v">{above}</div></div>
-            <div><div className="l"><i className="dot red" />{it.budget.overMany}</div><div className="v down">{over}</div></div>
+            <div><div className="l"><i className="dot" />{ui.budget.onTrack}</div><div className="v">{items.length - over - above}</div></div>
+            <div><div className="l"><i className="dot amb" />{ui.budget.abovePace}</div><div className="v">{above}</div></div>
+            <div><div className="l"><i className="dot red" />{ui.budget.overMany}</div><div className="v down">{over}</div></div>
           </div>
           <div className="card bud-list">
             <div className="bud-hd">
-              <h2>{it.budget.byCategory}</h2>
-              {isCurrent && <small className="d-only">{it.budget.todayHint}</small>}
+              <h2>{ui.budget.byCategory}</h2>
+              {isCurrent && <small className="d-only">{ui.budget.todayHint}</small>}
             </div>
             {reportQ.isError && <LoadError error={reportQ.error} />}
             {reportQ.isSuccess && items.length === 0 && (
               <div className="bud-empty">
-                <b>{it.budget.empty}</b>
-                <span>{it.budget.emptyHint}</span>
+                <b>{ui.budget.empty}</b>
+                <span>{ui.budget.emptyHint}</span>
               </div>
             )}
             {items.map((s) => {
@@ -196,15 +195,15 @@ export function BudgetPage() {
             })}
             {others.upcoming.length > 0 && (
               <div className="bud-others">
-                <div className="bud-sub">{it.budget.later}</div>
-                {others.upcoming.map((b) => otherRow(b, it.budget.startsOn(periodName(b.period, b.start))))}
+                <div className="bud-sub">{ui.budget.later}</div>
+                {others.upcoming.map((b) => otherRow(b, ui.budget.startsOn(periodName(b.period, b.start))))}
               </div>
             )}
             {others.archived.length > 0 && (
               <div className="bud-others">
-                {showArchived && others.archived.map((b) => otherRow(b, it.budget.archivedOn(formatDayMonth(b.archived_on ?? b.start, parse(now).y))))}
+                {showArchived && others.archived.map((b) => otherRow(b, ui.budget.archivedOn(formatDayMonth(b.archived_on ?? b.start, parse(now).y))))}
                 <button type="button" className="ev-more" onClick={() => setShowArchived(!showArchived)}>
-                  {showArchived ? it.budget.hideArchived : it.budget.showArchived}
+                  {showArchived ? ui.budget.hideArchived : ui.budget.showArchived}
                 </button>
               </div>
             )}
@@ -236,20 +235,20 @@ export function OverviewBudgetsCard({ month }: { month: string }) {
     <div className="card ov-budgets">
       <div className="card-hd">
         <h2>
-          {it.budget.ofMonth(monthWord(first))}
-          {month === current && <span className="muted ov-bud-day"> · {it.budget.dayOfShort(parse(today()).d, daysInMonth(parse(first).y, parse(first).m))}</span>}
+          {ui.budget.ofMonth(monthWord(first))}
+          {month === current && <span className="muted ov-bud-day"> · {ui.budget.dayOfShort(parse(today()).d, daysInMonth(parse(first).y, parse(first).m))}</span>}
         </h2>
-        <Link to="/budget" className="link">{it.budget.all}</Link>
+        <Link to="/budget" className="link">{ui.budget.all}</Link>
       </div>
       <div className="ov-bud">
         <div className="ov-bud-counts">
-          <div><i className="dot" />{it.budget.onTrack}<b>{items.length - over - above}</b></div>
-          <div><i className="dot amb" />{it.budget.abovePace}<b>{above}</b></div>
-          <div><i className="dot red" />{it.budget.overMany}<b className={over > 0 ? 'down' : ''}>{over}</b></div>
+          <div><i className="dot" />{ui.budget.onTrack}<b>{items.length - over - above}</b></div>
+          <div><i className="dot amb" />{ui.budget.abovePace}<b>{above}</b></div>
+          <div><i className="dot red" />{ui.budget.overMany}<b className={over > 0 ? 'down' : ''}>{over}</b></div>
         </div>
         <div className="ov-bud-rows">
           {worry.length === 0 ? (
-            <div className="ov-bud-ok">{it.budget.allOnTrack(items.length)}</div>
+            <div className="ov-bud-ok">{ui.budget.allOnTrack(items.length)}</div>
           ) : (
             worry.map((s) => {
               const b = budgets.find((x) => x.id === s.budget_id)!

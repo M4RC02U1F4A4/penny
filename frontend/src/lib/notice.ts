@@ -2,7 +2,7 @@
 // delete, a toggle, a download): one at a time, until closed or replaced.
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../api/client'
-import { errorText } from '../i18n/it'
+import { errorText } from '../i18n'
 
 export interface Notice {
   id: number

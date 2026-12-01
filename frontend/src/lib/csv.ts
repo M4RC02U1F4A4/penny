@@ -1,26 +1,32 @@
-// CSV for spreadsheets set to Italian: semicolon separated, decimal comma.
+// CSV for spreadsheets set to the interface's language: in Italian,
+// semicolon separated with a decimal comma; in English, comma separated
+// with a decimal point (ui.format, issue #154).
+
+import { ui } from '../i18n'
 
 /** A text that a spreadsheet would run as a formula ("=…", "+…", "-…", "@…")
  * gets a leading apostrophe; an amount ("-1742,35") is left a number. */
 function defuse(v: string): string {
-  if (/^-?\d+(,\d+)?$/.test(v)) return v
+  if (/^-?\d+([.,]\d+)?$/.test(v)) return v
   return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
 }
 
 function cell(raw: string): string {
   const v = defuse(raw)
-  return /[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+  const sep = ui.format.csvSeparator
+  return v.includes(sep) || /["\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 }
 
 export function toCSV(rows: string[][]): string {
-  return rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
+  return rows.map((r) => r.map(cell).join(ui.format.csvSeparator)).join('\r\n') + '\r\n'
 }
 
-/** Cents as a plain number with a decimal comma, no grouping: "-1742,35". */
+/** Cents as a plain number with the language's decimal mark, no grouping:
+ * "-1742,35" in Italian. */
 export function csvAmount(cents: number): string {
   const negative = cents < 0
   const abs = Math.abs(cents)
-  return `${negative ? '-' : ''}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`
+  return `${negative ? '-' : ''}${Math.floor(abs / 100)}${ui.format.decimal}${String(abs % 100).padStart(2, '0')}`
 }
 
 /** The CSV as a file, with the byte order mark spreadsheets need to read

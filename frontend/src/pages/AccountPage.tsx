@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayHeading, formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, formatMaybe } from '../lib/money'
@@ -41,7 +41,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   const year = Number(today().slice(0, 4))
   if (t.leg === 'fee') {
     const cat = categories.find((c) => c.id === t.category_id)
-    const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
+    const of = nested || !tr ? ui.tx.feeOfAbove : ui.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
     return (
       <button type="button" className={`tx acc-tx fee ${nested ? 'nested' : ''}`} onClick={onOpen}>
         {cat ? (
@@ -53,12 +53,12 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
         )}
         <span className="tx-main">
           <b>
-            <span className="tx-title">{it.tx.fee}</span>
+            <span className="tx-title">{ui.tx.fee}</span>
           </b>
-          <small>{invest ? [formatDayMonth(t.date, year), cat?.name ?? it.tx.uncategorised].join(' · ') : of}</small>
+          <small>{invest ? [formatDayMonth(t.date, year), cat?.name ?? ui.tx.uncategorised].join(' · ') : of}</small>
         </span>
         {!invest && (
-          <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+          <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.uncategorised}</span>}</span>
         )}
         <span className="tx-amt strong">
           <Money cents={amount} tone="income" />
@@ -69,7 +69,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
   if (tr) {
     const other = accounts.find((a) => a.id === (tr.from_account_id === account.id ? tr.to_account_id : tr.from_account_id))
     const into = tr.to_account_id === account.id
-    const parts = [invest ? formatDayMonth(t.date, year) : null, invest ? (into ? it.accountPage.deposit : it.accountPage.withdrawal) : it.tx.transfer]
+    const parts = [invest ? formatDayMonth(t.date, year) : null, invest ? (into ? ui.accountPage.deposit : ui.accountPage.withdrawal) : ui.tx.transfer]
     return (
       <button type="button" className="tx acc-tx" onClick={onOpen}>
         <span className="ic" style={{ '--c': other?.color ?? '#d97706' } as CSSProperties}>
@@ -89,7 +89,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
         </span>
         {!invest && (
           <span className="tx-cat">
-            <span className="pill plain">{it.tx.transfer}</span>
+            <span className="pill plain">{ui.tx.transfer}</span>
           </span>
         )}
         <span className="tx-amt strong">
@@ -99,20 +99,20 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
     )
   }
   const cat = categories.find((c) => c.id === t.category_id)
-  const title = t.merchant_name || t.description || it.tx.uncategorised
+  const title = t.merchant_name || t.description || ui.tx.uncategorised
   // A cashback (issue #110): under its expense when that is here too.
   const sub = t.cashback_of
-    ? [invest ? formatDayMonth(t.date, year) : null, nested ? it.tx.cashbackOfAbove : it.tx.cashbackOfExpense].filter(Boolean).join(' · ')
+    ? [invest ? formatDayMonth(t.date, year) : null, nested ? ui.tx.cashbackOfAbove : ui.tx.cashbackOfExpense].filter(Boolean).join(' · ')
     : invest
     ? [
         formatDayMonth(t.date, year),
         t.capital_flow
           ? amount > 0
-            ? it.accountPage.capitalIn
-            : it.accountPage.capitalOut
+            ? ui.accountPage.capitalIn
+            : ui.accountPage.capitalOut
           : amount > 0
-            ? it.accountPage.insideIn
-            : it.accountPage.insideOut,
+            ? ui.accountPage.insideIn
+            : ui.accountPage.insideOut,
       ].join(' · ')
     : t.merchant_name
       ? t.description || t.note
@@ -129,12 +129,12 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
       <span className="tx-main">
         <b>
           <span className="tx-title">{title}</span>
-          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? it.tx.capitalOut : it.tx.capitalIn}</span>}
-          {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
+          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? ui.tx.capitalOut : ui.tx.capitalIn}</span>}
+          {t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
         </b>
         {sub && <small>{sub}</small>}
       </span>
-      {!invest && <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.pickCategory}</span>}</span>}
+      {!invest && <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.pickCategory}</span>}</span>}
       <span className="tx-amt strong">
         <Money cents={amount} sign={amount > 0} tone="income" />
       </span>
@@ -154,8 +154,8 @@ function Valuations({ account }: { account: Account }) {
   return (
     <div className="card acc-card">
       <div className="card-hd pad">
-        <h2>{it.accountPage.valuations}</h2>
-        <span className="link">{it.accountPage.valuationsHint}</span>
+        <h2>{ui.accountPage.valuations}</h2>
+        <span className="link">{ui.accountPage.valuationsHint}</span>
       </div>
       <div className="val-list">
         {vals.map((v, i) => {
@@ -166,12 +166,12 @@ function Valuations({ account }: { account: Account }) {
             <div className="val-row" key={v.id}>
               <span className="val-date">
                 {formatLong(v.date)}
-                {i === 0 && <small>{it.accountPage.last}</small>}
+                {i === 0 && <small>{ui.accountPage.last}</small>}
               </span>
               <span className="num strong">{formatCents(v.value)}</span>
               <span className={`num ${diff === null ? '' : diff >= 0 ? 'up' : 'down'}`}>{diff === null ? '' : formatCents(diff, { sign: true })}</span>
-              <button type="button" className="icon-btn" aria-label={it.actions.delete} onClick={async () =>
-                  (await ask({ title: it.confirm.valuation(formatLong(v.date)), body: it.confirm.valuationBody })) && remove.mutate(v.id)
+              <button type="button" className="icon-btn" aria-label={ui.actions.delete} onClick={async () =>
+                  (await ask({ title: ui.confirm.valuation(formatLong(v.date)), body: ui.confirm.valuationBody })) && remove.mutate(v.id)
                 }>
                 <Trash2 />
               </button>
@@ -179,7 +179,7 @@ function Valuations({ account }: { account: Account }) {
           )
         })}
       </div>
-      <p className="footnote pad">{it.accountPage.valuationsNote}</p>
+      <p className="footnote pad">{ui.accountPage.valuationsNote}</p>
     </div>
   )
 }
@@ -211,12 +211,12 @@ export function AccountPage() {
 
   if (accountsQ.isError)
     return (
-      <Page title={it.nav.accounts}>
+      <Page title={ui.nav.accounts}>
         <LoadError error={accountsQ.error} className="card" />
       </Page>
     )
   if (!accounts) return null
-  if (!account) return <Page title={it.nav.accounts}><div className="card empty">{it.errors.not_found}</div></Page>
+  if (!account) return <Page title={ui.nav.accounts}><div className="card empty">{ui.errors.not_found}</div></Page>
 
   const invest = account.kind === 'investment'
   const lines = withFeesUnderTransfers(items)
@@ -241,8 +241,8 @@ export function AccountPage() {
           </span>
           {account.name}
           <span className="tag">
-            {it.account.kinds[account.kind]} · {it.account.subtypes[account.subtype]?.toLowerCase()}
-            {account.archived && ` · ${it.accountPage.archived}`}
+            {ui.account.kinds[account.kind]} · {ui.account.subtypes[account.subtype]?.toLowerCase()}
+            {account.archived && ` · ${ui.accountPage.archived}`}
           </span>
         </span>
       }
@@ -250,21 +250,21 @@ export function AccountPage() {
         <>
           <button type="button" className="btn" onClick={() => setDialog('edit')}>
             <Pencil />
-            {it.accountPage.edit}
+            {ui.accountPage.edit}
           </button>
           <button type="button" className="btn" onClick={() => update.mutate({ id: account.id, archived: !account.archived })}>
             {account.archived ? <ArchiveRestore /> : <Archive />}
-            {account.archived ? it.accountPage.unarchive : it.accountPage.archive}
+            {account.archived ? ui.accountPage.unarchive : ui.accountPage.archive}
           </button>
           {invest ? (
             <button type="button" className="btn dark" onClick={() => setDialog('value')}>
               <Scale />
-              {it.investments.updateValue}
+              {ui.investments.updateValue}
             </button>
           ) : (
             <button type="button" className="btn dark new-tx" onClick={() => openTx(null, { kind: 'expense', account: account.id })}>
               <Plus />
-              {it.actions.newTransaction}
+              {ui.actions.newTransaction}
             </button>
           )}
         </>
@@ -278,20 +278,20 @@ export function AccountPage() {
             <div>
               <div className="lbl">
                 {change.past
-                  ? (invest ? it.accountPage.valueAt : it.accountPage.balanceAt)(formatLong(change.at))
+                  ? (invest ? ui.accountPage.valueAt : ui.accountPage.balanceAt)(formatLong(change.at))
                   : invest
-                    ? it.accountPage.valueToday
-                    : it.accountPage.balanceToday}
+                    ? ui.accountPage.valueToday
+                    : ui.accountPage.balanceToday}
               </div>
               <div className={`big num ${(value ?? 0) < 0 ? 'down' : ''}`}>{formatMaybe(value, { currency: true })}</div>
               <div className="nw-delta">
                 {invest && !change.past ? (
                   <span className="muted">
                     {account.last_valuation_date
-                      ? `${it.accountPage.valuationOf(formatLong(account.last_valuation_date).split(' ').slice(0, 2).join(' '))} · ${
-                          items.some((t) => t.date > account.last_valuation_date!) ? it.accountPage.movesAfter : it.accountPage.noMovesAfter
+                      ? `${ui.accountPage.valuationOf(formatLong(account.last_valuation_date).split(' ').slice(0, 2).join(' '))} · ${
+                          items.some((t) => t.date > account.last_valuation_date!) ? ui.accountPage.movesAfter : ui.accountPage.noMovesAfter
                         }`
-                      : it.investments.noValuation}
+                      : ui.investments.noValuation}
                   </span>
                 ) : (
                   delta !== null && (
@@ -306,7 +306,7 @@ export function AccountPage() {
             <div className="acc-chart-tools">
               {invest && (
                 <span className="legend">
-                  <i /> {it.accountPage.valuationLegend}
+                  <i /> {ui.accountPage.valuationLegend}
                 </span>
               )}
               <ChartRangePicker value={range} onChange={setRange} now={now} first={account.opening_date} />
@@ -316,40 +316,40 @@ export function AccountPage() {
             fill={!invest} marks={invest ? (account.last_valuation_date ? [account.last_valuation_date] : []) : undefined} />
         </div>
         <div className="card acc-details">
-          <h2>{it.accountPage.details}</h2>
+          <h2>{ui.accountPage.details}</h2>
           <dl>
-            <dt>{it.accountPage.openedOn}</dt>
+            <dt>{ui.accountPage.openedOn}</dt>
             <dd>{formatLong(account.opening_date)}</dd>
-            <dt>{it.accountPage.openingBalance}</dt>
+            <dt>{ui.accountPage.openingBalance}</dt>
             <dd className="num">{formatCents(account.opening_balance, { currency: true })}</dd>
             {invest ? (
               <>
-                <dt>{it.accountPage.paidIn}</dt>
+                <dt>{ui.accountPage.paidIn}</dt>
                 <dd className="num">{formatMaybe(returns?.total.net_paid_in, { currency: true })}</dd>
                 {(returns?.total.cashback ?? 0) > 0 && (
                   <>
-                    <dt className="sub">{it.accountPage.ofWhichCashback}</dt>
+                    <dt className="sub">{ui.accountPage.ofWhichCashback}</dt>
                     <dd className="num sub">{formatCents(returns!.total.cashback, { currency: true })}</dd>
                   </>
                 )}
-                <dt>{it.accountPage.gain}</dt>
+                <dt>{ui.accountPage.gain}</dt>
                 <dd className={`num ${(returns?.total.gain ?? 0) >= 0 ? 'up' : 'down'}`}>{formatMaybe(returns?.total.gain, { sign: true, currency: true })}</dd>
               </>
             ) : (
               <>
-                <dt>{it.accountPage.movements}</dt>
+                <dt>{ui.accountPage.movements}</dt>
                 <dd className="num">{count ?? '—'}</dd>
-                <dt>{it.accountPage.series}</dt>
+                <dt>{ui.accountPage.series}</dt>
                 <dd className="num">{seriesCount}</dd>
               </>
             )}
           </dl>
           {invest ? (
             <Link className="link-blue" to="/investimenti">
-              {it.accountPage.returnsLink}
+              {ui.accountPage.returnsLink}
             </Link>
           ) : (
-            <p className="faint small">{it.accountPage.cashNote}</p>
+            <p className="faint small">{ui.accountPage.cashNote}</p>
           )}
         </div>
       </div>
@@ -358,24 +358,24 @@ export function AccountPage() {
           <Valuations account={account} />
           <div className="card acc-card">
             <div className="card-hd pad">
-              <h2>{it.accountPage.list}</h2>
-              <span className="link">{it.accountPage.investList}</span>
+              <h2>{ui.accountPage.list}</h2>
+              <span className="link">{ui.accountPage.investList}</span>
             </div>
             {lines.slice(0, 8).map((l) => (
               <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest onOpen={() => open(l.t)} />
             ))}
-            {query.isError ? <LoadError error={query.error} /> : lines.length === 0 && !query.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
+            {query.isError ? <LoadError error={query.error} /> : lines.length === 0 && !query.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
           </div>
         </div>
       ) : (
         <div className="card tx-list">
           <div className="card-hd pad">
-            <h2>{it.accountPage.list}</h2>
+            <h2>{ui.accountPage.list}</h2>
             <Link to={`/movimenti?account=${account.id}`} className="link">
-              {it.accountPage.openFiltered}
+              {ui.accountPage.openFiltered}
             </Link>
           </div>
-          {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
+          {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
           {days.map((d) => (
             <section key={d.date} className="tx-day">
               <header>
@@ -389,7 +389,7 @@ export function AccountPage() {
           ))}
           {query.hasNextPage && (
             <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()}>
-              {it.actions.loadMore}
+              {ui.actions.loadMore}
             </button>
           )}
         </div>

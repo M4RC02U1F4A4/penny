@@ -4,7 +4,7 @@ import { Zap } from 'lucide-react'
 import { useCategories, useCategoryReport } from '../../api/queries'
 import type { Category, CategoryRow } from '../../api/types'
 import { categoryColor } from '../../components/CategoryPill'
-import { it } from '../../i18n/it'
+import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { addMonths, shortMonth, startOfMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
@@ -36,7 +36,7 @@ export function categoryTable(rows: CategoryRow[], categories: Category[], start
   const ordered = [...tops].sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
   for (const r of ordered) {
     const cat = categories.find((c) => c.id === r.category_id)
-    const label = cat?.name ?? it.tx.uncategorised
+    const label = cat?.name ?? ui.tx.uncategorised
     const kids = rows.filter((k) => k.parent_id === r.category_id && r.category_id)
     const out = r.net >= 0 ? income : expenses
     out.push({ key: r.category_id ?? 'none', label, color: cat ? categoryColor(cat, categories) : '#9e9e9e', system: !!cat?.system_key, child: false, buckets: buckets(r), total: r.net })
@@ -44,7 +44,7 @@ export function categoryTable(rows: CategoryRow[], categories: Category[], start
       for (const k of [...kids].sort((a, b) => Math.abs(b.net) - Math.abs(a.net))) {
         out.push({ key: k.category_id!, label: categories.find((c) => c.id === k.category_id)?.name ?? '', child: true, buckets: buckets(k), total: k.net })
       }
-      if (r.own !== 0) out.push({ key: 'own:' + r.category_id, label: it.reports.nodes.other(label), child: true, buckets: buckets(r, true), total: r.own })
+      if (r.own !== 0) out.push({ key: 'own:' + r.category_id, label: ui.reports.nodes.other(label), child: true, buckets: buckets(r, true), total: r.own })
     }
   }
   const sum = (list: Row[]) => starts.map((_, i) => list.filter((r) => !r.child).reduce((s, r) => s + r.buckets[i]!, 0))
@@ -63,7 +63,7 @@ export function monthStarts(p: Period, rows: CategoryRow[], now = today()): stri
 }
 
 export function categoryCSV(t: ReturnType<typeof categoryTable>, starts: string[]): string {
-  const head = [it.reports.category, ...starts.map((s) => shortMonth(s, true)), it.reports.total]
+  const head = [ui.reports.category, ...starts.map((s) => shortMonth(s, true)), ui.reports.total]
   const line = (r: Row) => [(r.child ? '  ' : '') + r.label, ...r.buckets.map(csvAmount), csvAmount(r.total)]
   return toCSV([head, ...t.income.map(line), ...t.expenses.map(line)])
 }
@@ -99,7 +99,7 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
             {r.system && (
               <span className="tag system">
                 <Zap />
-                {it.categories.automatic}
+                {ui.categories.automatic}
               </span>
             )}
           </td>
@@ -125,30 +125,30 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
     <>
       <div className="seg rep-sub" role="group">
         <button type="button" aria-pressed={byMonth} onClick={() => setByMonth(true)}>
-          {it.reports.byMonth}
+          {ui.reports.byMonth}
         </button>
         <button type="button" aria-pressed={!byMonth} onClick={() => setByMonth(false)}>
-          {it.reports.totalsOnly}
+          {ui.reports.totalsOnly}
         </button>
       </div>
       <div className="card rep-table-card">
         <table className="rep-table">
           <thead>
             <tr>
-              <th>{it.reports.category}</th>
+              <th>{ui.reports.category}</th>
               {cols.map((s) => (
                 <th key={s}>{shortMonth(s)}</th>
               ))}
-              <th className="total-col">{it.reports.total}</th>
+              <th className="total-col">{ui.reports.total}</th>
             </tr>
           </thead>
           <tbody>
-            {section(it.reports.incomeSection, t.income, t.incomeTotals, it.reports.totalIncome, 'up')}
-            {section(it.reports.expenseSection, t.expenses, t.expenseTotals, it.reports.totalExpenses, '')}
+            {section(ui.reports.incomeSection, t.income, t.incomeTotals, ui.reports.totalIncome, 'up')}
+            {section(ui.reports.expenseSection, t.expenses, t.expenseTotals, ui.reports.totalExpenses, '')}
           </tbody>
         </table>
       </div>
-      <p className="faint small">{it.reports.categoryNote}</p>
+      <p className="faint small">{ui.reports.categoryNote}</p>
     </>
   )
 }

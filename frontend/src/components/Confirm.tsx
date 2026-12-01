@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { KeyRound, Trash2 } from 'lucide-react'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 
 /** What a confirmation asks (issue #112): a title that names what goes, one
  * line on what follows, and the red action. */
@@ -54,11 +54,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             {req.body && <div className="confirm-body">{req.body}</div>}
             <div className="modal-ft">
               <button type="button" className="btn" ref={cancel} onClick={() => done(false)}>
-                {it.actions.cancel}
+                {ui.actions.cancel}
               </button>
               <button type="button" className="btn red" onClick={() => done(true)}>
                 {req.icon !== 'revoke' && <Trash2 />}
-                {req.action ?? it.actions.delete}
+                {req.action ?? ui.actions.delete}
               </button>
             </div>
           </div>

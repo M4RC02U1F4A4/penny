@@ -9,7 +9,7 @@ import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
 import { LoadError } from '../components/LoadError'
 import { useConfirm } from '../components/Confirm'
 import { Panel } from '../components/Shell'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import { budgetsDeletedWith } from '../lib/budgets'
 import { relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
@@ -18,7 +18,7 @@ import { Page, useCustomPanel } from './panels'
 import '../styles/categories.css'
 
 function lastUsed(d: string | null, now: string): string {
-  if (!d) return it.categories.never
+  if (!d) return ui.categories.never
   return relativeDay(d, now)
 }
 
@@ -28,7 +28,7 @@ function countWithChildren(c: Category, all: Category[]): number {
 }
 
 /** The panel of a category (id) or of a new one (null). It reads the list
- * itself, so a subcategory added from it shows up in it. */
+ * itself, so a subcategory added from it shows up in ui. */
 function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose: () => void; parentFor?: string }) {
   const all = useCategories().data ?? []
   const budgets = useBudgets(true).data ?? []
@@ -62,7 +62,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
   return (
     <form className="panel-form" onSubmit={submit}>
       <Panel
-        title={category ? category.name : it.categories.new}
+        title={category ? category.name : ui.categories.new}
         icon={<Tinted color={shownColor} icon={icon} />}
         onClose={onClose}
         footer={
@@ -73,43 +73,43 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
                 className="btn danger"
                 onClick={async () => {
                   const to = all.find((c) => c.id === moveTo)
-                  const lines = [to && it.confirm.categoryMoves(to.name), withBudgets > 0 && it.confirm.categoryBudgets(withBudgets)].filter(Boolean)
-                  const ok = await ask({ title: it.confirm.category(category.name), body: lines.length > 0 ? lines.join(' ') : undefined })
+                  const lines = [to && ui.confirm.categoryMoves(to.name), withBudgets > 0 && ui.confirm.categoryBudgets(withBudgets)].filter(Boolean)
+                  const ok = await ask({ title: ui.confirm.category(category.name), body: lines.length > 0 ? lines.join(' ') : undefined })
                   if (ok) remove.mutate({ id: category.id, move_to: moveTo || null }, { onSuccess: onClose, onError: fail })
                 }}
               >
                 <Trash2 />
-                {it.actions.delete}
+                {ui.actions.delete}
               </button>
             ) : (
               <span />
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {it.actions.save}
+              {ui.actions.save}
             </button>
           </>
         }
       >
         {formErrorText(error, ['name']) && <div className="form-error">{formErrorText(error, ['name'])}</div>}
         <div className="field">
-          <label htmlFor="c-name">{it.categories.name}</label>
+          <label htmlFor="c-name">{ui.categories.name}</label>
           <input id="c-name" className="input" value={name} onChange={(e) => setName(e.target.value)} readOnly={system} aria-invalid={!!error?.fieldCode('name')} />
           {error?.fieldCode('name') && <span className="field-error">{fieldText(error.fieldCode('name'))}</span>}
           {system && (
             <span className="small muted">
               <span className="tag system">
                 <Zap />
-                {it.categories.automatic}
+                {ui.categories.automatic}
               </span>{' '}
-              {it.categories.systemNote}
+              {ui.categories.systemNote}
             </span>
           )}
         </div>
         {!system && !category?.parent_id && children.length === 0 && (
           <div className="field">
-            <label htmlFor="c-parent">{it.categories.parent}</label>
+            <label htmlFor="c-parent">{ui.categories.parent}</label>
             <select id="c-parent" className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">{it.categories.noParent}</option>
+              <option value="">{ui.categories.noParent}</option>
               {tops.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -120,7 +120,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
         )}
         {!parent && (
           <div className="field">
-            <span className="label">{it.categories.color}</span>
+            <span className="label">{ui.categories.color}</span>
             <div className="swatches">
               {COLORS.map((c) => (
                 <button type="button" key={c} className="swatch" style={{ '--c': c } as CSSProperties} aria-pressed={c === color} aria-label={c} onClick={() => setColor(c)} />
@@ -129,7 +129,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
           </div>
         )}
         <div className="field">
-          <span className="label">{it.categories.icon}</span>
+          <span className="label">{ui.categories.icon}</span>
           <div className="icons">
             {CATEGORY_ICONS.map((n) => (
               <button type="button" key={n} className="icon-choice" aria-pressed={n === icon} aria-label={n} onClick={() => setIcon(n)}
@@ -141,13 +141,13 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
         </div>
         {category && !category.parent_id && !system && (
           <div className="field">
-            <span className="label">{it.categories.subcategories}</span>
+            <span className="label">{ui.categories.subcategories}</span>
             <div className="subs">
               {children.map((c) => (
                 <div key={c.id} className="sub">
                   <GripVertical className="grip" />
                   {c.name}
-                  <span className="faint">{it.categories.movements(c.transaction_count)}</span>
+                  <span className="faint">{ui.categories.movements(c.transaction_count)}</span>
                 </div>
               ))}
               <SubAdd parent={category} />
@@ -156,14 +156,14 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
         )}
         {category && !system && (
           <div className="field">
-            <label htmlFor="c-move">{it.categories.mergeOrDelete}</label>
+            <label htmlFor="c-move">{ui.categories.mergeOrDelete}</label>
             <select id="c-move" className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-              <option value="">{it.categories.moveTo(count)} {it.categories.moveToNone.toLowerCase()}</option>
+              <option value="">{ui.categories.moveTo(count)} {ui.categories.moveToNone.toLowerCase()}</option>
               {all
                 .filter((c) => c.id !== category.id && c.parent_id !== category.id && !c.system_key)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    {it.categories.moveTo(count)} {c.parent_id ? `${all.find((p) => p.id === c.parent_id)?.name} › ` : ''}
+                    {ui.categories.moveTo(count)} {c.parent_id ? `${all.find((p) => p.id === c.parent_id)?.name} › ` : ''}
                     {c.name}
                   </option>
                 ))}
@@ -183,7 +183,7 @@ function SubAdd({ parent }: { parent: Category }) {
     return (
       <button type="button" className="sub add" onClick={() => setAdding(true)}>
         <Plus />
-        {it.categories.addSub}
+        {ui.categories.addSub}
       </button>
     )
   return (
@@ -311,11 +311,11 @@ export function CategoriesPage() {
             {child && <span className="elbow" />}
             <Tinted color={categoryColor(c, categories)} icon={c.icon} className={child ? 'small-ic' : ''} />
             <b>{c.name}</b>
-            {kids.length > 0 && <span className="faint">{it.categories.subcount(kids.length)}</span>}
+            {kids.length > 0 && <span className="faint">{ui.categories.subcount(kids.length)}</span>}
             {c.system_key && (
               <span className="tag system">
                 <Zap />
-                {it.categories.automatic}
+                {ui.categories.automatic}
               </span>
             )}
           </span>
@@ -329,16 +329,16 @@ export function CategoriesPage() {
 
   return (
     <Page
-      title={it.categories.title}
+      title={ui.categories.title}
       actions={
         <>
           <label className="btn search">
             <Search />
-            <input className="search-input" placeholder={it.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="search-input" placeholder={ui.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           <button type="button" className="btn dark" onClick={() => open(null)}>
             <Plus />
-            {it.categories.new}
+            {ui.categories.new}
           </button>
         </>
       }
@@ -349,10 +349,10 @@ export function CategoriesPage() {
           <thead>
             <tr>
               <th />
-              <th>{it.categories.cols.name}</th>
-              <th>{it.categories.cols.count}</th>
-              <th>{it.categories.cols.net(Number(year))}</th>
-              <th>{it.categories.cols.last}</th>
+              <th>{ui.categories.cols.name}</th>
+              <th>{ui.categories.cols.count}</th>
+              <th>{ui.categories.cols.net(Number(year))}</th>
+              <th>{ui.categories.cols.last}</th>
             </tr>
           </thead>
           <tbody>

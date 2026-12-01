@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { formErrorText } from './it'
+import { formErrorText } from './index'
 
 describe('formErrorText', () => {
   const slots = ['amount', 'date']

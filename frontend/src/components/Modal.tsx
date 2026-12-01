@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 
-/** A centred dialog over a scrim (frame 14). Escape and the scrim close it. */
+/** A centred dialog over a scrim (frame 14). Escape and the scrim close ui. */
 export function Modal({ title, icon, onClose, children, footer, width = 440 }: {
   title: ReactNode
   icon?: ReactNode
@@ -22,7 +22,7 @@ export function Modal({ title, icon, onClose, children, footer, width = 440 }: {
         <div className="modal-hd">
           {icon}
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" aria-label={it.actions.close} onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={ui.actions.close} onClick={onClose}>
             <X />
           </button>
         </div>

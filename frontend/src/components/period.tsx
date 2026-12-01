@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Calendar, ChevronDown } from 'lucide-react'
 import { useFirstOpening } from '../api/queries'
-import { MONTHS, addMonths, endOfMonth, today } from '../lib/dates'
+import { addMonths, cap, endOfMonth, formatMonthYear, monthName, today } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
 /** A month ("2026-11") or a year ("2026"). */
@@ -20,14 +20,12 @@ export function previousPeriod(p: PeriodValue): PeriodValue {
 
 /** How a period reads inside a sentence: "novembre" or "2026". */
 export function periodWord(p: PeriodValue): string {
-  return p.kind === 'year' ? p.value : MONTHS[Number(p.value.slice(5, 7)) - 1]!
+  return p.kind === 'year' ? p.value : monthName(Number(p.value.slice(5, 7)))
 }
 
 export function periodLabel(p: PeriodValue): string {
   if (p.kind === 'year') return p.value
-  const [y, m] = p.value.split('-').map(Number)
-  const name = MONTHS[m! - 1]!
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${y}`
+  return cap(formatMonthYear(p.value))
 }
 
 export const currentMonth = (): PeriodValue => ({ kind: 'month', value: today().slice(0, 7) })

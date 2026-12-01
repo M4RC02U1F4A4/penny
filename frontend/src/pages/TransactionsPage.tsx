@@ -8,7 +8,7 @@ import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { PeriodPicker, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
@@ -41,7 +41,7 @@ export interface ListRow {
   t: Transaction
   nested: boolean
   /** The row that stands for a whole split (issue #140), its parts nested
-   * under it. */
+   * under ui. */
   splitHead?: boolean
   /** On a split's head, the parts in the list and their sum: a filter can
    * leave some out (issue #147). */
@@ -88,7 +88,7 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
   const cat = categories.find((c) => c.id === t.category_id)
   const tr = t.transfer
   const where = accountName(accounts, t.account_id)
-  const of = nested || !tr ? it.tx.feeOfAbove : it.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
+  const of = nested || !tr ? ui.tx.feeOfAbove : ui.tx.feeOf(accountName(accounts, tr.from_account_id), accountName(accounts, tr.to_account_id))
   return (
     <button type="button" className={`tx fee ${nested ? 'nested' : ''} ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
       {cat ? (
@@ -100,12 +100,12 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
       )}
       <span className="tx-main">
         <b>
-          <span className="tx-title">{it.tx.fee}</span>
+          <span className="tx-title">{ui.tx.fee}</span>
         </b>
         <small className="d-only">{of}</small>
-        <small className="m-only">{[cat?.name ?? it.tx.uncategorised, where].join(' · ')}</small>
+        <small className="m-only">{[cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
       </span>
-      <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+      <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.uncategorised}</span>}</span>
       <span className="tx-acc muted">{where}</span>
       <span className="tx-amt strong">
         <Money cents={t.amount} tone="income" />
@@ -132,10 +132,10 @@ function SplitRow({ t, accounts, categories, selected, onOpen, part, shown }: {
       <button type="button" className={`tx part nested ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
         {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" style={{ '--c': '#94a3b8' } as CSSProperties}><CircleAlert /></span>}
         <span className="tx-main">
-          <b><span className="tx-title">{cat?.name ?? it.tx.uncategorised}</span></b>
-          <small className="m-only">{it.tx.splitPart}</small>
+          <b><span className="tx-title">{cat?.name ?? ui.tx.uncategorised}</span></b>
+          <small className="m-only">{ui.tx.splitPart}</small>
         </span>
-        <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.uncategorised}</span>}</span>
+        <span className="tx-cat">{cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.uncategorised}</span>}</span>
         <span className="tx-acc muted" />
         <span className="tx-amt"><Money cents={t.amount} tone="income" /></span>
       </button>
@@ -146,16 +146,16 @@ function SplitRow({ t, accounts, categories, selected, onOpen, part, shown }: {
     <button type="button" className={`tx ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
       <span className="ic" style={{ '--c': '#64748b' } as CSSProperties}><Divide /></span>
       <span className="tx-main">
-        <b><span className="tx-title">{sp?.merchant_name || sp?.description || it.tx.split}</span></b>
-        <small>{it.tx.splitInto(n)}</small>
+        <b><span className="tx-title">{sp?.merchant_name || sp?.description || ui.tx.split}</span></b>
+        <small>{ui.tx.splitInto(n)}</small>
       </span>
-      <span className="tx-cat"><span className="pill plain">{it.tx.splitCategories(new Set(sp?.parts.map((p) => p.category_id)).size)}</span></span>
+      <span className="tx-cat"><span className="pill plain">{ui.tx.splitCategories(new Set(sp?.parts.map((p) => p.category_id)).size)}</span></span>
       <span className="tx-acc muted">{accountName(accounts, t.account_id)}</span>
       <span className="tx-amt strong">
         {sp && shown && shown.count < n ? (
           <>
             <Money cents={shown.amount} tone="income" />
-            <small className="tx-amt-of">{it.tx.splitOf(formatCents(Math.abs(sp.amount)))}</small>
+            <small className="tx-amt-of">{ui.tx.splitOf(formatCents(Math.abs(sp.amount)))}</small>
           </>
         ) : (
           <Money cents={sp?.amount ?? t.amount} tone="income" />
@@ -178,7 +178,7 @@ function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: 
 }) {
   const cat = categories.find((c) => c.id === t.category_id)
   const where = accountName(accounts, t.account_id)
-  const share = of?.cashback_bp != null ? it.tx.cashbackShare(percentText(of.cashback_bp)) : it.tx.cashbackOfExpense
+  const share = of?.cashback_bp != null ? ui.tx.cashbackShare(percentText(of.cashback_bp)) : ui.tx.cashbackOfExpense
   return (
     <button type="button" className={`tx fee ${nested ? 'nested' : ''} ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
       {cat ? (
@@ -190,11 +190,11 @@ function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: 
       )}
       <span className="tx-main">
         <b>
-          <span className="tx-title">{it.form.cashback}</span>
-          {t.capital_flow && <span className="tag capital">{it.tx.capitalIn}</span>}
+          <span className="tx-title">{ui.form.cashback}</span>
+          {t.capital_flow && <span className="tag capital">{ui.tx.capitalIn}</span>}
         </b>
         <small className="d-only">{[share, where].join(' · ')}</small>
-        <small className="m-only">{[cat?.name ?? it.form.cashback, where].join(' · ')}</small>
+        <small className="m-only">{[cat?.name ?? ui.form.cashback, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{cat && <CategoryPill category={cat} all={categories} />}</span>
       <span className="tx-acc muted">{where}</span>
@@ -233,12 +233,12 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
     )
     subtitle = (
       <>
-        {it.tx.transfer}
+        {ui.tx.transfer}
         {tr.note && ` · ${tr.note}`}
       </>
     )
-    pill = <span className="pill plain">{it.tx.transfer}</span>
-    where = asLeg ? accountName(accounts, t.account_id) : it.tx.twoAccounts
+    pill = <span className="pill plain">{ui.tx.transfer}</span>
+    where = asLeg ? accountName(accounts, t.account_id) : ui.tx.twoAccounts
     amount = asLeg ? <Money cents={t.amount} sign={t.amount > 0} tone="income" /> : <Money cents={tr.amount} tone="plain" />
   } else {
     icon = cat ? (
@@ -248,9 +248,9 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
         <CircleAlert />
       </span>
     )
-    title = t.merchant_name || t.description || it.tx.uncategorised
+    title = t.merchant_name || t.description || ui.tx.uncategorised
     subtitle = t.merchant_name ? t.description || t.note : t.note
-    pill = cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{it.tx.pickCategory}</span>
+    pill = cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.pickCategory}</span>
     where = accountName(accounts, t.account_id)
     amount = <Money cents={t.amount} sign={t.amount > 0} tone="income" />
   }
@@ -260,11 +260,11 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
       <span className="tx-main">
         <b>
           <span className="tx-title">{title}</span>
-          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? it.tx.capitalOut : it.tx.capitalIn}</span>}
-          {t.needs_review && <span className="tag review">{it.tx.toReview}</span>}
+          {t.capital_flow && <span className="tag capital">{t.amount < 0 ? ui.tx.capitalOut : ui.tx.capitalIn}</span>}
+          {t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
         </b>
         {subtitle && <small className="d-only">{subtitle}</small>}
-        <small className="m-only">{tr ? subtitle : [cat?.name ?? it.tx.uncategorised, where].join(' · ')}</small>
+        <small className="m-only">{tr ? subtitle : [cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{pill}</span>
       <span className="tx-acc muted">{where}</span>
@@ -367,75 +367,75 @@ export function TransactionsPage() {
 
   return (
     <Page
-      title={it.nav.transactions}
+      title={ui.nav.transactions}
       bodyClass="tx-body"
       actions={
         <>
-          <SearchBox placeholder={it.actions.searchTransactions} value={q} onChange={setQ} />
+          <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />
           <PeriodPicker value={period} onChange={pickPeriod} />
           <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
-            {it.actions.newTransaction}
+            {ui.actions.newTransaction}
           </button>
         </>
       }
     >
       <div className="tx-filters">
         <Chip
-          label={it.tx.account}
+          label={ui.tx.account}
           value={account}
           onChange={setAccount}
-          options={[['', it.tx.all], ...accounts.map((a): [string, string] => [a.id, a.name])]}
+          options={[['', ui.tx.all], ...accounts.map((a): [string, string] => [a.id, a.name])]}
         />
         <Chip
-          label={it.tx.category}
+          label={ui.tx.category}
           value={category}
           onChange={setCategory}
           options={[
-            ['', it.tx.allF],
-            ['none', it.tx.uncategorised],
+            ['', ui.tx.allF],
+            ['none', ui.tx.uncategorised],
             ...categories.map((c): [string, string] => [c.id, (c.parent_id ? '· ' : '') + c.name]),
           ]}
         />
         <Chip
-          label={it.tx.kind}
+          label={ui.tx.kind}
           value={kind}
           onChange={setKind}
-          options={[['', it.tx.all], ['expense', it.tx.kinds.expense], ['income', it.tx.kinds.income], ['transfer', it.tx.kinds.transfer]]}
+          options={[['', ui.tx.all], ['expense', ui.tx.kinds.expense], ['income', ui.tx.kinds.income], ['transfer', ui.tx.kinds.transfer]]}
         />
         {ownRange && !merchant && !opened && (
           <button type="button" className="chip" onClick={() => dropRange(false)}>
-            <span className="muted">{it.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
+            <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
           </button>
         )}
         {merchant && (
           <button type="button" className="chip" onClick={() => setParam('merchant', '', false)}>
-            <span className="muted">{it.form.merchant}:</span> {merchantName} ✕
+            <span className="muted">{ui.form.merchant}:</span> {merchantName} ✕
           </button>
         )}
         {review && (
           <button type="button" className="chip" onClick={() => setParam('review', '', false)}>
-            <span className="tag review">{it.tx.toReview}</span> ✕
+            <span className="tag review">{ui.tx.toReview}</span> ✕
           </button>
         )}
         {events.length > 0 && !selecting && (
           <button type="button" className="chip d-only" onClick={() => setSelecting(true)}>
-            <ListChecks /> {it.events.select}
+            <ListChecks /> {ui.events.select}
           </button>
         )}
         {totals && (
           <span className="tx-totals muted">
-            {it.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
+            {ui.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
             <span className={`num ${totals.expenses > 0 ? 'down' : ''}`}>{formatCents(-totals.expenses)}</span>
           </span>
         )}
       </div>
       <div className="card tx-list">
-        {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{it.tx.none}</div>}
+        {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{ui.tx.none}</div>}
         {days.map((d) => (
           <section key={d.date} className="tx-day">
             <header>
-              <span>{d.date === now ? `${it.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
+              <span>{d.date === now ? `${ui.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
             {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead, shown }) =>
@@ -487,7 +487,7 @@ export function TransactionsPage() {
         ))}
         {query.hasNextPage && (
           <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-            {it.actions.loadMore}
+            {ui.actions.loadMore}
           </button>
         )}
       </div>
@@ -503,12 +503,12 @@ function SelectionBar({ picked, events, onDone }: { picked: string[]; events: Bu
   const add = useWrite((id: string) => writes.addToEvent({ id, ids: picked }))
   return (
     <div className="sel-bar" ref={ref}>
-      <span>{it.events.selected(picked.length)}</span>
+      <span>{ui.events.selected(picked.length)}</span>
       <button type="button" className="btn" disabled={picked.length === 0 || add.isPending} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {it.events.addTo}
+        {ui.events.addTo}
         <ChevronDown />
       </button>
-      <button type="button" className="icon-btn" aria-label={it.events.cancelSelect} onClick={onDone}>
+      <button type="button" className="icon-btn" aria-label={ui.events.cancelSelect} onClick={onDone}>
         <X />
       </button>
       {open && (
@@ -517,7 +517,7 @@ function SelectionBar({ picked, events, onDone }: { picked: string[]; events: Bu
             <button type="button" role="menuitem" key={e.id} onClick={() => add.mutate(e.id, { onSuccess: onDone })}>
               <Tinted color={e.color} icon={e.icon} square />
               {e.name}
-              <small className="muted">{it.events.state[e.state]}</small>
+              <small className="muted">{ui.events.state[e.state]}</small>
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, R
 import { useLogout } from './PhoneNav'
 import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
 import { savePrivate, usePrivate } from '../lib/privacy'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
@@ -69,34 +69,34 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
     <aside className="sidebar">
       <div className="brand">
         <img className="logo" src="/logo.png" alt="" />
-        <b>{it.app}</b>
+        <b>{ui.app}</b>
       </div>
       <nav className="nav">
-        {link('/', <LayoutDashboard />, it.nav.overview)}
-        {link('/movimenti', <ArrowLeftRight />, it.nav.transactions, review > 0 ? it.nav.toReview(review) : undefined)}
-        {link('/ricorrenze', <Repeat />, it.nav.recurring)}
-        {link('/budget', <Target />, it.nav.budget, over > 0 ? <span className="down">{it.nav.overBudgets(over)}</span> : undefined)}
-        {link('/resoconti', <ChartPie />, it.nav.reports)}
-        {link('/investimenti', <TrendingUp />, it.nav.investments)}
+        {link('/', <LayoutDashboard />, ui.nav.overview)}
+        {link('/movimenti', <ArrowLeftRight />, ui.nav.transactions, review > 0 ? ui.nav.toReview(review) : undefined)}
+        {link('/ricorrenze', <Repeat />, ui.nav.recurring)}
+        {link('/budget', <Target />, ui.nav.budget, over > 0 ? <span className="down">{ui.nav.overBudgets(over)}</span> : undefined)}
+        {link('/resoconti', <ChartPie />, ui.nav.reports)}
+        {link('/investimenti', <TrendingUp />, ui.nav.investments)}
       </nav>
       <div className="sec">
-        {it.nav.accounts}
-        <button type="button" className="icon-btn" aria-label={it.nav.newAccount} onClick={onNewAccount}>
+        {ui.nav.accounts}
+        <button type="button" className="icon-btn" aria-label={ui.nav.newAccount} onClick={onNewAccount}>
           <Plus />
         </button>
       </div>
       <div className="accounts">
         {accountsQ.isError && <LoadError error={accountsQ.error} />}
-        <Group label={it.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} />
-        <Group label={it.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} />
+        <Group label={ui.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} />
+        <Group label={ui.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} />
       </div>
-      <div className="sec">{it.nav.organise}</div>
+      <div className="sec">{ui.nav.organise}</div>
       <nav className="nav">
-        {link('/categorie', <Tag />, it.nav.categories, categories)}
-        {link('/esercenti', <Store />, it.nav.merchants, merchants)}
+        {link('/categorie', <Tag />, ui.nav.categories, categories)}
+        {link('/esercenti', <Store />, ui.nav.merchants, merchants)}
       </nav>
       <div className="foot">
-        <nav className="nav">{link('/impostazioni', <SlidersHorizontal />, it.nav.settings)}</nav>
+        <nav className="nav">{link('/impostazioni', <SlidersHorizontal />, ui.nav.settings)}</nav>
         {me && (
           <div className="me">
             <div className="av" style={{ background: avatarColor(me.username) }}>
@@ -106,7 +106,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
               <b>{name}</b>
               <small>{me.email || me.username}</small>
             </div>
-            <button type="button" className="icon-btn me-out" aria-label={it.login.logout} title={it.login.logout} onClick={() => void logout()}>
+            <button type="button" className="icon-btn me-out" aria-label={ui.login.logout} title={ui.login.logout} onClick={() => void logout()}>
               <LogOut />
             </button>
           </div>
@@ -119,7 +119,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
 /** The eye of the top bar: blurs every amount on screen. */
 function PrivacyToggle() {
   const on = usePrivate()
-  const label = on ? it.privacy.show : it.privacy.hide
+  const label = on ? ui.privacy.show : ui.privacy.hide
   return (
     <button type="button" className="btn privacy-btn" aria-pressed={on} aria-label={label} title={label}
       onClick={() => savePrivate(!on)}>
@@ -155,7 +155,7 @@ function useSlashFocus(ref: RefObject<HTMLInputElement | null>, on: boolean) {
 }
 
 /** The search box of the top bar: it opens Movimenti with the text. */
-export function SearchBox({ placeholder = it.actions.search, value, onChange }: { placeholder?: string; value?: string; onChange?: (v: string) => void }) {
+export function SearchBox({ placeholder = ui.actions.search, value, onChange }: { placeholder?: string; value?: string; onChange?: (v: string) => void }) {
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   useSlashFocus(input, !onChange)
@@ -189,7 +189,7 @@ export function Panel({ title, icon, onClose, children, footer }: {
       <div className="panel-hd">
         {icon}
         <h2>{title}</h2>
-        <button type="button" className="icon-btn" aria-label={it.actions.close} onClick={onClose}>
+        <button type="button" className="icon-btn" aria-label={ui.actions.close} onClick={onClose}>
           <X />
         </button>
       </div>

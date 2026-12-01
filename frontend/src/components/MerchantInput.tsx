@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Store } from 'lucide-react'
 import type { Merchant } from '../api/types'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 
 /** The merchant field of frame 13: matching merchants with their counts, and
  * "Crea «…»" when the name is new (the server creates it on save). */
@@ -34,13 +34,13 @@ export function MerchantInput({ id, value, onChange, merchants }: { id: string; 
               onClick={() => { onChange(m.name); setOpen(false) }}>
               <Store />
               {m.name}
-              <small>{it.form.movementsCount(m.transaction_count)}</small>
+              <small>{ui.form.movementsCount(m.transaction_count)}</small>
             </button>
           ))}
           {!exact && (
             <button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(false)}>
               <Plus />
-              {it.form.createMerchant(value.trim())}
+              {ui.form.createMerchant(value.trim())}
             </button>
           )}
         </div>

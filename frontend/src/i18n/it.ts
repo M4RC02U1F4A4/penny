@@ -1,8 +1,60 @@
-// Every word the interface shows. The product speaks Italian; the code and
-// the API do not.
+// Every word the interface shows, in Italian: the reference dictionary the
+// others translate (issue #154). The code and the API speak English.
 
 export const it = {
   app: 'Penny',
+  // How numbers are written and read: 1.234,56 €. csvSeparator splits the
+  // columns of an exported CSV; locale formats percentages.
+  format: {
+    locale: 'it-IT',
+    decimal: ',',
+    group: '.',
+    currencyBefore: false,
+    csvSeparator: ';',
+  },
+  // Month and day names, Sunday first, and how a date reads. The functions
+  // get the parts already in this language; the first letter of a heading
+  // is capitalised by the caller.
+  dates: {
+    months: ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
+    monthsShort: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+    weekdays: ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'],
+    weekdaysShort: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'],
+    /** "sabato 29 novembre" */
+    dayHeading: (weekday: string, d: number, month: string) => `${weekday} ${d} ${month}`,
+    /** "lun 1 dic" */
+    shortDay: (weekdayShort: string, d: number, monthShort: string) => `${weekdayShort} ${d} ${monthShort}`,
+    /** "27 nov" */
+    dayMonth: (d: number, monthShort: string) => `${d} ${monthShort}`,
+    /** "27 nov 2025" */
+    dayMonthYear: (d: number, monthShort: string, y: number) => `${d} ${monthShort} ${y}`,
+    /** "27 novembre" */
+    dayMonthLong: (d: number, month: string) => `${d} ${month}`,
+    /** "27 novembre 2026" */
+    long: (d: number, month: string, y: number) => `${d} ${month} ${y}`,
+    /** "novembre 2026" */
+    monthYear: (month: string, y: number) => `${month} ${y}`,
+    /** "nov 2026" */
+    shortMonthYear: (monthShort: string, y: number) => `${monthShort} ${y}`,
+  },
+  // When a recurring series falls: "ogni 2 settimane, di lunedì".
+  schedule: {
+    everyDay: (n: number) => (n === 1 ? 'ogni giorno' : `ogni ${n} giorni`),
+    everyWeek: (n: number) => (n === 1 ? 'ogni settimana' : `ogni ${n} settimane`),
+    everyMonth: (n: number) => (n === 1 ? 'ogni mese' : `ogni ${n} mesi`),
+    everyYear: (n: number) => (n === 1 ? 'ogni anno' : `ogni ${n} anni`),
+    onWeekday: (weekday: string) => `di ${weekday}`,
+    onDayOfMonth: (d: number) => `il giorno ${d}`,
+    onDate: (d: number, month: string) => `il ${d} ${month}`,
+    join: (every: string, day: string) => `${every}, ${day}`,
+  },
+  // The categories the server creates, shown by their system_key whatever
+  // name they were stored with.
+  systemCategories: {
+    investments: 'Investimenti',
+    investment_fees: 'Spese di gestione',
+    cashback: 'Cashback',
+  } as Record<string, string>,
   nav: {
     overview: 'Panoramica',
     transactions: 'Movimenti',
@@ -279,6 +331,7 @@ export const it = {
     nwChange: (label: string) => `Variazione nel ${label}`,
     nwChart: 'Patrimonio netto',
     legendTotal: 'Totale',
+    csvDate: 'Data',
     legendInvestments: 'Investimenti',
     legendCash: 'Liquidità',
     colStart: (label: string) => `Fine ${label}`,
@@ -370,6 +423,9 @@ export const it = {
     themes: { light: 'Chiaro', dark: 'Scuro', system: 'Come il sistema' },
     systemHelp: "segue l'impostazione del dispositivo",
     browserOnly: 'Vale solo per questo browser.',
+    languageTitle: 'Lingua',
+    languageHelp: 'Testi, date e importi: si applica subito.',
+    languageNote: 'Vale per il tuo account, su ogni dispositivo. Finché non ne scegli una, segue la lingua del browser.',
     tokenCreated: 'Token creato',
     tokenScopeLabel: 'Ambito',
     tokenUsage: 'Usalo con',
@@ -763,19 +819,3 @@ export const it = {
   } as Record<string, string>,
 }
 
-export function errorText(code: string | undefined): string {
-  return (code && it.errors[code]) || it.errors.fallback!
-}
-
-export function fieldText(code: string | undefined): string {
-  return (code && (it.fields[code] || it.errors[code])) || it.fields.invalid!
-}
-
-/** The message on top of a form: the error's own text; for a validation
- * error, the general one only when it names a field the form has no place
- * for (the others show under their fields). */
-export function formErrorText(error: { code: string; fields: { field: string }[] } | null | undefined, slots: string[]): string | null {
-  if (!error) return null
-  if (error.code !== 'validation_failed') return errorText(error.code)
-  return error.fields.some((f) => !slots.includes(f.field)) ? errorText(error.code) : null
-}

@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client'
-import { errorText } from '../i18n/it'
+import { errorText } from '../i18n'
 
 /** What a card or a list shows when its data did not arrive: the problem's
  * own text in the style of an empty list, never zeros or "nothing here". */

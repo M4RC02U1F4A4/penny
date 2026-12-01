@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { API } from '../api/client'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { Page } from './panels'
 import '../styles/apidocs.css'
 
@@ -72,11 +72,11 @@ export function ApiDocsPage() {
   const groups = doc ? operations(doc) : new Map<string, Entry[]>()
   return (
     <Page
-      title={it.apiDocs.title}
+      title={ui.apiDocs.title}
       actions={
         <Link to="/impostazioni" className="btn">
           <ArrowLeft />
-          {it.settings.title}
+          {ui.settings.title}
         </Link>
       }
     >
@@ -97,7 +97,7 @@ export function ApiDocsPage() {
               {doc.info.description.split('\n').filter(Boolean).map((l, i) => (
                 <p key={i}>{l.replace(/^- /, '• ')}</p>
               ))}
-              <p className="muted">{it.apiDocs.base(API)}</p>
+              <p className="muted">{ui.apiDocs.base(API)}</p>
             </div>
           )}
           {[...groups.entries()].map(([tag, entries]) => (
@@ -132,7 +132,7 @@ export function ApiDocsPage() {
                     )}
                     {body?.example !== undefined && (
                       <details>
-                        <summary>{it.apiDocs.example}</summary>
+                        <summary>{ui.apiDocs.example}</summary>
                         <pre>{JSON.stringify(body.example, null, 2)}</pre>
                       </details>
                     )}

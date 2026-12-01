@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import type { Category } from '../api/types'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { categoryColor } from './CategoryPill'
 
 /** A row of the category menu: a category (top level or under its parent),
@@ -106,7 +106,7 @@ export function CategoryInput({ id, value, onChange, categories, withFees, requi
         id={id}
         className={`input ${selected && !open ? 'with-dot' : ''}`}
         value={open ? query : selected ? categoryLabel(selected, categories) : ''}
-        placeholder={required ? it.form.pickCategory : it.form.noCategory}
+        placeholder={required ? ui.form.pickCategory : ui.form.noCategory}
         autoComplete="off"
         role="combobox"
         aria-expanded={open}
@@ -125,7 +125,7 @@ export function CategoryInput({ id, value, onChange, categories, withFees, requi
       />
       {open && (
         <div className="combo-menu cat-menu" role="listbox" ref={menu}>
-          {options.length === 0 && <span className="cat-none">{it.form.noMatch}</span>}
+          {options.length === 0 && <span className="cat-none">{ui.form.noMatch}</span>}
           {options.map((o, i) => (
             <button
               type="button"
@@ -146,7 +146,7 @@ export function CategoryInput({ id, value, onChange, categories, withFees, requi
                   {o.child && query && <small>{o.parent?.name}</small>}
                 </>
               ) : (
-                <span className="muted">{it.form.noCategory}</span>
+                <span className="muted">{ui.form.noCategory}</span>
               )}
             </button>
           ))}

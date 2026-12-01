@@ -1,5 +1,5 @@
 import { useBudgetHistory, useBudgetSuggestion } from '../api/queries'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { parse, shortMonth } from '../lib/dates'
 import { formatCents } from '../lib/money'
 
@@ -11,14 +11,14 @@ export function BudgetSuggestionBox({ category, period, onUse }: { category: str
   const top = Math.max(1, ...s.periods.map((p) => p.spent))
   return (
     <div className="bud-sug">
-      <b>{it.budget.average(formatCents(s.average), it.budget.per[period]!)}</b>
+      <b>{ui.budget.average(formatCents(s.average), ui.budget.per[period]!)}</b>
       {s.suggested > 0 && (
         <button type="button" className="btn bud-sug-use" onClick={() => onUse(s.suggested)}>
-          {it.budget.use(formatCents(s.suggested))}
+          {ui.budget.use(formatCents(s.suggested))}
         </button>
       )}
       <small>
-        {it.budget.lastPeriods[period]} · {it.budget.range(formatCents(s.min), formatCents(s.max))}
+        {ui.budget.lastPeriods[period]} · {ui.budget.range(formatCents(s.min), formatCents(s.max))}
       </small>
       <div className="bud-sug-bars" aria-hidden>
         {s.periods.map((p) => (
@@ -50,9 +50,9 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
   return (
     <div className="bud-hist-box">
       <div className="bud-hist-leg">
-        <span><i className="av" />{it.budget.histAvailable}</span>
-        <span><i className="sp" />{it.budget.histSpent}</span>
-        <span><i className="sp over" />{it.budget.histOver}</span>
+        <span><i className="av" />{ui.budget.histAvailable}</span>
+        <span><i className="sp" />{ui.budget.histSpent}</span>
+        <span><i className="sp over" />{ui.budget.histOver}</span>
       </div>
       <div className="bud-hist-bars">
         {items.map((s) => (
@@ -69,7 +69,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
       </div>
       <div className="bud-hist-tbl">
         <div className="h">
-          {it.budget.histCols.map((c) => (
+          {ui.budget.histCols.map((c) => (
             <span key={c}>{c}</span>
           ))}
         </div>
@@ -77,7 +77,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
           <div key={s.from}>
             <span>
               {barLabel(period, s.from, s.to)}
-              {s.status !== 'closed' && <span className="faint"> · {it.budget.inProgress}</span>}
+              {s.status !== 'closed' && <span className="faint"> · {ui.budget.inProgress}</span>}
             </span>
             <span className="num">{formatCents(s.available)}</span>
             <span className={`num ${s.left < 0 ? 'down' : ''}`}>{formatCents(s.spent)}</span>
@@ -88,8 +88,8 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
         ))}
       </div>
       <div className="faint small">
-        {it.budget.histTotal(formatCents(spent), formatCents(available))}
-        {overIn.length > 0 && it.budget.histOverIn(overIn.join(', '))}.
+        {ui.budget.histTotal(formatCents(spent), formatCents(available))}
+        {overIn.length > 0 && ui.budget.histOverIn(overIn.join(', '))}.
       </div>
     </div>
   )

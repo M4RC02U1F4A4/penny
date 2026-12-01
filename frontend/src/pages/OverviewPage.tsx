@@ -14,7 +14,7 @@ import { SearchBox } from '../components/Shell'
 import { Page, useCustomPanel } from './panels'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatLong, formatShortDay, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
@@ -43,8 +43,8 @@ function NetWorthCard() {
       <div className="nw-hd">
         <div>
           <div className="lbl">
-            {it.overview.netWorth}
-            {change.past && ` ${it.chartRange.at(formatLong(change.at))}`}
+            {ui.overview.netWorth}
+            {change.past && ` ${ui.chartRange.at(formatLong(change.at))}`}
           </div>
           <div className="big num">{formatMaybe(current, { currency: true })}</div>
           {change.base !== null && before !== undefined && current !== undefined && (
@@ -94,14 +94,14 @@ function MonthCard() {
   const vs = (cur?: number, old?: number) => {
     const c = cur === undefined || old === undefined ? null : change(cur, old)
     if (c === null) return null
-    return <span className="vs">{c === 0 ? it.overview.sameAsPrevious(periodWord(before)) : it.overview.vsPrevious(changeText(c), periodWord(before))}</span>
+    return <span className="vs">{c === 0 ? ui.overview.sameAsPrevious(periodWord(before)) : ui.overview.vsPrevious(changeText(c), periodWord(before))}</span>
   }
   return (
     <div className="card month">
       <div className="lbl">{periodLabel(period)}</div>
       <div>
         <div className="bar-hd">
-          <span>{it.overview.income}</span>
+          <span>{ui.overview.income}</span>
           <span className="num up strong">{formatMaybe(s?.income, { sign: true })}</span>
         </div>
         <div className="track">
@@ -111,7 +111,7 @@ function MonthCard() {
       </div>
       <div>
         <div className="bar-hd">
-          <span>{it.overview.expensesNet}</span>
+          <span>{ui.overview.expensesNet}</span>
           <span className="num strong ink">{formatMaybe(s && -s.expenses)}</span>
         </div>
         <div className="track">
@@ -120,11 +120,11 @@ function MonthCard() {
         {vs(s?.expenses, prev?.expenses)}
       </div>
       <div className="aside">
-        <div className="lbl">{it.overview.putAside}</div>
+        <div className="lbl">{ui.overview.putAside}</div>
         <div className="big num" style={{ fontSize: 24 }}>
           {formatMaybe(s?.put_aside, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
         </div>
-        {s && s.income > 0 && <div className="small muted">{it.overview.ofIncome}</div>}
+        {s && s.income > 0 && <div className="small muted">{ui.overview.ofIncome}</div>}
       </div>
     </div>
   )
@@ -144,32 +144,32 @@ function ExpensesCard() {
   // A category opens Movimenti filtered on it, in this period (issue #130).
   const open = (g: ExpenseGroup) => g.id !== 'others' && navigate(`/movimenti?category=${g.id ?? 'none'}`)
   const color = (g: ExpenseGroup) => (g.category ? categoryColor(g.category, categories) : '#9e9e9e')
-  const name = (g: ExpenseGroup) => (g.id === 'others' ? it.overview.otherCategories : g.category?.name ?? it.tx.uncategorised)
+  const name = (g: ExpenseGroup) => (g.id === 'others' ? ui.overview.otherCategories : g.category?.name ?? ui.tx.uncategorised)
   return (
     <div className="card expenses">
       <div className="card-hd">
-        <h2>{period.kind === 'year' ? it.overview.expensesOfYear(period.value) : it.overview.expensesOfMonth(periodWord(period))}</h2>
-        <Link to="/resoconti" className="link d-only">{it.overview.netOfRefundsReports}</Link>
+        <h2>{period.kind === 'year' ? ui.overview.expensesOfYear(period.value) : ui.overview.expensesOfMonth(periodWord(period))}</h2>
+        <Link to="/resoconti" className="link d-only">{ui.overview.netOfRefundsReports}</Link>
       </div>
       {report.isError ? (
         <LoadError error={report.error} />
       ) : groups.length === 0 ? (
-        !report.isLoading && <div className="empty">{it.overview.nothingYet}</div>
+        !report.isLoading && <div className="empty">{ui.overview.nothingYet}</div>
       ) : (
         <div className="exp-body">
           <Donut slices={groups.map((g) => ({ key: g.id ?? 'none', value: g.value, color: color(g) }))}>
-            <small>{it.overview.totalExpenses}</small>
+            <small>{ui.overview.totalExpenses}</small>
             <b className="big num">{formatCents(total, { currency: true })}</b>
-            <small>{it.overview.categoriesCount(count)}</small>
+            <small>{ui.overview.categoriesCount(count)}</small>
           </Donut>
           <table className="exp-table">
             <thead>
               <tr>
-                <th>{it.overview.colCategory}</th>
-                <th>{it.overview.colAmount}</th>
-                <th className="d-only">{it.overview.colShare}</th>
+                <th>{ui.overview.colCategory}</th>
+                <th>{ui.overview.colAmount}</th>
+                <th className="d-only">{ui.overview.colShare}</th>
                 <th className="d-only" aria-hidden />
-                <th>{it.overview.colVs(periodWord(before))}</th>
+                <th>{ui.overview.colVs(periodWord(before))}</th>
               </tr>
             </thead>
             <tbody>
@@ -181,23 +181,23 @@ function ExpensesCard() {
                       {g.id === 'others' ? name(g) : <Link to={`/movimenti?category=${g.id ?? 'none'}`} onClick={(e) => e.stopPropagation()}>{name(g)}</Link>}
                     </span>
                   </td>
-                  <td className="num" title={g.refunded > 0 ? it.overview.spentRefunded(formatCents(g.value + g.refunded), formatCents(g.refunded)) : undefined}>
+                  <td className="num" title={g.refunded > 0 ? ui.overview.spentRefunded(formatCents(g.value + g.refunded), formatCents(g.refunded)) : undefined}>
                     {g.refunded > 0 && (
-                      <span className="refund d-only" aria-label={it.overview.refunded(formatCents(g.refunded))}>
+                      <span className="refund d-only" aria-label={ui.overview.refunded(formatCents(g.refunded))}>
                         <Undo2 aria-hidden />
                         {formatCents(g.refunded)}
                       </span>
                     )}
                     {formatCents(g.value)}
                   </td>
-                  <td className="num muted d-only">{g.share.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</td>
+                  <td className="num muted d-only">{g.share.toLocaleString(ui.format.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</td>
                   <td className="d-only">
                     <span className="share-bar">
                       <i style={{ width: `${g.share}%`, background: color(g) }} />
                     </span>
                   </td>
                   <td className={`num ${g.change === null || g.change === 0 ? 'muted' : g.change < 0 ? 'up' : 'down'}`}>
-                    {g.change === null ? it.overview.newThisPeriod : changeText(g.change)}
+                    {g.change === null ? ui.overview.newThisPeriod : changeText(g.change)}
                   </td>
                 </tr>
               ))}
@@ -234,10 +234,10 @@ function RecurringCard() {
   return (
     <div className="card">
       <div className="card-hd">
-        <h2>{it.overview.nextRecurring}</h2>
-        <Link to="/ricorrenze">{it.actions.allF}</Link>
+        <h2>{ui.overview.nextRecurring}</h2>
+        <Link to="/ricorrenze">{ui.actions.allF}</Link>
       </div>
-      {seriesQ.isError ? <LoadError error={seriesQ.error} /> : rows.length === 0 && !seriesQ.isLoading && <div className="empty">{it.overview.nothingYet}</div>}
+      {seriesQ.isError ? <LoadError error={seriesQ.error} /> : rows.length === 0 && !seriesQ.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
       <div className="list">
         {rows.map(({ s, date, pending }) => {
           const cat = categories.find((c) => c.id === s.category_id)
@@ -255,10 +255,10 @@ function RecurringCard() {
               <div className="m">
                 <b>{seriesTitle(s, accounts)}</b>
                 <small>
-                  {formatShortDay(date)} · {s.kind === 'transfer' ? it.overview.transfer : acc?.name}
+                  {formatShortDay(date)} · {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
                 </small>
               </div>
-              <span className={`tag ${pending ? '' : 'auto'}`}>{pending ? it.overview.toConfirm : it.overview.automatic}</span>
+              <span className={`tag ${pending ? '' : 'auto'}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
               <Money cents={s.amount} sign={s.amount > 0 && s.kind !== 'transfer'} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
             </button>
           )
@@ -269,11 +269,11 @@ function RecurringCard() {
 }
 
 export function transactionTitle(t: Transaction, accounts: Account[]): string {
-  if (t.leg === 'fee') return it.tx.fee
+  if (t.leg === 'fee') return ui.tx.fee
   if (t.transfer) {
     return `${accountName(accounts, t.transfer.from_account_id)} → ${accountName(accounts, t.transfer.to_account_id)}`
   }
-  return t.merchant_name || t.description || it.tx.uncategorised
+  return t.merchant_name || t.description || ui.tx.uncategorised
 }
 
 function LatestCard() {
@@ -286,10 +286,10 @@ function LatestCard() {
   return (
     <div className="card">
       <div className="card-hd">
-        <h2>{it.overview.latest}</h2>
-        <Link to="/movimenti">{it.actions.all}</Link>
+        <h2>{ui.overview.latest}</h2>
+        <Link to="/movimenti">{ui.actions.all}</Link>
       </div>
-      {latest.isError ? <LoadError error={latest.error} /> : page?.items.length === 0 && <div className="empty">{it.overview.nothingYet}</div>}
+      {latest.isError ? <LoadError error={latest.error} /> : page?.items.length === 0 && <div className="empty">{ui.overview.nothingYet}</div>}
       <div className="list">
         {withFeesUnderTransfers(page?.items ?? []).map(({ t }) => {
           const cat = categories.find((c) => c.id === t.category_id)
@@ -308,7 +308,7 @@ function LatestCard() {
               <div className="m">
                 <b>{transactionTitle(t, accounts)}</b>
                 <small>
-                  {relativeDay(t.date, now)} · {tr ? it.overview.transfer : cat?.name ?? it.tx.uncategorised}
+                  {relativeDay(t.date, now)} · {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised}
                 </small>
               </div>
               <Money cents={tr ? tr.amount : t.amount} sign={!tr && t.amount > 0} tone={tr ? 'plain' : 'income'} className="strong" />
@@ -325,14 +325,14 @@ export function OverviewPage() {
   const open = useTransactionPanel()
   return (
     <Page
-      title={it.nav.overview}
+      title={ui.nav.overview}
       actions={
         <>
           <SearchBox />
           <PeriodPicker value={period} onChange={setPeriod} />
           <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
-            {it.actions.newTransaction}
+            {ui.actions.newTransaction}
           </button>
         </>
       }

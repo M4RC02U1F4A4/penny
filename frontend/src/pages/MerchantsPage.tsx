@@ -7,7 +7,7 @@ import type { Merchant } from '../api/types'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
-import { errorText, it } from '../i18n/it'
+import { errorText, ui } from '../i18n'
 import { formatDayMonth, relativeDay, today } from '../lib/dates'
 import { Page, useCustomPanel } from './panels'
 import '../styles/merchants.css'
@@ -37,7 +37,7 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
   return (
     <form className="panel-form" onSubmit={submit}>
       <Panel
-        title={m ? m.name : it.merchants.new}
+        title={m ? m.name : ui.merchants.new}
         icon={
           <span className="ic" style={{ ['--c' as string]: '#10a861' }}>
             <Store />
@@ -49,26 +49,26 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
             {m ? (
               <button type="button" className="btn" disabled={!into || merge.isPending} onClick={() => merge.mutate(undefined, { onSuccess: onClose, onError: fail })}>
                 <Merge />
-                {it.merchants.merge}
+                {ui.merchants.merge}
               </button>
             ) : (
               <span />
             )}
             <button type="submit" className="btn dark" disabled={save.isPending || !name.trim()}>
-              {m ? it.merchants.saveName : it.actions.save}
+              {m ? ui.merchants.saveName : ui.actions.save}
             </button>
           </>
         }
       >
         {error && <div className="form-error">{error}</div>}
         <div className="field">
-          <label htmlFor="m-name">{it.merchants.name}</label>
+          <label htmlFor="m-name">{ui.merchants.name}</label>
           <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!m} />
         </div>
         {m && (
           <>
             <div className="field">
-              <span className="label">{it.merchants.movements(m.transaction_count)}</span>
+              <span className="label">{ui.merchants.movements(m.transaction_count)}</span>
               {recent && recent.items.length > 0 && (
                 <div className="mini-list">
                   {recent.items.map((t) => (
@@ -87,13 +87,13 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
                 </div>
               )}
               <Link className="link-blue" to={`/movimenti?merchant=${m.id}`}>
-                {it.merchants.openInTransactions}
+                {ui.merchants.openInTransactions}
               </Link>
             </div>
             <div className="field">
-              <label htmlFor="m-into">{it.merchants.mergeInto}</label>
+              <label htmlFor="m-into">{ui.merchants.mergeInto}</label>
               <select id="m-into" className="input" value={into} onChange={(e) => setInto(e.target.value)}>
-                <option value="">{it.merchants.pick}</option>
+                <option value="">{ui.merchants.pick}</option>
                 {all
                   .filter((x) => x.id !== m.id)
                   .map((x) => (
@@ -103,7 +103,7 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
                   ))}
               </select>
             </div>
-            {target && <div className="note-box">{it.merchants.mergeNote(m.transaction_count, m.name, target.name)}</div>}
+            {target && <div className="note-box">{ui.merchants.mergeNote(m.transaction_count, m.name, target.name)}</div>}
           </>
         )}
       </Panel>
@@ -125,37 +125,37 @@ export function MerchantsPage() {
   const shown = merchants.filter((m) => m.name.toLowerCase().includes(q.toLowerCase()))
   return (
     <Page
-      title={it.merchants.title}
+      title={ui.merchants.title}
       actions={
         <>
           <label className="btn search">
             <Search />
-            <input className="search-input" placeholder={it.merchants.search} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="search-input" placeholder={ui.merchants.search} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           <button type="button" className="btn dark" onClick={() => open(null)}>
             <Plus />
-            {it.merchants.new}
+            {ui.merchants.new}
           </button>
         </>
       }
     >
       <div className="mer-hd muted">
-        <span>{it.merchants.summary(merchants.length)}</span>
-        <span>{it.merchants.sortByName}</span>
+        <span>{ui.merchants.summary(merchants.length)}</span>
+        <span>{ui.merchants.sortByName}</span>
       </div>
       <div className="card mer-card">
         {merchantsQ.isError ? (
           <LoadError error={merchantsQ.error} />
         ) : merchants.length === 0 ? (
-          <div className="empty">{it.merchants.none}</div>
+          <div className="empty">{ui.merchants.none}</div>
         ) : (
           <table className="mer-table">
             <thead>
               <tr>
                 <th />
-                <th>{it.merchants.cols.name}</th>
-                <th className="right">{it.merchants.cols.count}</th>
-                <th className="right">{it.merchants.cols.last}</th>
+                <th>{ui.merchants.cols.name}</th>
+                <th className="right">{ui.merchants.cols.count}</th>
+                <th className="right">{ui.merchants.cols.last}</th>
                 <th />
               </tr>
             </thead>

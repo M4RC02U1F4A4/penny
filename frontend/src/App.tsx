@@ -6,7 +6,7 @@ import { ApiError } from './api/client'
 import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
-import { it } from './i18n/it'
+import { ui } from './i18n'
 import { AccountPage } from './pages/AccountPage'
 import { ApiDocsPage } from './pages/ApiDocsPage'
 import { AccountDialog } from './pages/AccountPanel'
@@ -31,7 +31,7 @@ import './styles/phone.css'
 function NotDrawn({ title }: { title: string }) {
   return (
     <Page title={title}>
-      <div className="card empty">{it.settings.notDrawn}</div>
+      <div className="card empty">{ui.settings.notDrawn}</div>
     </Page>
   )
 }
@@ -59,7 +59,7 @@ function Shell() {
           <Route path="/budget/eventi/:id" element={<EventPage />} />
           <Route path="/esercenti" element={<MerchantsPage />} />
           <Route path="/conti/:id" element={<AccountPage />} />
-          <Route path="*" element={<NotDrawn title={it.app} />} />
+          <Route path="*" element={<NotDrawn title={ui.app} />} />
         </Routes>
       </main>
     </div>
@@ -72,7 +72,7 @@ export function App() {
   useAuthConfig()
   const qc = useQueryClient()
   const signedOut = me.error instanceof ApiError && me.error.status === 401
-  // The session is over (expired, disabled, deleted): its data goes with it.
+  // The session is over (expired, disabled, deleted): its data goes with ui.
   useEffect(() => {
     if (signedOut) dropUserData(qc)
   }, [signedOut, qc])

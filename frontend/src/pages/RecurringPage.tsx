@@ -7,7 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
-import { errorText, fieldText, formErrorText, it } from '../i18n/it'
+import { errorText, fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
@@ -29,7 +29,7 @@ export function seriesTitle(s: Series, accounts: Account[]) {
         {accountName(accounts, s.to_account_id)}
       </span>
     )
-  return s.description || it.tx.uncategorised
+  return s.description || ui.tx.uncategorised
 }
 
 function SeriesIcon({ s, accounts, categories }: { s: Series; accounts: Account[]; categories: Category[] }) {
@@ -49,11 +49,11 @@ function SeriesIcon({ s, accounts, categories }: { s: Series; accounts: Account[
 function scheduleLine(s: Series, accounts: Account[]): ReactNode {
   const parts: ReactNode[] = [describeSchedule(s)]
   if (s.kind === 'transfer') {
-    parts.push(it.recurring.transfer)
+    parts.push(ui.recurring.transfer)
     if (s.fee > 0)
       parts.push(
         <>
-          {it.recurring.fee} <span className="num">{formatCents(s.fee)}</span>
+          {ui.recurring.fee} <span className="num">{formatCents(s.fee)}</span>
         </>,
       )
   } else parts.push(accountName(accounts, s.account_id))
@@ -82,18 +82,18 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
       <div className="rc-main">
         <b>{seriesTitle(s, accounts)}</b>
         <small>
-          {formatShortDay(o.due_date)} · {it.recurring.expected} <span className="num">{formatCents(s.amount)}</span>
+          {formatShortDay(o.due_date)} · {ui.recurring.expected} <span className="num">{formatCents(s.amount)}</span>
         </small>
         {error && <small className="down">{error}</small>}
       </div>
-      <input className="input num rc-amount" aria-label={it.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <input className="input rc-date" type="date" aria-label={it.form.date} value={date} onChange={(e) => setDate(e.target.value)} />
+      <input className="input num rc-amount" aria-label={ui.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input className="input rc-date" type="date" aria-label={ui.form.date} value={date} onChange={(e) => setDate(e.target.value)} />
       <button type="button" className="btn" disabled={skip.isPending} onClick={() => skip.mutate(undefined, { onError: fail })}>
-        {it.recurring.skip}
+        {ui.recurring.skip}
       </button>
       <button type="button" className="btn dark" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined, { onError: fail })}>
         <Check />
-        {it.recurring.confirm}
+        {ui.recurring.confirm}
       </button>
     </div>
   )
@@ -106,26 +106,26 @@ function PastList({ s }: { s: Series }) {
   if (occ.length === 0) return null
   return (
     <div className="field">
-      <span className="label">{it.recurring.past}</span>
+      <span className="label">{ui.recurring.past}</span>
       <div className="rc-past">
         {occ.slice(-6).map((o) => (
           <div className="rc-past-row" key={o.due_date}>
             {o.state === 'posted' ? <Check className="up" /> : <History className="faint" />}
             <span>{formatShortDay(o.due_date)}</span>
-            {o.state === 'none' && <small className="faint">{it.recurring.beforeCreation}</small>}
+            {o.state === 'none' && <small className="faint">{ui.recurring.beforeCreation}</small>}
             <span className="rc-past-end">
               {o.state === 'none' && (
                 <button type="button" className="btn" disabled={post_.isPending} onClick={() => post_.mutate(o.due_date)}>
-                  {it.recurring.post}
+                  {ui.recurring.post}
                 </button>
               )}
               {o.state === 'posted' && (
                 <span className="up small-text">
-                  {it.recurring.posted} · <span className="num">{formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}</span>
+                  {ui.recurring.posted} · <span className="num">{formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}</span>
                 </span>
               )}
-              {o.state === 'skipped' && <span className="faint small-text">{it.recurring.skipped}</span>}
-              {o.state === 'pending' && <span className="tag review">{it.recurring.pending}</span>}
+              {o.state === 'skipped' && <span className="faint small-text">{ui.recurring.skipped}</span>}
+              {o.state === 'pending' && <span className="tag review">{ui.recurring.pending}</span>}
             </span>
           </div>
         ))}
@@ -200,14 +200,14 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
     ...(kind === 'transfer' ? ['to_account_id', 'fee'] : ['category_id', 'description', 'merchant']),
   ])
   const n = Number(everyN) || 1
-  const units = it.recurring.units
+  const units = ui.recurring.units
 
   // Deleted meanwhile: the panel is about to close.
   if (id && !s) return null
   return (
     <form className="panel-form" onSubmit={submit} noValidate>
       <Panel
-        title={s ? (s.kind === 'transfer' ? it.form.transfer : s.description || it.recurring.new) : it.recurring.new}
+        title={s ? (s.kind === 'transfer' ? ui.form.transfer : s.description || ui.recurring.new) : ui.recurring.new}
         icon={s ? <SeriesIcon s={s} accounts={accounts} categories={categories} /> : undefined}
         onClose={onClose}
         footer={
@@ -215,19 +215,19 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
             {s ? (
               <span className="rc-del">
                 <button type="button" className="btn danger" onClick={async () =>
-                  (await ask({ title: it.confirm.series(s.description || it.form.transfer), body: it.recurring.keepsPosted })) &&
+                  (await ask({ title: ui.confirm.series(s.description || ui.form.transfer), body: ui.recurring.keepsPosted })) &&
                   remove.mutate(undefined, { onSuccess: onClose })
                 }>
                   <Trash2 />
-                  {it.actions.delete}
+                  {ui.actions.delete}
                 </button>
-                <small className="faint">{it.recurring.keepsPosted}</small>
+                <small className="faint">{ui.recurring.keepsPosted}</small>
               </span>
             ) : (
               <span />
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {it.actions.save}
+              {ui.actions.save}
             </button>
           </>
         }
@@ -235,34 +235,34 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
         {general && <div className="form-error">{general}</div>}
         <div className="seg wide" role="group">
           <button type="button" aria-pressed={kind === 'transaction'} onClick={() => setKind('transaction')}>
-            {it.recurring.kindTx}
+            {ui.recurring.kindTx}
           </button>
           <button type="button" aria-pressed={kind === 'transfer'} onClick={() => setKind('transfer')}>
-            {it.recurring.kindTransfer}
+            {ui.recurring.kindTransfer}
           </button>
         </div>
         {kind === 'transfer' ? (
           <>
             <div className="row2">
               <div className="field">
-                <label htmlFor="s-from">{it.form.from}</label>
+                <label htmlFor="s-from">{ui.form.from}</label>
                 <AccountSelect id="s-from" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} exclude={to} />
                 {slot('account_id')}
               </div>
               <div className="field">
-                <label htmlFor="s-to">{it.form.to}</label>
+                <label htmlFor="s-to">{ui.form.to}</label>
                 <AccountSelect id="s-to" value={to} onChange={setTo} accounts={accounts} all={allAccounts} exclude={account} />
                 {err('to_account_id') && <span className="field-error">{err('to_account_id')}</span>}
               </div>
             </div>
             <div className="row2">
               <div className="field">
-                <label htmlFor="s-amount">{it.form.amount}</label>
+                <label htmlFor="s-amount">{ui.form.amount}</label>
                 <input id="s-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
                 {err('amount') && <span className="field-error">{err('amount')}</span>}
               </div>
               <div className="field">
-                <label htmlFor="s-fee">{it.form.fee}</label>
+                <label htmlFor="s-fee">{ui.form.fee}</label>
                 <input id="s-fee" className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0,00" />
                 {slot('fee')}
               </div>
@@ -272,12 +272,12 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
           <>
             <div className="row2">
               <div className="field">
-                <label htmlFor="s-acc">{it.form.account}</label>
+                <label htmlFor="s-acc">{ui.form.account}</label>
                 <AccountSelect id="s-acc" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} />
                 {err('account_id') && <span className="field-error">{err('account_id')}</span>}
               </div>
               <div className="field">
-                <label htmlFor="s-amount">{it.recurring.expectedAmount}</label>
+                <label htmlFor="s-amount">{ui.recurring.expectedAmount}</label>
                 <input id="s-amount" className={`input num ${(parseEuro(amount) ?? 0) > 0 ? 'up' : ''}`} inputMode="decimal" value={amount}
                   onChange={(e) => setAmount(e.target.value)} placeholder="−0,00" />
                 {err('amount') && <span className="field-error">{err('amount')}</span>}
@@ -285,18 +285,18 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
             </div>
             <div className="row2">
               <div className="field">
-                <label htmlFor="s-cat">{it.form.category}</label>
+                <label htmlFor="s-cat">{ui.form.category}</label>
                 <CategoryInput id="s-cat" value={category} onChange={setCategory} categories={categories} />
                 {slot('category_id')}
               </div>
               <div className="field">
-                <label htmlFor="s-desc">{it.form.description}</label>
+                <label htmlFor="s-desc">{ui.form.description}</label>
                 <input id="s-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
                 {slot('description')}
               </div>
             </div>
             <div className="field">
-              <label htmlFor="s-mer">{it.form.merchant}</label>
+              <label htmlFor="s-mer">{ui.form.merchant}</label>
               <input id="s-mer" className="input" list="s-merchants" value={merchantText} onChange={(e) => setMerchant(e.target.value)} />
               <datalist id="s-merchants">
                 {merchants.map((m) => (
@@ -308,10 +308,10 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
           </>
         )}
         <div className="field">
-          <span className="label">{it.recurring.repeat}</span>
+          <span className="label">{ui.recurring.repeat}</span>
           <div className="rc-repeat">
-            <input className="input num" inputMode="numeric" aria-label={it.recurring.repeat} value={everyN} onChange={(e) => setEveryN(e.target.value.replace(/\D/g, ''))} />
-            <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as Series['unit'])} aria-label={it.recurring.repeat}>
+            <input className="input num" inputMode="numeric" aria-label={ui.recurring.repeat} value={everyN} onChange={(e) => setEveryN(e.target.value.replace(/\D/g, ''))} />
+            <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as Series['unit'])} aria-label={ui.recurring.repeat}>
               {(['day', 'week', 'month', 'year'] as const).map((u) => (
                 <option key={u} value={u}>
                   {units[u]![n === 1 ? 0 : 1]}
@@ -324,29 +324,29 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
         </div>
         <div className="row2">
           <div className="field">
-            <label htmlFor="s-start">{it.recurring.start}</label>
+            <label htmlFor="s-start">{ui.recurring.start}</label>
             <input id="s-start" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
             {slot('start_date', 'anchor_date')}
           </div>
           <div className="field">
-            <label htmlFor="s-end">{it.recurring.end}</label>
+            <label htmlFor="s-end">{ui.recurring.end}</label>
             <input id="s-end" type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
             {err('end_date') && <span className="field-error">{err('end_date')}</span>}
           </div>
         </div>
         <div className="seg wide" role="group">
           <button type="button" aria-pressed={active} onClick={() => setActive(true)}>
-            {it.recurring.active}
+            {ui.recurring.active}
           </button>
           <button type="button" aria-pressed={!active} onClick={() => setActive(false)}>
-            {it.recurring.pausedBtn}
+            {ui.recurring.pausedBtn}
           </button>
         </div>
         <label className="toggle-row">
           <input type="checkbox" role="switch" className="switch" checked={autoPost} onChange={(e) => setAutoPost(e.target.checked)} />
           <span>
-            <b>{it.recurring.autoPost}</b>
-            <small className="muted">{autoPost ? it.recurring.autoOn : it.recurring.autoOff}</small>
+            <b>{ui.recurring.autoPost}</b>
+            <small className="muted">{autoPost ? ui.recurring.autoOn : ui.recurring.autoOff}</small>
           </span>
         </label>
         {s && <PastList s={s} />}
@@ -374,22 +374,22 @@ export function RecurringPage() {
   const autoCount = series.filter((s) => s.active && s.auto_post).length
   return (
     <Page
-      title={it.recurring.title}
+      title={ui.recurring.title}
       actions={
         <button type="button" className="btn dark" onClick={() => open(null)}>
           <Plus />
-          {it.recurring.new}
+          {ui.recurring.new}
         </button>
       }
     >
       <RecurringCostsCard series={series} accounts={accounts} categories={categories} onOpen={open} />
       <section>
         <div className="rc-hd">
-          <h2>{it.recurring.toConfirm}</h2>
-          <span className="muted">{it.recurring.toConfirmHelp}</span>
+          <h2>{ui.recurring.toConfirm}</h2>
+          <span className="muted">{ui.recurring.toConfirmHelp}</span>
         </div>
         <div className="card rc-list">
-          {seriesQ.isError ? <LoadError error={seriesQ.error} /> : pending.length === 0 && !seriesQ.isLoading && <div className="empty">{it.recurring.nothingToConfirm}</div>}
+          {seriesQ.isError ? <LoadError error={seriesQ.error} /> : pending.length === 0 && !seriesQ.isLoading && <div className="empty">{ui.recurring.nothingToConfirm}</div>}
           {pending.map(({ o, s }) => (
             <ConfirmRow key={o.id} o={o} s={s} accounts={accounts} categories={categories} />
           ))}
@@ -397,23 +397,23 @@ export function RecurringPage() {
       </section>
       <section>
         <div className="rc-hd">
-          <h2>{it.recurring.all}</h2>
-          <span className="muted">{it.recurring.counts(series.length, autoCount)}</span>
+          <h2>{ui.recurring.all}</h2>
+          <span className="muted">{ui.recurring.counts(series.length, autoCount)}</span>
         </div>
         <div className="card rc-table-card">
           {seriesQ.isError ? (
             <LoadError error={seriesQ.error} />
           ) : series.length === 0 ? (
-            <div className="empty">{it.recurring.none}</div>
+            <div className="empty">{ui.recurring.none}</div>
           ) : (
             <table className="rc-table">
               <thead>
                 <tr>
                   <th />
-                  <th>{it.recurring.cols.series}</th>
-                  <th>{it.recurring.cols.next}</th>
-                  <th className="right">{it.recurring.cols.amount}</th>
-                  <th>{it.recurring.cols.posting}</th>
+                  <th>{ui.recurring.cols.series}</th>
+                  <th>{ui.recurring.cols.next}</th>
+                  <th className="right">{ui.recurring.cols.amount}</th>
+                  <th>{ui.recurring.cols.posting}</th>
                 </tr>
               </thead>
               <tbody>
@@ -432,11 +432,11 @@ export function RecurringPage() {
                     </td>
                     <td>
                       {!s.active ? (
-                        <span className="tag">{it.recurring.paused}</span>
+                        <span className="tag">{ui.recurring.paused}</span>
                       ) : s.auto_post ? (
-                        <span className="tag auto">{it.recurring.automatic}</span>
+                        <span className="tag auto">{ui.recurring.automatic}</span>
                       ) : (
-                        <span className="tag review">{it.recurring.manual}</span>
+                        <span className="tag review">{ui.recurring.manual}</span>
                       )}
                     </td>
                   </tr>

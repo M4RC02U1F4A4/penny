@@ -8,7 +8,7 @@ import { CategoryInput } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { MerchantInput } from '../components/MerchantInput'
 import { Panel } from '../components/Shell'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
@@ -32,7 +32,7 @@ export function parsePercent(text: string): number | null {
 
 /** Basis points as the percentage typed in the field: 150 → "1,5". */
 export function percentText(bp: number): string {
-  return (bp / 100).toLocaleString('it-IT', { maximumFractionDigits: 2, useGrouping: false })
+  return (bp / 100).toLocaleString(ui.format.locale, { maximumFractionDigits: 2, useGrouping: false })
 }
 
 function amountText(cents: number): string {
@@ -40,7 +40,7 @@ function amountText(cents: number): string {
 }
 
 /** The active accounts; with all (archived included), also the archived one
- * already chosen, so editing on an archived account keeps it. */
+ * already chosen, so editing on an archived account keeps ui. */
 export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
   id: string
   value: string
@@ -155,7 +155,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (kind === 'expense' && splitting) {
       const r = splitParts(abs, parts)
       if (!r.ok) {
-        setLocal({ split: it.form.splitNotReady })
+        setLocal({ split: ui.form.splitNotReady })
         throw new ApiError(422, 'validation_failed', '')
       }
       const body = {
@@ -199,17 +199,17 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     const ok = await ask(
       tr
         ? {
-            title: it.confirm.transfer,
-            body: it.confirm.transferBody(accountName(allAccounts, tr.from_account_id), accountName(allAccounts, tr.to_account_id), formatCents(tr.amount), day),
+            title: ui.confirm.transfer,
+            body: ui.confirm.transferBody(accountName(allAccounts, tr.from_account_id), accountName(allAccounts, tr.to_account_id), formatCents(tr.amount), day),
           }
         : {
-            title: it.confirm.movement,
+            title: ui.confirm.movement,
             body: [
               sp
-                ? it.confirm.movementBody(sp.merchant_name || sp.description || it.tx.split, formatCents(sp.amount), day, accountName(allAccounts, sp.account_id))
-                : it.confirm.movementBody(tx!.merchant_name || tx!.description || it.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
-              sp ? it.form.splitDeletesParts : '',
-              tx!.cashback_transaction_id ? it.confirm.withCashback : '',
+                ? ui.confirm.movementBody(sp.merchant_name || sp.description || ui.tx.split, formatCents(sp.amount), day, accountName(allAccounts, sp.account_id))
+                : ui.confirm.movementBody(tx!.merchant_name || tx!.description || ui.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
+              sp ? ui.form.splitDeletesParts : '',
+              tx!.cashback_transaction_id ? ui.confirm.withCashback : '',
             ].join(' '),
           },
     )
@@ -261,7 +261,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'event_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
-  const title = kind === 'transfer' && tr ? it.form.transfer : editing ? it.form.editTransaction : it.form.newTransaction
+  const title = kind === 'transfer' && tr ? ui.form.transfer : editing ? ui.form.editTransaction : ui.form.newTransaction
   const icon = !editing ? (
       <span className="ic" style={{ '--c': '#64748b' } as CSSProperties}>
         <Plus />
@@ -289,13 +289,13 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 onClick={confirmRemove}
               >
                 <Trash2 />
-                {it.actions.delete}
+                {ui.actions.delete}
               </button>
             ) : (
-              <span className="panel-hint">{kind === 'expense' ? it.form.hintExpense : kind === 'income' ? it.form.hintIncome : ''}</span>
+              <span className="panel-hint">{kind === 'expense' ? ui.form.hintExpense : kind === 'income' ? ui.form.hintIncome : ''}</span>
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {editing ? it.actions.saveChanges : kind === 'transfer' ? it.actions.save : it.form.saveTransaction}
+              {editing ? ui.actions.saveChanges : kind === 'transfer' ? ui.actions.save : ui.form.saveTransaction}
             </button>
           </>
         }
@@ -307,7 +307,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               .map((k) => (
                 <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>
                   {k === 'expense' ? <Minus /> : k === 'income' ? <Plus /> : <ArrowLeftRight />}
-                  {k === 'expense' ? it.form.expense : k === 'income' ? it.form.income : it.form.transfer}
+                  {k === 'expense' ? ui.form.expense : k === 'income' ? ui.form.income : ui.form.transfer}
                 </button>
               ))}
           </div>
@@ -316,58 +316,58 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
 
         {kind === 'transfer' ? (
           <>
-            <Field label={it.form.from} htmlFor="tp-from" error={fieldErr('from_account_id') ?? local.account}>
+            <Field label={ui.form.from} htmlFor="tp-from" error={fieldErr('from_account_id') ?? local.account}>
               <AccountSelect id="tp-from" value={account} onChange={setAccount} accounts={accounts} all={allAccounts} exclude={to} />
             </Field>
             <div className="swap" aria-hidden>
               <ArrowDown />
             </div>
-            <Field label={it.form.to} htmlFor="tp-to" error={fieldErr('to_account_id') ?? local.to}>
+            <Field label={ui.form.to} htmlFor="tp-to" error={fieldErr('to_account_id') ?? local.to}>
               <AccountSelect id="tp-to" value={to} onChange={setTo} accounts={accounts} all={allAccounts} exclude={account} />
             </Field>
             <div className="row2">
-              <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
+              <Field label={ui.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
                 <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
               </Field>
-              <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
+              <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
             <div className="row2">
-              <Field label={it.form.fee} htmlFor="tp-fee" error={fieldErr('fee')}>
+              <Field label={ui.form.fee} htmlFor="tp-fee" error={fieldErr('fee')}>
                 <input id="tp-fee" className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0,00" />
               </Field>
-              <Field label={it.form.paidBy} htmlFor="tp-payer" error={fieldErr('fee_account_id')}>
+              <Field label={ui.form.paidBy} htmlFor="tp-payer" error={fieldErr('fee_account_id')}>
                 <select id="tp-payer" className="input" value={payer} onChange={(e) => setPayer(e.target.value as 'from' | 'to')}>
-                  <option value="from">{fromAcc?.name ?? it.form.from}</option>
-                  <option value="to">{toAcc?.name ?? it.form.to}</option>
+                  <option value="from">{fromAcc?.name ?? ui.form.from}</option>
+                  <option value="to">{toAcc?.name ?? ui.form.to}</option>
                 </select>
               </Field>
             </div>
             {bothInvest && (
-              <Field label={it.form.feeCostOf} htmlFor="tp-cost" error={fieldErr('fee_cost_account_id')}>
+              <Field label={ui.form.feeCostOf} htmlFor="tp-cost" error={fieldErr('fee_cost_account_id')}>
                 <select id="tp-cost" className="input" value={costOf} onChange={(e) => setCostOf(e.target.value as 'from' | 'to')}>
                   <option value="to">{toAcc?.name}</option>
                   <option value="from">{fromAcc?.name}</option>
                 </select>
               </Field>
             )}
-            <Field label={it.form.note} htmlFor="tp-note" error={fieldErr('note')}>
+            <Field label={ui.form.note} htmlFor="tp-note" error={fieldErr('note')}>
               <input id="tp-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
-            <div className="note-box">{it.form.transferHelp}</div>
+            <div className="note-box">{ui.form.transferHelp}</div>
           </>
         ) : (
           <>
-            <Field label={it.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
+            <Field label={ui.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
               <input id="tp-amount" className="input num big-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
                 placeholder="0,00 €" autoFocus={!editing} />
             </Field>
             <div className="row2">
-              <Field label={it.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
+              <Field label={ui.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
                 <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={sp ? accounts.filter((a) => a.kind === 'cash') : accounts} all={allAccounts} />
               </Field>
-              <Field label={it.form.date} htmlFor="tp-date" error={fieldErr('date')}>
+              <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
@@ -375,21 +375,21 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               <label className="toggle-row capital-row">
                 <input type="checkbox" role="switch" className="switch" checked={capital} onChange={(e) => setCapital(e.target.checked)} />
                 <span>
-                  <b>{kind === 'expense' ? it.form.capitalOut : it.form.capitalIn}</b>
-                  <small className="muted">{kind === 'expense' ? it.form.capitalOutHelp : it.form.capitalInHelp}</small>
+                  <b>{kind === 'expense' ? ui.form.capitalOut : ui.form.capitalIn}</b>
+                  <small className="muted">{kind === 'expense' ? ui.form.capitalOutHelp : ui.form.capitalInHelp}</small>
                   {fieldErr('capital_flow') && <span className="field-error">{fieldErr('capital_flow')}</span>}
                 </span>
               </label>
             )}
-            <Field label={it.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
+            <Field label={ui.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
               <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
             </Field>
             {canSplit && (
               <label className="toggle-row">
                 <input type="checkbox" role="switch" className="switch" checked={splitting} disabled={!!sp} onChange={(e) => setSplitting(e.target.checked)} />
                 <span>
-                  <b>{it.form.split}</b>
-                  <small className="muted">{it.form.splitHelp}</small>
+                  <b>{ui.form.split}</b>
+                  <small className="muted">{ui.form.splitHelp}</small>
                 </span>
               </label>
             )}
@@ -398,9 +398,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 {parts.map((p, i) => (
                   <div key={i} className="split-part">
                     <CategoryInput id={`tp-part-${i}`} value={p.category} onChange={(v) => setPart(i, { category: v })} categories={categories} required />
-                    <input className="input num" inputMode="decimal" aria-label={it.form.amount} placeholder="0,00" value={p.amount}
+                    <input className="input num" inputMode="decimal" aria-label={ui.form.amount} placeholder="0,00" value={p.amount}
                       onChange={(e) => setPart(i, { amount: e.target.value })} />
-                    <button type="button" className="icon-btn" aria-label={it.form.removePart} disabled={parts.length <= 2}
+                    <button type="button" className="icon-btn" aria-label={ui.form.removePart} disabled={parts.length <= 2}
                       onClick={() => setParts(parts.filter((_, j) => j !== i))}>
                       <X />
                     </button>
@@ -408,17 +408,17 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 ))}
                 <button type="button" className="split-add" onClick={() => setParts([...parts, { category: '', amount: splitLeft > 0 ? formatCents(splitLeft) : '' }])}>
                   <Plus />
-                  {it.form.addPart}
+                  {ui.form.addPart}
                 </button>
                 <div className={`split-left ${splitLeft === 0 ? 'up' : 'down'}`}>
-                  <span className="muted">{it.form.toAssign}</span>
-                  <span className="num">{splitLeft === 0 ? it.form.allAssigned : formatCents(splitLeft)}</span>
+                  <span className="muted">{ui.form.toAssign}</span>
+                  <span className="num">{splitLeft === 0 ? ui.form.allAssigned : formatCents(splitLeft)}</span>
                 </div>
                 {local.split && <span className="field-error">{local.split}</span>}
               </div>
             ) : (
               <>
-              <Field label={it.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
+              <Field label={ui.form.category} htmlFor="tp-cat" error={fieldErr('category_id')}>
                 <CategoryInput
                   id="tp-cat"
                   value={category}
@@ -431,9 +431,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 />
               </Field>
               {isCost && (
-                <Field label={it.form.costOf} htmlFor="tp-costof" error={fieldErr('fee_cost_account_id') ?? local.feeCost}>
+                <Field label={ui.form.costOf} htmlFor="tp-costof" error={fieldErr('fee_cost_account_id') ?? local.feeCost}>
                   <AccountSelect id="tp-costof" value={feeCost} onChange={setFeeCost} accounts={investments} all={allAccounts} />
-                  <small className="muted field-help">{it.form.costOfHelp}</small>
+                  <small className="muted field-help">{ui.form.costOfHelp}</small>
                 </Field>
               )}
               {canCashback && (
@@ -441,28 +441,28 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                   <label className="toggle-row">
                     <input type="checkbox" role="switch" className="switch" checked={cashbackOn} onChange={(e) => toggleCashback(e.target.checked)} />
                     <span>
-                      <b>{it.form.cashback}</b>
-                      <small className="muted">{it.form.cashbackHelp}</small>
+                      <b>{ui.form.cashback}</b>
+                      <small className="muted">{ui.form.cashbackHelp}</small>
                     </span>
                   </label>
                   {cashbackOn && (
                     <div className="cashback-box">
                       <div className="row2">
-                        <Field label={it.form.cashbackPct} htmlFor="tp-cbpct" error={fieldErr('cashback_bp') ?? local.cashbackPct}>
+                        <Field label={ui.form.cashbackPct} htmlFor="tp-cbpct" error={fieldErr('cashback_bp') ?? local.cashbackPct}>
                           <span className="pct-input">
                             <input id="tp-cbpct" className="input num" inputMode="decimal" value={cashbackPct} onChange={(e) => setCashbackPct(e.target.value)}
                               placeholder="1,0" />
                             <span className="muted">%</span>
                           </span>
                         </Field>
-                        <Field label={it.form.cashbackTo} htmlFor="tp-cbto" error={fieldErr('cashback_account_id') ?? local.cashbackTo}>
+                        <Field label={ui.form.cashbackTo} htmlFor="tp-cbto" error={fieldErr('cashback_account_id') ?? local.cashbackTo}>
                           <AccountSelect id="tp-cbto" value={cashbackTo} onChange={setCashbackTo} accounts={accounts} all={allAccounts} />
                         </Field>
                       </div>
                       {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (
                         <p className="cashback-result">
-                          {it.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {it.form.cashbackOn(cashbackDest.name)}
-                          {cashbackDest.kind === 'investment' && <span className="tag capital">{it.tx.capitalIn}</span>}
+                          {ui.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {ui.form.cashbackOn(cashbackDest.name)}
+                          {cashbackDest.kind === 'investment' && <span className="tag capital">{ui.tx.capitalIn}</span>}
                         </p>
                       )}
                     </div>
@@ -472,9 +472,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               </>
             )}
             {cashAccount && !isCost && (events.length > 0 || event) && (
-              <Field label={it.events.field} htmlFor="tp-event" error={fieldErr('event_id')}>
+              <Field label={ui.events.field} htmlFor="tp-event" error={fieldErr('event_id')}>
                 <select id="tp-event" className="input" value={event} onChange={(e) => setEvent(e.target.value)}>
-                  <option value="">{it.events.noEvent}</option>
+                  <option value="">{ui.events.noEvent}</option>
                   {events
                     .filter((e) => !e.archived || e.id === event)
                     .map((e) => (
@@ -485,11 +485,11 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 </select>
               </Field>
             )}
-            <Field label={it.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
+            <Field label={ui.form.description} htmlFor="tp-desc" error={fieldErr('description')}>
               <input id="tp-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
-            <Field label={it.form.note} htmlFor="tp-note" error={fieldErr('note')}>
-              <textarea id="tp-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={it.form.optional} />
+            <Field label={ui.form.note} htmlFor="tp-note" error={fieldErr('note')}>
+              <textarea id="tp-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={ui.form.optional} />
             </Field>
           </>
         )}

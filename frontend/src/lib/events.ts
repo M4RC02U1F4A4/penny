@@ -1,11 +1,10 @@
 // What the event cards and page compute from the API's figures (issue #136).
-import { it } from '../i18n/it'
-import { MONTHS, daysBetween, parse } from './dates'
+import { ui } from '../i18n'
+import { daysBetween, formatDayMonthLong, parse } from './dates'
 
 /** "20 novembre", with the year when it is not this one's. */
 function day(date: string, thisYear: number): string {
-  const { y, m, d } = parse(date)
-  return `${d} ${MONTHS[m - 1]}${y !== thisYear ? ` ${y}` : ''}`
+  return formatDayMonthLong(date, thisYear)
 }
 
 /** "3 – 10 luglio 2027 · tra 197 giorni", "dal 20 novembre · in corso". */
@@ -18,10 +17,10 @@ export function eventWhen(e: { start: string | null; end: string | null; state: 
     // The start carries no year when it shares the end's; within one month, only its day.
     const from = s.y === t.y && s.m === t.m ? String(s.d) : day(e.start, s.y === t.y ? s.y : year)
     when = `${from} – ${day(e.end, year)}`
-  } else if (e.start) when = it.events.since(day(e.start, year))
-  else if (e.end) when = it.events.until(day(e.end, year))
-  else when = it.events.noDates
-  const state = e.state === 'upcoming' && e.start ? it.events.inDays(daysBetween(today, e.start)) : it.events.state[e.state]
+  } else if (e.start) when = ui.events.since(day(e.start, year))
+  else if (e.end) when = ui.events.until(day(e.end, year))
+  else when = ui.events.noDates
+  const state = e.state === 'upcoming' && e.start ? ui.events.inDays(daysBetween(today, e.start)) : ui.events.state[e.state]
   return `${when} · ${state}`
 }
 

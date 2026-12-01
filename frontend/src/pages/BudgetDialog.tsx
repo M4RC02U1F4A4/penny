@@ -6,9 +6,9 @@ import type { Budget, BudgetInput, BudgetStatus } from '../api/types'
 import { CategoryInput, categoryLabel } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { Modal } from '../components/Modal'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import { nextPeriodStart, periodStartOf, withAmount, type Amount, type BudgetPeriod } from '../lib/budgets'
-import { MONTHS, parse, shortMonth, today } from '../lib/dates'
+import { formatMonthYear, parse, shortMonth, today } from '../lib/dates'
 import { BudgetHistoryChart, BudgetSuggestionBox } from './BudgetInsights'
 import { formatCents, parseEuro } from '../lib/money'
 
@@ -19,7 +19,7 @@ export function periodName(period: string, start: string): string {
   const { y, m } = parse(start)
   if (period === 'year') return String(y)
   if (period === 'quarter') return `${shortMonth(start)}–${shortMonth(`${y}-${String(m + 2).padStart(2, '0')}-01`)} ${y}`
-  return `${MONTHS[m - 1]} ${y}`
+  return formatMonthYear(start)
 }
 
 /** The amount in force for the period starting at from. */
@@ -78,7 +78,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
   return (
     <form onSubmit={submit} noValidate>
       <Modal
-        title={budget ? it.budget.editTitle : it.budget.newTitle}
+        title={budget ? ui.budget.editTitle : ui.budget.newTitle}
         icon={<Target className="modal-ic" />}
         onClose={onClose}
         width={420}
@@ -88,25 +88,25 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
               <>
                 <button type="button" className="btn danger note-left"
                   onClick={async () =>
-                    (await ask({ title: it.budget.confirmDelete(name), body: it.budget.confirmDeleteBody })) &&
+                    (await ask({ title: ui.budget.confirmDelete(name), body: ui.budget.confirmDeleteBody })) &&
                     remove.mutate(undefined, { onSuccess: onClose, onError: fail })
                   }>
                   <Trash2 />
-                  {it.actions.delete}
+                  {ui.actions.delete}
                 </button>
                 <button type="button" className="btn" onClick={() => archive(!budget.archived)}>
                   {budget.archived ? <ArchiveRestore /> : <Archive />}
-                  {budget.archived ? it.budget.reactivate : it.budget.archive}
+                  {budget.archived ? ui.budget.reactivate : ui.budget.archive}
                 </button>
               </>
             )}
             {!budget && (
               <button type="button" className="btn" onClick={onClose}>
-                {it.actions.cancel}
+                {ui.actions.cancel}
               </button>
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {budget ? it.actions.save : it.budget.create}
+              {budget ? ui.actions.save : ui.budget.create}
             </button>
           </>
         }
@@ -116,27 +116,27 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         {budget ? (
           <div className="row2">
             <div className="field">
-              <span className="label">{it.budget.category}</span>
+              <span className="label">{ui.budget.category}</span>
               <div className="input ro">{name}<Lock /></div>
             </div>
             <div className="field">
-              <span className="label">{it.budget.period}</span>
-              <div className="input ro">{it.budget.periods[budget.period]![0]}<Lock /></div>
+              <span className="label">{ui.budget.period}</span>
+              <div className="input ro">{ui.budget.periods[budget.period]![0]}<Lock /></div>
             </div>
           </div>
         ) : (
           <>
             <div className="field">
-              <label htmlFor="b-cat">{it.budget.category}</label>
+              <label htmlFor="b-cat">{ui.budget.category}</label>
               <CategoryInput id="b-cat" value={category} onChange={setCategory} categories={ordinary} required />
               {err('category_id') && <span className="field-error">{err('category_id')}</span>}
             </div>
             <div className="field">
-              <span className="label">{it.budget.period}</span>
+              <span className="label">{ui.budget.period}</span>
               <div className="bud-periods">
                 {PERIODS.map((p) => (
                   <button type="button" key={p} className="tile" aria-pressed={p === period} onClick={() => setPeriod(p)}>
-                    <span>{it.budget.periods[p]![0]}<small>{it.budget.periods[p]![1]}</small></span>
+                    <span>{ui.budget.periods[p]![0]}<small>{ui.budget.periods[p]![1]}</small></span>
                   </button>
                 ))}
               </div>
@@ -146,25 +146,25 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         )}
         {budget ? (
           <div className="field">
-            <label htmlFor="b-amount">{budget.period === 'custom' ? it.budget.amountPer.custom : it.budget.newAmount(periodName(budget.period, next))}</label>
+            <label htmlFor="b-amount">{budget.period === 'custom' ? ui.budget.amountPer.custom : ui.budget.newAmount(periodName(budget.period, next))}</label>
             <input id="b-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
             {err('amounts') && <span className="field-error">{err('amounts')}</span>}
           </div>
         ) : (
           <div className="row2">
             <div className="field">
-              <label htmlFor="b-amount">{it.budget.amountPer[period]}</label>
+              <label htmlFor="b-amount">{ui.budget.amountPer[period]}</label>
               <input id="b-amount" className="input num" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
               {err('amounts') && <span className="field-error">{err('amounts')}</span>}
             </div>
             {period === 'custom' ? (
               <div className="field">
-                <label htmlFor="b-from">{it.budget.fromPeriod.custom}</label>
+                <label htmlFor="b-from">{ui.budget.fromPeriod.custom}</label>
                 <input id="b-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
               </div>
             ) : (
               <div className="field">
-                <label htmlFor="b-start">{it.budget.fromPeriod[period]}</label>
+                <label htmlFor="b-start">{ui.budget.fromPeriod[period]}</label>
                 <input id="b-start" type="month" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
                 {err('start') && <span className="field-error">{err('start')}</span>}
               </div>
@@ -173,7 +173,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         )}
         {!budget && period === 'custom' && (
           <div className="field">
-            <label htmlFor="b-to">{it.budget.to}</label>
+            <label htmlFor="b-to">{ui.budget.to}</label>
             <input id="b-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
             {err('end') && <span className="field-error">{err('end')}</span>}
           </div>
@@ -184,7 +184,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
               .filter((a, i, all) => i === 0 || a.amount !== all[i - 1]!.amount || a.reset_carry)
               .map((a) => (
                 <div key={a.from}>
-                  <span>{it.budget.since(periodName(budget.period, a.from))}</span>
+                  <span>{ui.budget.since(periodName(budget.period, a.from))}</span>
                   <span className="num">{formatCents(a.amount)}</span>
                 </div>
               ))}
@@ -194,26 +194,26 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
           <label className="toggle-row bud-carry">
             <input type="checkbox" role="switch" className="switch" checked={carry} onChange={(e) => setCarry(e.target.checked)} />
             <span>
-              <b>{it.budget.carry}</b>
-              <small className="muted">{it.budget.carryHint}</small>
+              <b>{ui.budget.carry}</b>
+              <small className="muted">{ui.budget.carryHint}</small>
             </span>
           </label>
         )}
         {budget && status && carry && status.carry_in !== 0 && status.status !== 'closed' && (
           <div className={`bud-carry-now ${status.carry_in < 0 ? 'neg' : ''}`}>
             <RotateCcw />
-            <span>{reset ? it.budget.carryReset : it.budget.carryNow(periodName(budget.period, status.from), formatCents(status.carry_in, { sign: true }))}</span>
+            <span>{reset ? ui.budget.carryReset : ui.budget.carryNow(periodName(budget.period, status.from), formatCents(status.carry_in, { sign: true }))}</span>
             {!reset && (
               <button type="button" className="btn" onClick={() => setReset(true)}>
-                {it.budget.resetCarry}
+                {ui.budget.resetCarry}
               </button>
             )}
           </div>
         )}
         {budget ? (
-          <div className="faint small">{it.budget.fixedHint}</div>
+          <div className="faint small">{ui.budget.fixedHint}</div>
         ) : (
-          <div className="note-box">{it.budget.note(name || it.budget.category.toLowerCase())}</div>
+          <div className="note-box">{ui.budget.note(name || ui.budget.category.toLowerCase())}</div>
         )}
       </Modal>
     </form>

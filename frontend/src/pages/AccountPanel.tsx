@@ -6,7 +6,7 @@ import type { Account, AccountInput } from '../api/types'
 import { useConfirm } from '../components/Confirm'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import { today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 
@@ -51,61 +51,61 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   return (
     <form onSubmit={submit} noValidate>
       <Modal
-        title={account ? it.accountPage.editTitle : it.account.newTitle}
+        title={account ? ui.accountPage.editTitle : ui.account.newTitle}
         onClose={onClose}
         footer={
           <>
             {account && (
               <button type="button" className="btn danger note-left"
                 onClick={async () =>
-                  (await ask({ title: it.confirm.account(account.name), body: it.confirm.accountBody })) &&
+                  (await ask({ title: ui.confirm.account(account.name), body: ui.confirm.accountBody })) &&
                   remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })
                 }>
                 <Trash2 />
-                {it.actions.delete}
+                {ui.actions.delete}
               </button>
             )}
             <button type="button" className="btn" onClick={onClose}>
-              {it.actions.cancel}
+              {ui.actions.cancel}
             </button>
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {account ? it.actions.save : it.account.create}
+              {account ? ui.actions.save : ui.account.create}
             </button>
           </>
         }
       >
         {general && <div className="form-error">{general}</div>}
         <div className="field">
-          <label htmlFor="a-name">{it.account.name}</label>
+          <label htmlFor="a-name">{ui.account.name}</label>
           <input id="a-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           {err('name') && <span className="field-error">{err('name')}</span>}
         </div>
         <div className="field">
-          <span className="label">{it.account.kind}</span>
+          <span className="label">{ui.account.kind}</span>
           <div className="seg wide" role="group">
             {(['cash', 'investment'] as const).map((k) => (
               <button type="button" key={k} aria-pressed={k === kind} onClick={() => { setKind(k); setSubtype(SUBTYPES[k][0]!) }}>
-                {it.account.kinds[k]}
+                {ui.account.kinds[k]}
               </button>
             ))}
           </div>
         </div>
         <div className="field">
-          <span className="label">{it.account.subtypeHelp}</span>
+          <span className="label">{ui.account.subtypeHelp}</span>
           <div className="tiles">
             {SUBTYPES[kind].map((s) => (
               <button type="button" key={s} className="tile" aria-pressed={s === subtype} onClick={() => setSubtype(s)}>
                 <span className="ic sq" style={{ '--c': color } as CSSProperties}>
                   <Icon name={ICON[s]!} />
                 </span>
-                {it.account.subtypes[s]}
+                {ui.account.subtypes[s]}
               </button>
             ))}
           </div>
-          <span className="faint small">{kind === 'cash' ? it.account.investHint : it.account.cashHint}</span>
+          <span className="faint small">{kind === 'cash' ? ui.account.investHint : ui.account.cashHint}</span>
         </div>
         <div className="field">
-          <span className="label">{it.account.color}</span>
+          <span className="label">{ui.account.color}</span>
           <div className="swatches">
             {ACCOUNT_COLORS.map((c) => (
               <button type="button" key={c} className="swatch" style={{ '--c': c } as CSSProperties} aria-pressed={c === color} aria-label={c} onClick={() => setColor(c)} />
@@ -114,17 +114,17 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
         </div>
         <div className="row2">
           <div className="field">
-            <label htmlFor="a-open">{it.account.openingDate}</label>
+            <label htmlFor="a-open">{ui.account.openingDate}</label>
             <input id="a-open" type="date" className="input" value={opening} onChange={(e) => setOpening(e.target.value)} />
             {err('opening_date') && <span className="field-error">{err('opening_date')}</span>}
           </div>
           <div className="field">
-            <label htmlFor="a-bal">{it.account.openingBalance}</label>
+            <label htmlFor="a-bal">{ui.account.openingBalance}</label>
             <input id="a-bal" className="input num" inputMode="decimal" placeholder="0,00" value={balance} onChange={(e) => setBalance(e.target.value)} />
             {err('opening_balance') && <span className="field-error">{err('opening_balance')}</span>}
           </div>
         </div>
-        <div className="note-box">{it.account.openingNote}</div>
+        <div className="note-box">{ui.account.openingNote}</div>
       </Modal>
     </form>
   )

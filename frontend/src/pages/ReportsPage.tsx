@@ -6,7 +6,7 @@ import { categoryColor } from '../components/CategoryPill'
 import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState } from '../components/period'
 import { LoadError } from '../components/LoadError'
 import { Sankey, type DrawnNode } from '../components/charts/Sankey'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { csvAmount, csvBlob, toCSV } from '../lib/csv'
 import { downloadFile } from '../lib/download'
 import { formatCents } from '../lib/money'
@@ -29,24 +29,24 @@ export function describeNode(n: SankeyNode, categories: Category[]): { label: st
   }
   switch (n.kind) {
     case 'income_total':
-      return { label: it.reports.nodes.income_total, color: '#0f9d58' }
+      return { label: ui.reports.nodes.income_total, color: '#0f9d58' }
     case 'investments':
-      return { label: it.reports.nodes.investments, color: system('investments', '#0d9488') }
+      return { label: ui.reports.nodes.investments, color: system('investments', '#0d9488') }
     case 'invested':
-      return { label: it.reports.nodes.invested, color: '#0d9488' }
+      return { label: ui.reports.nodes.invested, color: '#0d9488' }
     case 'investment_fees':
-      return { label: it.reports.nodes.investment_fees, color: system('investment_fees', '#b45309') }
+      return { label: ui.reports.nodes.investment_fees, color: system('investment_fees', '#b45309') }
     case 'left_over':
-      return { label: it.reports.nodes.left_over, color: '#10a861' }
+      return { label: ui.reports.nodes.left_over, color: '#10a861' }
     case 'from_savings':
-      return { label: it.reports.nodes.from_savings, color: '#9e9e9e' }
+      return { label: ui.reports.nodes.from_savings, color: '#9e9e9e' }
     case 'from_investments':
-      return { label: it.reports.nodes.from_investments, color: '#0d9488' }
+      return { label: ui.reports.nodes.from_investments, color: '#0d9488' }
   }
-  if (n.leaf === 'uncategorised') return { label: it.reports.nodes.uncategorised, color: '#9e9e9e' }
+  if (n.leaf === 'uncategorised') return { label: ui.reports.nodes.uncategorised, color: '#9e9e9e' }
   if (!cat) return { label: '', color: '#9e9e9e' }
   const color = n.kind === 'income_leaf' ? '#10a861' : categoryColor(cat, categories)
-  if (n.leaf === 'other_of_parent') return { label: it.reports.nodes.other(cat.name), color }
+  if (n.leaf === 'other_of_parent') return { label: ui.reports.nodes.other(cat.name), color }
   return { label: cat.name, color }
 }
 
@@ -62,7 +62,7 @@ export function foldSmallGroups(nodes: DrawnNode[], links: SankeyLink[], share =
   if (small.size < 2) return { nodes, links }
   const value = nodes.filter((n) => small.has(n.id)).reduce((s, n) => s + n.value, 0)
   const leaves = new Set(links.filter((l) => small.has(l.source)).map((l) => l.target))
-  const other: DrawnNode = { id: 'group:small', kind: 'expense_group', category_id: null, parent_id: null, column: 3, value, label: it.reports.nodes.smallGroups, color: '#9e9e9e' }
+  const other: DrawnNode = { id: 'group:small', kind: 'expense_group', category_id: null, parent_id: null, column: 3, value, label: ui.reports.nodes.smallGroups, color: '#9e9e9e' }
   const kept = nodes.filter((n) => !small.has(n.id) && !leaves.has(n.id))
   const at = kept.findIndex((n) => n.column === 3 && n.kind !== 'expense_group')
   kept.splice(at < 0 ? kept.length : at, 0, other)
@@ -95,8 +95,8 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
       <SummaryCards s={s} />
       <div className="card">
         <div className="card-hd">
-          <h2>{it.reports.cashflowOf(label)}</h2>
-          <span className="link">{phone ? it.phone.sankeyHint : it.reports.hover}</span>
+          <h2>{ui.reports.cashflowOf(label)}</h2>
+          <span className="link">{phone ? ui.phone.sankeyHint : ui.reports.hover}</span>
         </div>
         {small && (
           <div className="phone-chips">
@@ -108,7 +108,7 @@ function CashflowView({ data, categories, label }: { data: Cashflow; categories:
           </div>
         )}
         {nodes.length === 0 ? (
-          <div className="empty">{it.overview.nothingYet}</div>
+          <div className="empty">{ui.overview.nothingYet}</div>
         ) : (
           <Sankey nodes={nodes} links={folded.links} height={phone ? 520 : 560} compact={phone} />
         )}
@@ -122,7 +122,7 @@ export function cashflowCSV(data: Cashflow, categories: Category[]): string {
     const n = data.nodes.find((x) => x.id === id)
     return n ? describeNode(n, categories).label : id
   }
-  return toCSV([it.reports.csvHeader, ...data.links.map((l) => [name(l.source), name(l.target), csvAmount(l.value)])])
+  return toCSV([ui.reports.csvHeader, ...data.links.map((l) => [name(l.source), name(l.target), csvAmount(l.value)])])
 }
 
 export function ReportsPage() {
@@ -139,7 +139,7 @@ export function ReportsPage() {
   const label = periodLabel(period)
   return (
     <Page
-      title={it.nav.reports}
+      title={ui.nav.reports}
       actions={
         <>
           <button type="button" className="btn" disabled={tab === 'cashflow' ? !data : !csv}
@@ -148,7 +148,7 @@ export function ReportsPage() {
               if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
             }}>
             <Download />
-            {it.actions.exportCSV}
+            {ui.actions.exportCSV}
           </button>
           <PeriodPicker value={period} onChange={setPeriod} />
         </>
@@ -156,13 +156,13 @@ export function ReportsPage() {
     >
       <div className="rep-tabs">
         <div className="tabs" role="tablist">
-          {(Object.keys(it.reports.tabs) as Tab[]).map((t) => (
+          {(Object.keys(ui.reports.tabs) as Tab[]).map((t) => (
             <button type="button" role="tab" key={t} aria-selected={tab === t} onClick={() => setTab(t)}>
-              {it.reports.tabs[t]}
+              {ui.reports.tabs[t]}
             </button>
           ))}
         </div>
-        <span className="muted small">{tab === 'categories' ? it.reports.netOfRefunds : tab === 'networth' ? '' : it.reports.allAccounts}</span>
+        <span className="muted small">{tab === 'categories' ? ui.reports.netOfRefunds : tab === 'networth' ? '' : ui.reports.allAccounts}</span>
       </div>
       {tab === 'cashflow' &&
         (cashflow.isError ? <LoadError error={cashflow.error} className="card" /> : data && <CashflowView data={data} categories={categories} label={label} />)}

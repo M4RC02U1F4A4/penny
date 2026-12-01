@@ -9,7 +9,7 @@ import { useConfirm } from '../components/Confirm'
 import { LoadError } from '../components/LoadError'
 import { Modal } from '../components/Modal'
 import { avatarColor } from '../components/Shell'
-import { errorText, fieldText, formErrorText, it } from '../i18n/it'
+import { errorText, fieldText, formErrorText, ui } from '../i18n'
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { showError } from '../lib/notice'
@@ -22,9 +22,9 @@ type Section = 'profile' | 'users' | 'api' | 'data' | 'appearance'
 function ago(stamp: string | null | undefined): string | null {
   if (!stamp) return null
   const n = daysBetween(stamp.slice(0, 10), today())
-  if (n <= 0) return it.time.today
-  if (n === 1) return it.time.yesterday
-  return it.time.daysAgo(n)
+  if (n <= 0) return ui.time.today
+  if (n === 1) return ui.time.yesterday
+  return ui.time.daysAgo(n)
 }
 
 function Card({ title, help, action, danger, children, footer }: {
@@ -80,13 +80,13 @@ function ProfileSection({ me }: { me: User }) {
   const [revokeTokens, setRevokeTokens] = useState(true)
   const changePassword = async (e: FormEvent) => {
     e.preventDefault()
-    if (next !== repeat) return setPwMsg({ ok: false, text: it.settings.mismatch })
+    if (next !== repeat) return setPwMsg({ ok: false, text: ui.settings.mismatch })
     try {
       await post('/me/password', { current_password: cur, new_password: next, revoke_tokens: revokeTokens })
       setCur('')
       setNext('')
       setRepeat('')
-      setPwMsg({ ok: true, text: it.settings.passwordChanged })
+      setPwMsg({ ok: true, text: ui.settings.passwordChanged })
     } catch (x) {
       const err = x instanceof ApiError ? x : new ApiError(0, 'fallback', '')
       setPwMsg({ ok: false, text: err.fieldCode('new_password') ? fieldText(err.fieldCode('new_password')) : errorText(err.code) })
@@ -94,7 +94,7 @@ function ProfileSection({ me }: { me: User }) {
   }
   const deleteAccount = async (e: FormEvent) => {
     e.preventDefault()
-    if (!(await ask({ title: it.confirm.me, body: it.confirm.meBody }))) return
+    if (!(await ask({ title: ui.confirm.me, body: ui.confirm.meBody }))) return
     try {
       await api('DELETE', '/me', { password: delPw })
       // /me now answers 401: the login page comes back and the data goes (App).
@@ -107,89 +107,89 @@ function ProfileSection({ me }: { me: User }) {
     <>
       <form onSubmit={saveProfile}>
         <Card
-          title={it.settings.profile}
-          help={it.settings.profileHelp}
+          title={ui.settings.profile}
+          help={ui.settings.profileHelp}
           footer={
             <>
-              <span className="muted small">{profileErr ? errorText(profileErr.code) : saved ? it.settings.saved : it.settings.sessionOnly}</span>
+              <span className="muted small">{profileErr ? errorText(profileErr.code) : saved ? ui.settings.saved : ui.settings.sessionOnly}</span>
               <button type="submit" className="btn dark">
-                {it.settings.saveProfile}
+                {ui.settings.saveProfile}
               </button>
             </>
           }
         >
           <div className="set-body grid2">
             <div className="field">
-              <label htmlFor="p-name">{it.settings.displayName}</label>
+              <label htmlFor="p-name">{ui.settings.displayName}</label>
               <input id="p-name" className="input" value={displayName} onChange={(e) => { setDisplayName(e.target.value); setSaved(false) }} />
             </div>
             <div className="field">
-              <label htmlFor="p-email">{it.settings.email}</label>
+              <label htmlFor="p-email">{ui.settings.email}</label>
               <input id="p-email" className="input" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setSaved(false) }} />
               {profileErr?.fieldCode('email') && <span className="field-error">{fieldText(profileErr.fieldCode('email'))}</span>}
             </div>
             <div className="field">
-              <span className="label">{it.settings.username}</span>
+              <span className="label">{ui.settings.username}</span>
               <span className="input readonly">
                 <Lock />
                 {me.username}
               </span>
-              <span className="faint small">{it.settings.usernameNote}</span>
+              <span className="faint small">{ui.settings.usernameNote}</span>
             </div>
             <div className="field">
-              <span className="label">{it.settings.role}</span>
-              <span className="input readonly">{me.role === 'admin' ? it.settings.admin : it.settings.user}</span>
+              <span className="label">{ui.settings.role}</span>
+              <span className="input readonly">{me.role === 'admin' ? ui.settings.admin : ui.settings.user}</span>
             </div>
           </div>
         </Card>
       </form>
       <form onSubmit={changePassword}>
         <Card
-          title={it.settings.passwordTitle}
-          help={it.settings.passwordHelp}
+          title={ui.settings.passwordTitle}
+          help={ui.settings.passwordHelp}
           footer={
             <>
               <span className={`small ${pwMsg?.ok ? 'up' : 'down'}`}>{pwMsg?.text}</span>
               <button type="submit" className="btn dark">
-                {it.settings.changePassword}
+                {ui.settings.changePassword}
               </button>
             </>
           }
         >
           <div className="set-body grid3">
             <div className="field">
-              <label htmlFor="pw-cur">{it.settings.currentPassword}</label>
+              <label htmlFor="pw-cur">{ui.settings.currentPassword}</label>
               <input id="pw-cur" className="input" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="pw-new">{it.settings.newPassword}</label>
-              <input id="pw-new" className="input" type="password" autoComplete="new-password" placeholder={it.login.minLength} value={next} onChange={(e) => setNext(e.target.value)} />
+              <label htmlFor="pw-new">{ui.settings.newPassword}</label>
+              <input id="pw-new" className="input" type="password" autoComplete="new-password" placeholder={ui.login.minLength} value={next} onChange={(e) => setNext(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="pw-rep">{it.settings.repeatPassword}</label>
-              <input id="pw-rep" className="input" type="password" autoComplete="new-password" placeholder={it.login.minLength} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+              <label htmlFor="pw-rep">{ui.settings.repeatPassword}</label>
+              <input id="pw-rep" className="input" type="password" autoComplete="new-password" placeholder={ui.login.minLength} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
             </div>
           </div>
           <label className="check-row">
             <input type="checkbox" checked={revokeTokens} onChange={(e) => setRevokeTokens(e.target.checked)} />
             <span>
-              {it.settings.revokeTokens}
-              <small>{it.settings.revokeTokensHelp}</small>
+              {ui.settings.revokeTokens}
+              <small>{ui.settings.revokeTokensHelp}</small>
             </span>
           </label>
         </Card>
       </form>
       <form onSubmit={deleteAccount}>
-        <Card title={it.settings.deleteTitle} help={it.settings.deleteHelp} danger>
+        <Card title={ui.settings.deleteTitle} help={ui.settings.deleteHelp} danger>
           <div className="set-body del-row">
             <div className="field">
-              <label htmlFor="del-pw">{it.settings.deleteConfirm}</label>
-              <input id="del-pw" className="input" type="password" autoComplete="current-password" placeholder={it.settings.password} value={delPw} onChange={(e) => setDelPw(e.target.value)} />
+              <label htmlFor="del-pw">{ui.settings.deleteConfirm}</label>
+              <input id="del-pw" className="input" type="password" autoComplete="current-password" placeholder={ui.settings.password} value={delPw} onChange={(e) => setDelPw(e.target.value)} />
               {delErr && <span className="field-error">{delErr}</span>}
             </div>
             <button type="submit" className="btn solid-danger" disabled={!delPw}>
               <Trash2 />
-              {it.settings.deleteButton}
+              {ui.settings.deleteButton}
             </button>
           </div>
         </Card>
@@ -220,26 +220,26 @@ function ResetCodeDialog({ u, code, onClose }: { u: User; code: string; onClose:
   }
   return (
     <Modal
-      title={it.settings.resetTitle(name)}
+      title={ui.settings.resetTitle(name)}
       icon={<KeyRound />}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="btn" onClick={copy}>
             <Copy />
-            {copied ? it.actions.copied : it.settings.copyCode}
+            {copied ? ui.actions.copied : ui.settings.copyCode}
           </button>
           <button type="button" className="btn dark" onClick={onClose}>
-            {it.settings.done}
+            {ui.settings.done}
           </button>
         </>
       }
     >
-      <p className="muted small">{it.settings.resetHelp(name)}</p>
+      <p className="muted small">{ui.settings.resetHelp(name)}</p>
       <div className="reset-code" ref={ref}>
         {code}
       </div>
-      <div className="note-box">{it.settings.resetNote(name)}</div>
+      <div className="note-box">{ui.settings.resetNote(name)}</div>
     </Modal>
   )
 }
@@ -266,23 +266,23 @@ function UserRow({ u, me }: { u: User; me: User }) {
       <div className="set-main">
         <b>{name}</b>
         <small>
-          {u.email || u.username} · {u.id === me.id ? it.settings.you : u.last_login_at ? it.settings.lastLogin(ago(u.last_login_at)!) : it.settings.neverLogged}
+          {u.email || u.username} · {u.id === me.id ? ui.settings.you : u.last_login_at ? ui.settings.lastLogin(ago(u.last_login_at)!) : ui.settings.neverLogged}
         </small>
         {err && <small className="down">{err}</small>}
       </div>
       {u.id !== me.id && (
-        <button type="button" className="btn" onClick={newCode} title={it.settings.resetPassword}>
+        <button type="button" className="btn" onClick={newCode} title={ui.settings.resetPassword}>
           <KeyRound />
-          <span className="d-only">{it.settings.resetPassword}</span>
+          <span className="d-only">{ui.settings.resetPassword}</span>
         </button>
       )}
       {code && <ResetCodeDialog u={u} code={code} onClose={() => setCode(null)} />}
       {u.id === me.id ? (
-        <span className="btn">{it.settings.admin}</span>
+        <span className="btn">{ui.settings.admin}</span>
       ) : (
         <select
           className="btn"
-          aria-label={it.settings.role}
+          aria-label={ui.settings.role}
           value={u.disabled ? 'disabled' : u.role}
           onChange={(e) => {
             const v = e.target.value
@@ -290,9 +290,9 @@ function UserRow({ u, me }: { u: User; me: User }) {
             update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v as User['role'], disabled: false }) }, { onError: (x) => setErr(errorText(x instanceof ApiError ? x.code : undefined)) })
           }}
         >
-          <option value="admin">{it.settings.admin}</option>
-          <option value="user">{it.settings.user}</option>
-          <option value="disabled">{it.settings.disabled}</option>
+          <option value="admin">{ui.settings.admin}</option>
+          <option value="user">{ui.settings.user}</option>
+          <option value="disabled">{ui.settings.disabled}</option>
         </select>
       )}
     </div>
@@ -318,16 +318,16 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={submit} noValidate>
       <Modal
-        title={it.settings.newUser}
+        title={ui.settings.newUser}
         icon={<UserIcon />}
         onClose={onClose}
         footer={
           <>
             <button type="button" className="btn" onClick={onClose}>
-              {it.actions.cancel}
+              {ui.actions.cancel}
             </button>
             <button type="submit" className="btn dark" disabled={create.isPending}>
-              {it.settings.createUser}
+              {ui.settings.createUser}
             </button>
           </>
         }
@@ -335,35 +335,35 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
         {formErrorText(error, ['username', 'email', 'password']) && <div className="form-error">{formErrorText(error, ['username', 'email', 'password'])}</div>}
         <div className="row2">
           <div className="field">
-            <label htmlFor="u-name">{it.settings.username}</label>
+            <label htmlFor="u-name">{ui.settings.username}</label>
             <input id="u-name" className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
             {err('username') && <span className="field-error">{err('username')}</span>}
           </div>
           <div className="field">
-            <label htmlFor="u-display">{it.settings.displayName}</label>
+            <label htmlFor="u-display">{ui.settings.displayName}</label>
             <input id="u-display" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </div>
         </div>
         <div className="field">
-          <label htmlFor="u-email">{it.settings.email}</label>
+          <label htmlFor="u-email">{ui.settings.email}</label>
           <input id="u-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           {err('email') && <span className="field-error">{err('email')}</span>}
         </div>
         <div className="row2">
           <div className="field">
-            <label htmlFor="u-pw">{it.settings.tempPassword}</label>
+            <label htmlFor="u-pw">{ui.settings.tempPassword}</label>
             <input id="u-pw" className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             {err('password') && <span className="field-error">{err('password')}</span>}
           </div>
           <div className="field">
-            <label htmlFor="u-role">{it.settings.role}</label>
+            <label htmlFor="u-role">{ui.settings.role}</label>
             <select id="u-role" className="input" value={role} onChange={(e) => setRole(e.target.value as User['role'])}>
-              <option value="user">{it.settings.user}</option>
-              <option value="admin">{it.settings.admin}</option>
+              <option value="user">{ui.settings.user}</option>
+              <option value="admin">{ui.settings.admin}</option>
             </select>
           </div>
         </div>
-        <p className="muted small">{it.settings.newUserNote}</p>
+        <p className="muted small">{ui.settings.newUserNote}</p>
       </Modal>
     </form>
   )
@@ -377,12 +377,12 @@ function UsersCard({ me }: { me: User }) {
   const [adding, setAdding] = useState(false)
   return (
     <Card
-      title={it.settings.usersTitle}
-      help={it.settings.usersHelp}
+      title={ui.settings.usersTitle}
+      help={ui.settings.usersHelp}
       action={
         <button type="button" className="btn dark" onClick={() => setAdding(true)}>
           <Plus />
-          {it.settings.newUser}
+          {ui.settings.newUser}
         </button>
       }
     >
@@ -392,10 +392,10 @@ function UsersCard({ me }: { me: User }) {
         <UserRow key={u.id} u={u} me={me} />
       ))}
       <div className="set-row tinted">
-        <span className="muted set-main">{it.settings.registration}</span>
-        <select className="btn" value={reg?.open ? 'on' : 'off'} onChange={(e) => setReg.mutate(e.target.value === 'on')} aria-label={it.settings.registration}>
-          <option value="off">{it.settings.regOff}</option>
-          <option value="on">{it.settings.regOn}</option>
+        <span className="muted set-main">{ui.settings.registration}</span>
+        <select className="btn" value={reg?.open ? 'on' : 'off'} onChange={(e) => setReg.mutate(e.target.value === 'on')} aria-label={ui.settings.registration}>
+          <option value="off">{ui.settings.regOff}</option>
+          <option value="on">{ui.settings.regOn}</option>
         </select>
       </div>
     </Card>
@@ -409,22 +409,22 @@ function TokenDialog({ token, onClose }: { token: Token & { token: string }; onC
   const code = useRef<HTMLElement>(null)
   return (
     <Modal
-      title={it.settings.tokenCreated}
+      title={ui.settings.tokenCreated}
       icon={<KeyRound />}
       onClose={onClose}
       footer={
         <button type="button" className="btn dark" onClick={onClose}>
-          {it.settings.done}
+          {ui.settings.done}
         </button>
       }
     >
       <div className="kv">
-        <span>{it.settings.tokenName}</span>
+        <span>{ui.settings.tokenName}</span>
         <b>{token.name}</b>
       </div>
       <div className="kv">
-        <span>{it.settings.tokenScopeLabel}</span>
-        <b className={token.scope === 'read-write' ? 'blue-text' : ''}>{token.scope === 'read-write' ? it.settings.readWrite : it.settings.readOnly}</b>
+        <span>{ui.settings.tokenScopeLabel}</span>
+        <b className={token.scope === 'read-write' ? 'blue-text' : ''}>{token.scope === 'read-write' ? ui.settings.readWrite : ui.settings.readOnly}</b>
       </div>
       <div className="token-box">
         <code ref={code}>{token.token}</code>
@@ -445,16 +445,16 @@ function TokenDialog({ token, onClose }: { token: Token & { token: string }; onC
           }}
         >
           <Copy />
-          {copied ? it.actions.copied : it.actions.copy}
+          {copied ? ui.actions.copied : ui.actions.copy}
         </button>
       </div>
       <div className="warn">
         <TriangleAlert />
-        {it.settings.tokenShownOnce}
+        {ui.settings.tokenShownOnce}
       </div>
       <p className="muted small">
-        {it.settings.tokenUsage} <code className="hint">Authorization: Bearer pny_…</code>
-        {it.settings.tokenUsage2}
+        {ui.settings.tokenUsage} <code className="hint">Authorization: Bearer pny_…</code>
+        {ui.settings.tokenUsage2}
       </p>
     </Modal>
   )
@@ -476,29 +476,29 @@ function ApiCard() {
   }
   return (
     <Card
-      title={it.settings.api}
+      title={ui.settings.api}
       help={
         <>
-          {it.settings.apiHelp} <Link to="/impostazioni/api" className="link-blue">{it.settings.apiDocs}</Link>
+          {ui.settings.apiHelp} <Link to="/impostazioni/api" className="link-blue">{ui.settings.apiDocs}</Link>
         </>
       }
       action={
         <button type="button" className="btn" onClick={() => setAdding(!adding)}>
           <Plus />
-          {it.settings.newToken}
+          {ui.settings.newToken}
         </button>
       }
     >
       {shown && <TokenDialog token={shown} onClose={() => setShown(null)} />}
       {adding && (
         <form className="set-form" onSubmit={submit}>
-          <input className="input" placeholder={it.settings.tokenName} value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
-          <select className="input" value={scope} onChange={(e) => setScope(e.target.value as Token['scope'])} aria-label={it.settings.tokenScope}>
-            <option value="read">{it.settings.readOnly}</option>
-            <option value="read-write">{it.settings.readWrite}</option>
+          <input className="input" placeholder={ui.settings.tokenName} value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+          <select className="input" value={scope} onChange={(e) => setScope(e.target.value as Token['scope'])} aria-label={ui.settings.tokenScope}>
+            <option value="read">{ui.settings.readOnly}</option>
+            <option value="read-write">{ui.settings.readWrite}</option>
           </select>
           <button type="submit" className="btn dark" disabled={create.isPending || !name.trim()}>
-            {it.actions.save}
+            {ui.actions.save}
           </button>
         </form>
       )}
@@ -509,15 +509,15 @@ function ApiCard() {
           <div className="set-main">
             <b>{t.name}</b>
             <small>
-              {it.settings.created(formatDayMonth(t.created_at.slice(0, 10), Number(today().slice(0, 4))))} · {t.last_used_at ? it.settings.used(ago(t.last_used_at)!) : it.settings.neverUsed}
+              {ui.settings.created(formatDayMonth(t.created_at.slice(0, 10), Number(today().slice(0, 4))))} · {t.last_used_at ? ui.settings.used(ago(t.last_used_at)!) : ui.settings.neverUsed}
             </small>
           </div>
           <code className="hint">{t.hint}</code>
-          <span className={`tag ${t.scope === 'read-write' ? 'blue' : ''}`}>{t.scope === 'read-write' ? it.settings.readWrite : it.settings.readOnly}</span>
+          <span className={`tag ${t.scope === 'read-write' ? 'blue' : ''}`}>{t.scope === 'read-write' ? ui.settings.readWrite : ui.settings.readOnly}</span>
           <button type="button" className="btn ghost" onClick={async () =>
-              (await ask({ title: it.confirm.token(t.name), body: it.confirm.tokenBody, action: it.settings.revoke, icon: 'revoke' })) && revoke.mutate(t.id)
+              (await ask({ title: ui.confirm.token(t.name), body: ui.confirm.tokenBody, action: ui.settings.revoke, icon: 'revoke' })) && revoke.mutate(t.id)
             }>
-            {it.settings.revoke}
+            {ui.settings.revoke}
           </button>
         </div>
       ))}
@@ -559,12 +559,12 @@ function DataSection() {
     try {
       body = JSON.parse(await f.text())
     } catch {
-      return setMessage({ ok: false, text: it.settings.notJSON })
+      return setMessage({ ok: false, text: ui.settings.notJSON })
     }
     try {
       const res = await post<{ transactions: number }>('/import', body)
       await qc.invalidateQueries()
-      setMessage({ ok: true, text: it.settings.imported(res.transactions) })
+      setMessage({ ok: true, text: ui.settings.imported(res.transactions) })
     } catch (x) {
       const err = x instanceof ApiError ? x : new ApiError(0, 'fallback', '')
       setMessage({ ok: false, text: err.fields[0] ? `${errorText(err.code)} (${err.fields[0].field}: ${fieldText(err.fields[0].code)})` : errorText(err.code) })
@@ -577,7 +577,7 @@ function DataSection() {
     if (f && empty) void importFile(f)
   }
   // What the export holds, from the lists already here and the movements'
-  // count; the export itself is fetched only to download it.
+  // count; the export itself is fetched only to download ui.
   const counts = (
     [
       ['accounts', accountList?.length],
@@ -590,31 +590,31 @@ function DataSection() {
 
   return (
     <>
-      <Card title={it.settings.exportTitle} help={it.settings.exportHelp}>
+      <Card title={ui.settings.exportTitle} help={ui.settings.exportHelp}>
         <div className="set-body">
           <div className="chips">
             {counts.map(([k, n]) => (
               <span className="tag" key={k}>
-                {n.toLocaleString('it-IT')} {it.settings.counts[k]}
+                {n.toLocaleString(ui.format.locale)} {ui.settings.counts[k]}
               </span>
             ))}
           </div>
           <div className="export-row">
             <button type="button" className="btn dark" onClick={() => void downloadExport()}>
               <Download />
-              {it.settings.exportButton}
+              {ui.settings.exportButton}
             </button>
             <code className="hint">{fileName}</code>
           </div>
-          <span className="faint small">{it.settings.exportNote}</span>
+          <span className="faint small">{ui.settings.exportNote}</span>
         </div>
       </Card>
-      <Card title={it.settings.importTitle} help={it.settings.importHelp}>
+      <Card title={ui.settings.importTitle} help={ui.settings.importHelp}>
         <div className="set-body">
           {!empty && (
             <div className="warn">
               <TriangleAlert />
-              {it.settings.importClosed}
+              {ui.settings.importClosed}
             </div>
           )}
           {message && <div className={message.ok ? 'ok-box' : 'form-error'}>{message.text}</div>}
@@ -628,16 +628,16 @@ function DataSection() {
             onClick={() => file.current?.click()}
           >
             <Upload />
-            <b>{it.settings.dropHere}</b>
-            <small>{it.settings.orPick}</small>
+            <b>{ui.settings.dropHere}</b>
+            <small>{ui.settings.orPick}</small>
           </button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
         </div>
       </Card>
-      <Card title={it.settings.otherTitle} help={it.settings.otherHelp}>
+      <Card title={ui.settings.otherTitle} help={ui.settings.otherHelp}>
         <div className="set-body">
           <Link to="/impostazioni/api" className="link-blue">
-            {it.settings.apiDocs}
+            {ui.settings.apiDocs}
           </Link>
         </div>
       </Card>
@@ -654,19 +654,19 @@ function AppearanceSection() {
     saveTheme(t)
   }
   return (
-    <Card title={it.settings.appearanceTitle}>
+    <Card title={ui.settings.appearanceTitle}>
       <div className="set-body themes">
         {(['light', 'dark', 'system'] as const).map((t) => (
           <label key={t} className={`theme-opt ${theme === t ? 'on' : ''}`}>
             <input type="radio" name="theme" checked={theme === t} onChange={() => pick(t)} />
             <span className="theme-text">
-              {it.settings.themes[t]}
-              {t === 'system' && <small>{it.settings.systemHelp}</small>}
+              {ui.settings.themes[t]}
+              {t === 'system' && <small>{ui.settings.systemHelp}</small>}
             </span>
             <span className={`theme-swatch ${t}`} />
           </label>
         ))}
-        <span className="faint small">{it.settings.browserOnly}</span>
+        <span className="faint small">{ui.settings.browserOnly}</span>
       </div>
     </Card>
   )
@@ -684,15 +684,15 @@ export function SettingsPage() {
     </button>
   )
   return (
-    <Page title={it.settings.title}>
+    <Page title={ui.settings.title}>
       <div className="set-layout">
         <nav className="set-nav">
-          {item('profile', <UserIcon />, it.settings.profile)}
-          {admin && item('users', <Users />, it.settings.users, it.settings.adminOnly)}
-          {item('api', <KeyRound />, it.settings.api)}
-          {item('data', <Download />, it.settings.importExport)}
-          {item('appearance', <SunMoon />, it.settings.appearance)}
-          <p className="faint">{it.settings.dataNote}</p>
+          {item('profile', <UserIcon />, ui.settings.profile)}
+          {admin && item('users', <Users />, ui.settings.users, ui.settings.adminOnly)}
+          {item('api', <KeyRound />, ui.settings.api)}
+          {item('data', <Download />, ui.settings.importExport)}
+          {item('appearance', <SunMoon />, ui.settings.appearance)}
+          <p className="faint">{ui.settings.dataNote}</p>
         </nav>
         <div className="set-content">
           {me && section === 'profile' && <ProfileSection me={me} />}

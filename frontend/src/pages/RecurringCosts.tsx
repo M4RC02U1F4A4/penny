@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { get } from '../api/client'
 import type { Account, Category, Series } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
 import { recurringSummary, type SeriesCost } from '../lib/recurringCosts'
 import { seriesTitle } from './RecurringPage'
@@ -12,7 +12,7 @@ const useRecurringCosts = () =>
   useQuery({ queryKey: ['recurring', 'costs'], queryFn: () => get<{ items: SeriesCost[] }>('/recurring/costs').then((r) => r.items) })
 
 /** "Quanto costano le ricorrenze" at the top of Ricorrenze (frame 44,
- * issue #139): a year of the active series, or a month of it. */
+ * issue #139): a year of the active series, or a month of ui. */
 export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
   series: Series[]
   accounts: Account[]
@@ -33,34 +33,34 @@ export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
   return (
     <div className="card rc-costs">
       <div className="rc-costs-hd">
-        <h2>{it.recurring.costs.title}</h2>
+        <h2>{ui.recurring.costs.title}</h2>
         <div className="seg" role="group">
-          <button type="button" aria-pressed={!perMonth} onClick={() => setPerMonth(false)}>{it.recurring.costs.perYear}</button>
-          <button type="button" aria-pressed={perMonth} onClick={() => setPerMonth(true)}>{it.recurring.costs.perMonth}</button>
+          <button type="button" aria-pressed={!perMonth} onClick={() => setPerMonth(false)}>{ui.recurring.costs.perYear}</button>
+          <button type="button" aria-pressed={perMonth} onClick={() => setPerMonth(true)}>{ui.recurring.costs.perMonth}</button>
         </div>
       </div>
       <div className="rc-costs-grid">
         <div>
-          <div className="muted small-l">{it.recurring.costs.expenses}</div>
+          <div className="muted small-l">{ui.recurring.costs.expenses}</div>
           <div className="big">{formatCents(k(r.expenses), { currency: true })}</div>
           <div className="muted small-l">
-            {perMonth ? it.recurring.costs.inYear(formatCents(r.expenses)) : it.recurring.costs.inMonth(formatCents(r.monthly))} · {it.recurring.costs.active(r.count)}
+            {perMonth ? ui.recurring.costs.inYear(formatCents(r.expenses)) : ui.recurring.costs.inMonth(formatCents(r.monthly))} · {ui.recurring.costs.active(r.count)}
           </div>
           <div className="rc-costs-kv">
-            <div><span className="muted">{it.recurring.costs.income}</span><span className="num up">{formatCents(k(r.income), { sign: true })}</span></div>
-            <div><span className="muted">{it.recurring.costs.invested}</span><span className="num">{formatCents(k(r.invested))}</span></div>
+            <div><span className="muted">{ui.recurring.costs.income}</span><span className="num up">{formatCents(k(r.income), { sign: true })}</span></div>
+            <div><span className="muted">{ui.recurring.costs.invested}</span><span className="num">{formatCents(k(r.invested))}</span></div>
             {r.income > 0 && (
-              <div><span className="muted">{it.recurring.costs.weight}</span><span className="num">{((r.expenses / r.income) * 100).toFixed(1).replace('.', ',')}%</span></div>
+              <div><span className="muted">{ui.recurring.costs.weight}</span><span className="num">{((r.expenses / r.income) * 100).toFixed(1).replace('.', ',')}%</span></div>
             )}
           </div>
         </div>
         <div>
-          <h3>{it.recurring.costs.byCategory}</h3>
+          <h3>{ui.recurring.costs.byCategory}</h3>
           {r.byCategory.map((c) => {
             const cat = categories.find((x) => x.id === c.categoryId)
             return (
               <div key={c.categoryId ?? 'none'} className="rc-costs-cat">
-                <span>{cat?.name ?? it.tx.uncategorised}</span>
+                <span>{cat?.name ?? ui.tx.uncategorised}</span>
                 <div className="b"><i style={{ width: `${(c.total / max) * 100}%`, background: cat ? categoryColor(cat, categories) : '#94a3b8' }} /></div>
                 <span className="num">{formatCents(k(c.total))}</span>
               </div>
@@ -68,20 +68,20 @@ export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
           })}
         </div>
         <div>
-          <h3>{it.recurring.costs.dearest}</h3>
+          <h3>{ui.recurring.costs.dearest}</h3>
           {r.dearest.map((d) => {
             const s = series.find((x) => x.id === d.seriesId)!
             return (
               <button type="button" key={d.seriesId} className="rc-costs-it" onClick={() => onOpen(s)}>
                 <span className="n">{seriesTitle(s, accounts)}</span>
-                <span className="num muted">{perMonth ? it.recurring.costs.year(formatCents(d.yearly)) : it.recurring.costs.month(formatCents(d.monthly))}</span>
-                <span className="num">{perMonth ? it.recurring.costs.month(formatCents(d.monthly)) : it.recurring.costs.year(formatCents(d.yearly))}</span>
+                <span className="num muted">{perMonth ? ui.recurring.costs.year(formatCents(d.yearly)) : ui.recurring.costs.month(formatCents(d.monthly))}</span>
+                <span className="num">{perMonth ? ui.recurring.costs.month(formatCents(d.monthly)) : ui.recurring.costs.year(formatCents(d.yearly))}</span>
               </button>
             )
           })}
         </div>
       </div>
-      <div className="faint small rc-costs-note">{it.recurring.costs.note}</div>
+      <div className="faint small rc-costs-note">{ui.recurring.costs.note}</div>
     </div>
   )
 }

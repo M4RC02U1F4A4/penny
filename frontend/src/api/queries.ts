@@ -2,6 +2,7 @@
 // of one person is small, and stale totals are worse than a refetch.
 import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions, type QueryClient } from '@tanstack/react-query'
+import { ui } from '../i18n'
 import { setTimeZone } from '../lib/dates'
 import { showError } from '../lib/notice'
 import { del, get, patch, post, qs } from './client'
@@ -79,8 +80,14 @@ export function useFirstOpening(): string | undefined {
   return useAccounts(true).data?.reduce<string | undefined>((m, a) => (!m || a.opening_date < m ? a.opening_date : m), undefined)
 }
 
+/** The categories the server creates carry the name of the language they
+ * were made in: they show in the interface's (issue #154). */
+export function withSystemNames<C extends { name: string; system_key?: string | null }>(items: C[]): C[] {
+  return items.map((c) => (c.system_key && ui.systemCategories[c.system_key] ? { ...c, name: ui.systemCategories[c.system_key]! } : c))
+}
+
 export const useCategories = () =>
-  useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items) })
+  useQuery({ queryKey: ['categories'], queryFn: () => get<{ items: Category[] }>('/categories').then((r) => r.items), select: withSystemNames })
 
 export const useMerchants = () =>
   useQuery({ queryKey: ['merchants'], queryFn: () => get<{ items: Merchant[] }>('/merchants').then((r) => r.items) })

@@ -6,7 +6,7 @@ import type { BudgetEvent, Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayMonth, today } from '../lib/dates'
 import { eventSegments, eventWhen } from '../lib/events'
@@ -44,15 +44,15 @@ function EventItem({ e, categories, now }: { e: BudgetEvent; categories: Categor
           <b>{e.name}</b>
           <small>{eventWhen(e, now)}</small>
         </div>
-        {left < 0 ? <span className="tag carry-out">{it.events.over}</span> : <span className="tag">{it.events.count(e.transaction_count)}</span>}
+        {left < 0 ? <span className="tag carry-out">{ui.events.over}</span> : <span className="tag">{ui.events.count(e.transaction_count)}</span>}
       </div>
       <EventBar e={e} categories={categories} />
       <div className="ev-n">
         <span className="num">
-          <b>{formatCents(e.spent)}</b> {it.budget.of} {formatCents(e.amount)}
+          <b>{formatCents(e.spent)}</b> {ui.budget.of} {formatCents(e.amount)}
         </span>
         <span>
-          {left < 0 ? it.budget.overBy : it.budget.left} <span className={`num ${left < 0 ? 'down' : 'up'}`}>{formatCents(Math.abs(left))}</span>
+          {left < 0 ? ui.budget.overBy : ui.budget.left} <span className={`num ${left < 0 ? 'down' : 'up'}`}>{formatCents(Math.abs(left))}</span>
         </span>
       </div>
       {e.categories.length > 0 && (
@@ -60,7 +60,7 @@ function EventItem({ e, categories, now }: { e: BudgetEvent; categories: Categor
           {e.categories.filter((c) => c.spent > 0).slice(0, 4).map((c) => (
             <span key={c.category_id ?? 'none'}>
               <i style={{ background: colorOf(categories)(c.category_id) }} />
-              {categories.find((x) => x.id === c.category_id)?.name ?? it.tx.uncategorised}
+              {categories.find((x) => x.id === c.category_id)?.name ?? ui.tx.uncategorised}
             </span>
           ))}
         </div>
@@ -81,8 +81,8 @@ export function EventsColumn() {
   return (
     <div className="card ev-card">
       <div className="bud-hd">
-        <h2>{it.events.title}</h2>
-        <small>{it.events.hint}</small>
+        <h2>{ui.events.title}</h2>
+        <small>{ui.events.hint}</small>
       </div>
       {eventsQ.isError && <LoadError error={eventsQ.error} />}
       {events.map((e) => (
@@ -90,10 +90,10 @@ export function EventsColumn() {
       ))}
       <button type="button" className="ev-add" onClick={() => setDialog(true)}>
         <Plus />
-        {it.events.new}
+        {ui.events.new}
       </button>
       <button type="button" className="ev-more" onClick={() => setAll(!all)}>
-        {all ? it.events.hideEnded : it.events.showEnded}
+        {all ? ui.events.hideEnded : ui.events.showEnded}
       </button>
       {dialog && <EventDialog onClose={() => setDialog(false)} />}
     </div>
@@ -121,10 +121,10 @@ export function EventPage() {
     <Page
       title={
         <span className="ev-title">
-          <Link to="/budget" className="icon-btn" aria-label={it.events.back}>
+          <Link to="/budget" className="icon-btn" aria-label={ui.events.back}>
             <ChevronLeft />
           </Link>
-          {e?.name ?? it.events.title}
+          {e?.name ?? ui.events.title}
         </span>
       }
       actions={
@@ -132,11 +132,11 @@ export function EventPage() {
           <>
             <button type="button" className="btn" onClick={() => setDialog('edit')}>
               <Pencil />
-              <span className="d-only">{it.budget.edit}</span>
+              <span className="d-only">{ui.budget.edit}</span>
             </button>
             <button type="button" className="btn dark" onClick={() => setDialog('add')}>
               <Plus />
-              <span className="d-only">{it.events.add}</span>
+              <span className="d-only">{ui.events.add}</span>
             </button>
           </>
         )
@@ -148,13 +148,13 @@ export function EventPage() {
           <div className="card ev-sum">
             <div className="ev-h">
               <Tinted color={e.color} icon={e.icon} square />
-              <small className="muted">{eventWhen(e, now)}{e.archived && ` · ${it.events.archived}`}</small>
+              <small className="muted">{eventWhen(e, now)}{e.archived && ` · ${ui.events.archived}`}</small>
             </div>
             <div className="ev-stats">
-              <div><small>{it.events.budget}</small><b className="num">{formatCents(e.amount)}</b></div>
-              <div><small>{it.events.spent}</small><b className="num">{formatCents(e.spent)}</b></div>
+              <div><small>{ui.events.budget}</small><b className="num">{formatCents(e.amount)}</b></div>
+              <div><small>{ui.events.spent}</small><b className="num">{formatCents(e.spent)}</b></div>
               <div>
-                <small>{left < 0 ? it.events.overBy : it.events.left}</small>
+                <small>{left < 0 ? ui.events.overBy : ui.events.left}</small>
                 <b className={`num ${left < 0 ? 'down' : 'up'}`}>{formatCents(Math.abs(left))}</b>
               </div>
             </div>
@@ -165,7 +165,7 @@ export function EventPage() {
                 return (
                   <div key={c.category_id ?? 'none'}>
                     <span className="ev-dot" style={{ '--c': color(c.category_id) } as CSSProperties} />
-                    <span>{cat?.name ?? it.tx.uncategorised}</span>
+                    <span>{cat?.name ?? ui.tx.uncategorised}</span>
                     <span className="num">{formatCents(c.spent)}</span>
                     <span className="num muted">{e.spent > 0 ? `${Math.round((c.spent / e.spent) * 100)}%` : ''}</span>
                   </div>
@@ -176,11 +176,11 @@ export function EventPage() {
           <div className="card ev-txs">
             <div className="bud-hd">
               <h2>
-                {it.events.movements} <span className="muted">{e.transaction_count}</span>
+                {ui.events.movements} <span className="muted">{e.transaction_count}</span>
               </h2>
-              <small className="d-only">{it.events.removeHint}</small>
+              <small className="d-only">{ui.events.removeHint}</small>
             </div>
-            {txs.isSuccess && items.length === 0 && <div className="bud-empty">{it.events.none}</div>}
+            {txs.isSuccess && items.length === 0 && <div className="bud-empty">{ui.events.none}</div>}
             {items.map((t) => {
               const cat = categories.find((x) => x.id === t.category_id)
               return (
@@ -189,10 +189,10 @@ export function EventPage() {
                     <span className="ev-day muted d-only">{formatDayMonth(t.date, Number(now.slice(0, 4)))}</span>
                     {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" />}
                     <span className="ev-pick-main">
-                      <b>{t.merchant_name || t.description || it.tx.uncategorised}</b>
+                      <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
                       <small className="muted">
                         <span className="ev-mdate">{formatDayMonth(t.date, Number(now.slice(0, 4)))} · </span>
-                        {cat?.name ?? it.tx.uncategorised} · {accountName(accounts, t.account_id)}
+                        {cat?.name ?? ui.tx.uncategorised} · {accountName(accounts, t.account_id)}
                       </small>
                     </span>
                     <Money cents={t.amount} sign={t.amount > 0} tone="income" />
@@ -201,7 +201,7 @@ export function EventPage() {
                     // A part follows its split: the split's panel changes its event.
                     <span className="icon-btn" aria-hidden />
                   ) : (
-                    <button type="button" className="icon-btn" aria-label={it.events.remove} title={it.events.remove} onClick={() => removeTx.mutate(t.id)}>
+                    <button type="button" className="icon-btn" aria-label={ui.events.remove} title={ui.events.remove} onClick={() => removeTx.mutate(t.id)}>
                       <X />
                     </button>
                   )}
@@ -210,7 +210,7 @@ export function EventPage() {
             })}
             {txs.hasNextPage && (
               <button type="button" className="btn ghost more" onClick={() => txs.fetchNextPage()} disabled={txs.isFetchingNextPage}>
-                {it.actions.loadMore}
+                {ui.actions.loadMore}
               </button>
             )}
           </div>

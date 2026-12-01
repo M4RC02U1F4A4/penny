@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Calendar, Check, ChevronDown } from 'lucide-react'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { addDays, addMonths, daysBetween, formatDayMonth, formatLong, shortMonth, startOfMonth } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
@@ -41,15 +41,15 @@ export function chartChange(r: ChartRange, now: string, first?: string): ChartCh
   const day = addDays(win.from, -1)
   const base = r === 'all' || (first !== undefined && day < first) ? null : day
   const when = r.startsWith('y')
-    ? it.time.endOf(String(Number(r.slice(1)) - 1))
+    ? ui.time.endOf(String(Number(r.slice(1)) - 1))
     : r === 'm12'
-      ? it.time.endOf(formatLong(day).split(' ').slice(1).join(' '))
-      : it.chartRange.ago[r] ?? ''
-  return { at: win.to, past: win.to < now, base, label: it.overview.comparedTo(when) }
+      ? ui.time.endOf(formatLong(day).split(' ').slice(1).join(' '))
+      : ui.chartRange.ago[r] ?? ''
+  return { at: win.to, past: win.to < now, base, label: ui.overview.comparedTo(when) }
 }
 
 export function chartRangeLabel(r: ChartRange): string {
-  return r.startsWith('y') ? it.chartRange.year(r.slice(1)) : it.chartRange.labels[r]!
+  return r.startsWith('y') ? ui.chartRange.year(r.slice(1)) : ui.chartRange.labels[r]!
 }
 
 /** The first of the month that starts nearest to a date. */
@@ -127,13 +127,13 @@ export function ChartRangePicker({ value, onChange, now, first }: { value: Chart
       </button>
       {open && (
         <div className="chart-range-menu" role="menu">
-          <h6>{it.chartRange.rolling}</h6>
-          {ROLLING.map((r) => item(r, it.chartRange.short[r]!))}
+          <h6>{ui.chartRange.rolling}</h6>
+          {ROLLING.map((r) => item(r, ui.chartRange.short[r]!))}
           <hr />
-          <h6>{it.chartRange.wholeYear}</h6>
-          {years.map((r) => item(r, r.slice(1), r === `y${last}` ? it.chartRange.untilToday : undefined))}
+          <h6>{ui.chartRange.wholeYear}</h6>
+          {years.map((r) => item(r, r.slice(1), r === `y${last}` ? ui.chartRange.untilToday : undefined))}
           <hr />
-          {item('all', it.chartRange.labels.all!, it.chartRange.allHint)}
+          {item('all', ui.chartRange.labels.all!, ui.chartRange.allHint)}
         </div>
       )}
     </div>

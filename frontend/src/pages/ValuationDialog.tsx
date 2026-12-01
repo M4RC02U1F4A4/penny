@@ -5,7 +5,7 @@ import { useAccounts, useTransactions, useValuations, useWrite, writes } from '.
 import type { Account } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
-import { errorText, it } from '../i18n/it'
+import { errorText, ui } from '../i18n'
 import { addDays, formatDayMonth, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 
@@ -31,30 +31,30 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
   const gain = last && cents !== null ? cents - last.value - flows : null
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (cents === null) return setError(it.fields.invalid!)
+    if (cents === null) return setError(ui.fields.invalid!)
     save.mutate({ account: accountId, date, value: cents }, { onSuccess: onClose, onError: (x) => setError(errorText(x instanceof ApiError ? x.code : undefined)) })
   }
   return (
     <form onSubmit={submit} noValidate>
       <Modal
-        title={it.account.valueTitle}
+        title={ui.account.valueTitle}
         icon={<Scale />}
         onClose={onClose}
         footer={
           <>
-            <span className="note">{it.account.oneByDate}</span>
+            <span className="note">{ui.account.oneByDate}</span>
             <button type="button" className="btn" onClick={onClose}>
-              {it.actions.cancel}
+              {ui.actions.cancel}
             </button>
             <button type="submit" className="btn dark" disabled={save.isPending || !accountId}>
-              {it.account.saveValue}
+              {ui.account.saveValue}
             </button>
           </>
         }
       >
         {error && <div className="form-error">{error}</div>}
         <div className="field">
-          <label htmlFor="v-acc">{it.form.account}</label>
+          <label htmlFor="v-acc">{ui.form.account}</label>
           <div className="with-icon-select">
             {current && (
               <span className="ic sq" style={{ '--c': current.color } as CSSProperties}>
@@ -72,27 +72,27 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
         </div>
         <div className="row2">
           <div className="field">
-            <label htmlFor="v-date">{it.form.date}</label>
+            <label htmlFor="v-date">{ui.form.date}</label>
             <input id="v-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="v-value">{it.account.valueOfAccount}</label>
+            <label htmlFor="v-value">{ui.account.valueOfAccount}</label>
             <input id="v-value" className="input num" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00 €" autoFocus />
           </div>
         </div>
         {last && (
           <div className="info-rows">
             <div>
-              <span>{it.account.lastValuation(formatDayMonth(last.date))}</span>
+              <span>{ui.account.lastValuation(formatDayMonth(last.date))}</span>
               <b className="num">{formatCents(last.value, { currency: true })}</b>
             </div>
             <div>
-              <span>{it.account.flowsAfter}</span>
+              <span>{ui.account.flowsAfter}</span>
               <b className="num">{formatCents(flows, { currency: true })}</b>
             </div>
             {gain !== null && (
               <div>
-                <span>{it.account.gainSince}</span>
+                <span>{ui.account.gainSince}</span>
                 <b className={`num ${gain >= 0 ? 'up' : 'down'}`}>{formatCents(gain, { sign: true, currency: true })}</b>
               </div>
             )}

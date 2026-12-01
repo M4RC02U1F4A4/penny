@@ -8,7 +8,7 @@ import { useConfirm } from '../components/Confirm'
 import { COLORS, Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { Money } from '../components/Money'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayMonth, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
@@ -41,7 +41,7 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
   return (
     <form onSubmit={submit} noValidate>
       <Modal
-        title={event ? it.events.editTitle : it.events.newTitle}
+        title={event ? ui.events.editTitle : ui.events.newTitle}
         icon={<Tinted color={color} icon={icon} square />}
         onClose={onClose}
         width={420}
@@ -51,53 +51,53 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
               <>
                 <button type="button" className="btn danger note-left"
                   onClick={async () =>
-                    (await ask({ title: it.events.confirmDelete(event.name), body: it.events.confirmDeleteBody(event.transaction_count) })) &&
+                    (await ask({ title: ui.events.confirmDelete(event.name), body: ui.events.confirmDeleteBody(event.transaction_count) })) &&
                     remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })
                   }>
                   <Trash2 />
-                  {it.actions.delete}
+                  {ui.actions.delete}
                 </button>
                 <button type="button" className="btn" onClick={() => save.mutate({ archived: !event.archived }, { onSuccess: onClose, onError: fail })}>
                   {event.archived ? <ArchiveRestore /> : <Archive />}
-                  {event.archived ? it.events.reactivate : it.events.archive}
+                  {event.archived ? ui.events.reactivate : ui.events.archive}
                 </button>
               </>
             )}
             {!event && (
               <button type="button" className="btn" onClick={onClose}>
-                {it.actions.cancel}
+                {ui.actions.cancel}
               </button>
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {event ? it.actions.save : it.events.create}
+              {event ? ui.actions.save : ui.events.create}
             </button>
           </>
         }
       >
         {general && <div className="form-error">{general}</div>}
         <div className="field">
-          <label htmlFor="e-name">{it.events.name}</label>
+          <label htmlFor="e-name">{ui.events.name}</label>
           <input id="e-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!event} />
           {err('name') && <span className="field-error">{err('name')}</span>}
         </div>
         <div className="field">
-          <label htmlFor="e-amount">{it.events.amount}</label>
+          <label htmlFor="e-amount">{ui.events.amount}</label>
           <input id="e-amount" className="input num" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
           {err('amount') && <span className="field-error">{err('amount')}</span>}
         </div>
         <div className="row2">
           <div className="field">
-            <label htmlFor="e-from">{it.events.from}</label>
+            <label htmlFor="e-from">{ui.events.from}</label>
             <input id="e-from" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="e-to">{it.events.to}</label>
+            <label htmlFor="e-to">{ui.events.to}</label>
             <input id="e-to" type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
             {err('end') && <span className="field-error">{err('end')}</span>}
           </div>
         </div>
         <div className="field">
-          <span className="label">{it.events.icon}</span>
+          <span className="label">{ui.events.icon}</span>
           <div className="ev-icons">
             {EVENT_ICONS.map((i) => (
               <button type="button" key={i} className="tile" aria-pressed={i === icon} aria-label={i} onClick={() => setIcon(i)}>
@@ -107,14 +107,14 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
           </div>
         </div>
         <div className="field">
-          <span className="label">{it.events.color}</span>
+          <span className="label">{ui.events.color}</span>
           <div className="swatches">
             {COLORS.map((c) => (
               <button type="button" key={c} className="swatch" style={{ '--c': c } as CSSProperties} aria-pressed={c === color} aria-label={c} onClick={() => setColor(c)} />
             ))}
           </div>
         </div>
-        <div className="faint small">{it.events.datesHelp}</div>
+        <div className="faint small">{ui.events.datesHelp}</div>
       </Modal>
     </form>
   )
@@ -142,17 +142,17 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
     <Modal
-      title={it.events.pickTitle(event.name)}
+      title={ui.events.pickTitle(event.name)}
       onClose={onClose}
       width={520}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>
-            {it.actions.cancel}
+            {ui.actions.cancel}
           </button>
           <button type="button" className="btn dark" disabled={picked.length === 0 || add.isPending}
             onClick={() => add.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : null) })}>
-            {it.events.pickAdd(picked.length)}
+            {ui.events.pickAdd(picked.length)}
           </button>
         </>
       }
@@ -160,15 +160,15 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
       {error && <div className="form-error">{formErrorText(error, [])}</div>}
       <label className="btn search ev-search">
         <Search />
-        <input className="search-input" placeholder={it.events.pickSearch} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <input className="search-input" placeholder={ui.events.pickSearch} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       </label>
       <div className="row2">
         <div className="field">
-          <label htmlFor="ep-from">{it.events.pickFrom}</label>
+          <label htmlFor="ep-from">{ui.events.pickFrom}</label>
           <input id="ep-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="ep-to">{it.events.pickTo}</label>
+          <label htmlFor="ep-to">{ui.events.pickTo}</label>
           <input id="ep-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
       </div>
@@ -180,11 +180,11 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
               <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />
               {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" />}
               <span className="ev-pick-main">
-                <b>{t.merchant_name || t.description || it.tx.uncategorised}</b>
+                <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
                 <small className="muted">
                   {formatDayMonth(t.date, Number(now.slice(0, 4)))} · {accountName(accounts, t.account_id)}
                   {t.event_id && ' · '}
-                  {t.event_id && <span className="faint">{it.events.pickIn(events.find((x) => x.id === t.event_id)?.name ?? '')}</span>}
+                  {t.event_id && <span className="faint">{ui.events.pickIn(events.find((x) => x.id === t.event_id)?.name ?? '')}</span>}
                 </small>
               </span>
               <Money cents={t.amount} sign={t.amount > 0} tone="income" />
@@ -193,7 +193,7 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
         })}
         {query.hasNextPage && (
           <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-            {it.actions.loadMore}
+            {ui.actions.loadMore}
           </button>
         )}
       </div>

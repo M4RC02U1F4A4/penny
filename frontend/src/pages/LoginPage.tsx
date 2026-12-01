@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { ApiError, post } from '../api/client'
 import { dropUserData, useAuthConfig } from '../api/queries'
-import { fieldText, formErrorText, it } from '../i18n/it'
+import { fieldText, formErrorText, ui } from '../i18n'
 import '../styles/login.css'
 
 type Mode = 'login' | 'register' | 'reset'
@@ -20,7 +20,7 @@ function PasswordInput({ id, value, onChange, placeholder, autoComplete }: {
     <div className="pw">
       <input id={id} className="input" type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder} autoComplete={autoComplete} />
-      <button type="button" className="icon-btn" aria-label={shown ? it.login.hide : it.login.show} onClick={() => setShown(!shown)}>
+      <button type="button" className="icon-btn" aria-label={shown ? ui.login.hide : ui.login.show} onClick={() => setShown(!shown)}>
         {shown ? <EyeOff /> : <Eye />}
       </button>
     </div>
@@ -67,7 +67,7 @@ export function LoginPage() {
     const c = error?.fieldCode(f) ?? (f === 'password' ? error?.fieldCode('new_password') : undefined)
     return c ? fieldText(c) : undefined
   }
-  const message = error?.code === 'unauthorized' ? it.login.wrong : formErrorText(error, ['username', 'email', 'password', 'new_password'])
+  const message = error?.code === 'unauthorized' ? ui.login.wrong : formErrorText(error, ['username', 'email', 'password', 'new_password'])
   const go = (m: Mode) => {
     setMode(m)
     setError(null)
@@ -77,37 +77,37 @@ export function LoginPage() {
     <div className="login">
       <div className="login-brand">
         <img className="logo" src="/logo.png" alt="" />
-        <b>{it.app}</b>
+        <b>{ui.app}</b>
       </div>
       <form className="card login-card" onSubmit={submit} noValidate>
-        <h1>{first ? it.login.firstTitle : registering ? it.login.registerTitle : resetting ? it.login.resetTitle : it.login.title}</h1>
-        {first && <p className="muted">{it.login.firstHelp}</p>}
-        {!first && registering && <p className="muted">{it.login.registerHelp}</p>}
-        {resetting && <p className="muted">{it.login.resetHelp}</p>}
+        <h1>{first ? ui.login.firstTitle : registering ? ui.login.registerTitle : resetting ? ui.login.resetTitle : ui.login.title}</h1>
+        {first && <p className="muted">{ui.login.firstHelp}</p>}
+        {!first && registering && <p className="muted">{ui.login.registerHelp}</p>}
+        {resetting && <p className="muted">{ui.login.resetHelp}</p>}
         <div className="field">
-          <label htmlFor="l-user">{it.settings.username}</label>
+          <label htmlFor="l-user">{ui.settings.username}</label>
           <input id="l-user" className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />
           {fieldErr('username') && <span className="field-error">{fieldErr('username')}</span>}
         </div>
         {resetting && (
           <div className="field">
-            <label htmlFor="l-code">{it.login.code}</label>
+            <label htmlFor="l-code">{ui.login.code}</label>
             <input id="l-code" className="input code-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code"
               autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX" />
           </div>
         )}
         {registering && (
           <div className="field">
-            <label htmlFor="l-email">{it.settings.email}</label>
+            <label htmlFor="l-email">{ui.settings.email}</label>
             <input id="l-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             {fieldErr('email') && <span className="field-error">{fieldErr('email')}</span>}
           </div>
         )}
         <div className="field">
-          <label htmlFor="l-pw">{resetting ? it.login.newPassword : it.settings.password}</label>
+          <label htmlFor="l-pw">{resetting ? ui.login.newPassword : ui.settings.password}</label>
           <PasswordInput id="l-pw" value={password} onChange={setPassword} autoComplete={registering || resetting ? 'new-password' : 'current-password'}
-            placeholder={registering && !first ? it.login.minLength : undefined} />
-          {(first || resetting) && !fieldErr('password') && <span className="faint small">{it.login.minLength}.</span>}
+            placeholder={registering && !first ? ui.login.minLength : undefined} />
+          {(first || resetting) && !fieldErr('password') && <span className="faint small">{ui.login.minLength}.</span>}
           {fieldErr('password') && <span className="field-error">{fieldErr('password')}</span>}
         </div>
         {message && (
@@ -117,39 +117,39 @@ export function LoginPage() {
           </div>
         )}
         <button type="submit" className="btn dark wide" disabled={busy}>
-          {registering ? it.login.create : resetting ? it.login.resetSubmit : it.login.submit}
+          {registering ? ui.login.create : resetting ? ui.login.resetSubmit : ui.login.submit}
         </button>
-        {first && <div className="note-box">{it.login.firstNote}</div>}
+        {first && <div className="note-box">{ui.login.firstNote}</div>}
         {!first && mode === 'login' && (
           <button type="button" className="link-btn center" onClick={() => go('reset')}>
-            {it.login.haveCode}
+            {ui.login.haveCode}
           </button>
         )}
       </form>
       <p className="login-foot muted">
         {first ? null : resetting ? (
           <>
-            {it.login.remember}{' '}
+            {ui.login.remember}{' '}
             <button type="button" className="link-btn" onClick={() => go('login')}>
-              {it.login.submit}
+              {ui.login.submit}
             </button>
           </>
         ) : registering ? (
           <>
-            {it.login.haveAccount}{' '}
+            {ui.login.haveAccount}{' '}
             <button type="button" className="link-btn" onClick={() => go('login')}>
-              {it.login.submit}
+              {ui.login.submit}
             </button>
           </>
         ) : config.registration === 'open' ? (
           <>
-            {it.login.noAccount}{' '}
+            {ui.login.noAccount}{' '}
             <button type="button" className="link-btn" onClick={() => go('register')}>
-              {it.login.create}
+              {ui.login.create}
             </button>
           </>
         ) : (
-          it.login.closed
+          ui.login.closed
         )}
       </p>
     </div>

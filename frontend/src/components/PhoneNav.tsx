@@ -5,7 +5,7 @@ import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Re
 import { ApiError, post } from '../api/client'
 import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
-import { it } from '../i18n/it'
+import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
@@ -107,34 +107,34 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const name = me?.display_name || me?.username || ''
   return (
     <div className="scrim sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={it.phone.more} {...swipe} onTouchCancel={swipe.onTouchEnd}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={ui.phone.more} {...swipe} onTouchCancel={swipe.onTouchEnd}>
         <div className="sheet-handle" />
         <div className="sheet-hd">
-          <h2>{it.phone.more}</h2>
-          <button type="button" className="icon-btn round" aria-label={it.actions.close} onClick={onClose}>
+          <h2>{ui.phone.more}</h2>
+          <button type="button" className="icon-btn round" aria-label={ui.actions.close} onClick={onClose}>
             <X />
           </button>
         </div>
         <div className="sheet-card">
-          {row('/ricorrenze', <Repeat />, it.nav.recurring)}
-          {row('/budget', <Target />, it.nav.budget)}
-          {row('/investimenti', <TrendingUp />, it.nav.investments)}
-          {row('/categorie', <Tag />, it.nav.categories, categories)}
-          {row('/esercenti', <Store />, it.nav.merchants, merchants)}
+          {row('/ricorrenze', <Repeat />, ui.nav.recurring)}
+          {row('/budget', <Target />, ui.nav.budget)}
+          {row('/investimenti', <TrendingUp />, ui.nav.investments)}
+          {row('/categorie', <Tag />, ui.nav.categories, categories)}
+          {row('/esercenti', <Store />, ui.nav.merchants, merchants)}
         </div>
         <div className="sheet-sec">
-          {it.nav.accounts}
-          <button type="button" className="icon-btn" aria-label={it.nav.newAccount} onClick={() => { onClose(); onNewAccount() }}>
+          {ui.nav.accounts}
+          <button type="button" className="icon-btn" aria-label={ui.nav.newAccount} onClick={() => { onClose(); onNewAccount() }}>
             <Plus />
           </button>
         </div>
         <div className="sheet-card">
           {accountsQ.isError && <LoadError error={accountsQ.error} />}
-          {group(it.nav.cash, accounts.filter((a) => a.kind === 'cash'))}
-          {group(it.nav.investmentsGroup, accounts.filter((a) => a.kind === 'investment'))}
+          {group(ui.nav.cash, accounts.filter((a) => a.kind === 'cash'))}
+          {group(ui.nav.investmentsGroup, accounts.filter((a) => a.kind === 'investment'))}
         </div>
         <div className="sheet-card">
-          {row('/impostazioni', <SlidersHorizontal />, it.nav.settings)}
+          {row('/impostazioni', <SlidersHorizontal />, ui.nav.settings)}
           {me && (
             <div className="sheet-row">
               <div className="av" style={{ background: avatarColor(me.username) }}>
@@ -145,7 +145,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
                 <small className="muted">{me.email || me.username}</small>
               </span>
               <button type="button" className="link-btn danger-text" onClick={() => void logout()}>
-                {it.login.logout}
+                {ui.login.logout}
               </button>
             </div>
           )}
@@ -170,18 +170,18 @@ export function PhoneNav({ onNew, onNewAccount }: { onNew: () => void; onNewAcco
   )
   return (
     <>
-      <nav className="phone-nav" aria-label={it.phone.nav}>
-        {tab('/', <LayoutDashboard />, it.nav.overview)}
-        {tab('/movimenti', <ArrowLeftRight />, it.nav.transactions, review)}
-        <button type="button" className="pn-plus" aria-label={it.actions.newTransaction} onClick={onNew}>
+      <nav className="phone-nav" aria-label={ui.phone.nav}>
+        {tab('/', <LayoutDashboard />, ui.nav.overview)}
+        {tab('/movimenti', <ArrowLeftRight />, ui.nav.transactions, review)}
+        <button type="button" className="pn-plus" aria-label={ui.actions.newTransaction} onClick={onNew}>
           <Plus />
         </button>
-        {tab('/resoconti', <ChartPie />, it.nav.reports)}
+        {tab('/resoconti', <ChartPie />, ui.nav.reports)}
         <button type="button" className="pn-tab" onClick={() => setMore(true)}>
           <span className="pn-icon">
             <Menu />
           </span>
-          {it.phone.more}
+          {ui.phone.more}
         </button>
       </nav>
       {more && <MoreSheet onClose={() => setMore(false)} onNewAccount={onNewAccount} />}

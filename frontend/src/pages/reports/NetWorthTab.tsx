@@ -4,7 +4,7 @@ import { area, line } from 'd3-shape'
 import { useAccounts, useNetWorthFull, type Period } from '../../api/queries'
 import type { Account, AccountValue, Point } from '../../api/types'
 import { Icon } from '../../components/Icon'
-import { it } from '../../i18n/it'
+import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { daysBetween, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
@@ -96,7 +96,7 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
             <th>{title}</th>
             <th>{labelStart}</th>
             <th>{labelEnd}</th>
-            <th>{it.reports.colChange}</th>
+            <th>{ui.reports.colChange}</th>
           </tr>
         </thead>
         <tbody>
@@ -109,7 +109,7 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
                     <Icon name={a.icon} />
                   </span>
                   {a.name}
-                  {a.archived && <span className="tag">{it.accountPage.archived}</span>}
+                  {a.archived && <span className="tag">{ui.accountPage.archived}</span>}
                 </td>
                 <td className="num">{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>
                 <td className="num">{formatCents(v!.end)}</td>
@@ -137,7 +137,7 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
 }
 
 export function netWorthCSV(points: Point[]): string {
-  return toCSV([['Data', it.reports.legendTotal, it.reports.legendCash, it.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
+  return toCSV([[ui.reports.csvDate, ui.reports.legendTotal, ui.reports.legendCash, ui.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
 }
 
 export function NetWorthTab({ period, label, onCSV }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void }) {
@@ -161,24 +161,24 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
   const bp = startValue > 0 ? Math.round((change / startValue) * 10000) : null
   const before = period.from.slice(0, 4) !== String(Number(period.from.slice(0, 4))) ? '' : String(Number(period.from.slice(0, 4)) - 1)
   const startPoint = period.from.endsWith('-01-01') ? before : shortMonth(period.from, true)
-  const startLabel = period.from.endsWith('-01-01') ? it.time.endOf(before) : startPoint
+  const startLabel = period.from.endsWith('-01-01') ? ui.time.endOf(before) : startPoint
   const isToday = to === now
   return (
     <>
       <p className="muted small rep-meta">
-        {it.reports.allAccountsArchived} · {it.reports.sampling[sampling]}
+        {ui.reports.allAccountsArchived} · {ui.reports.sampling[sampling]}
       </p>
       <div className="rep-cards three">
         <div className="card">
-          <div className="lbl">{it.reports.nwStart(startLabel)}</div>
+          <div className="lbl">{ui.reports.nwStart(startLabel)}</div>
           <div className="big num">{formatCents(startValue, { currency: true })}</div>
         </div>
         <div className="card">
-          <div className="lbl">{isToday ? it.reports.nwEnd : it.reports.nwEndOf(to)}</div>
+          <div className="lbl">{isToday ? ui.reports.nwEnd : ui.reports.nwEndOf(to)}</div>
           <div className="big num">{formatCents(endValue, { currency: true })}</div>
         </div>
         <div className="card">
-          <div className="lbl">{it.reports.nwChange(label)}</div>
+          <div className="lbl">{ui.reports.nwChange(label)}</div>
           <div className={`big num ${change >= 0 ? 'up' : 'down'}`}>
             {formatCents(change, { sign: true, currency: true })} <span className="pct">{formatBP(bp, { sign: true })}</span>
           </div>
@@ -186,21 +186,21 @@ export function NetWorthTab({ period, label, onCSV }: { period: Period; label: s
       </div>
       <div className="card">
         <div className="card-hd">
-          <h2>{it.reports.nwChart}</h2>
+          <h2>{ui.reports.nwChart}</h2>
           <span className="legend-row">
-            <span><i style={{ background: 'var(--p)', height: 3 }} />{it.reports.legendTotal}</span>
-            <span><i style={{ background: 'color-mix(in srgb, #d97706 25%, transparent)' }} />{it.reports.legendInvestments}</span>
-            <span><i style={{ background: 'color-mix(in srgb, var(--blue) 25%, transparent)' }} />{it.reports.legendCash}</span>
+            <span><i style={{ background: 'var(--p)', height: 3 }} />{ui.reports.legendTotal}</span>
+            <span><i style={{ background: 'color-mix(in srgb, #d97706 25%, transparent)' }} />{ui.reports.legendInvestments}</span>
+            <span><i style={{ background: 'color-mix(in srgb, var(--blue) 25%, transparent)' }} />{ui.reports.legendCash}</span>
           </span>
         </div>
         <NetWorthChart points={data.items} />
       </div>
       <div className="acc-grid">
-        <AccountsTable title={it.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} values={data.accounts}
-          labelStart={it.reports.colStart(startPoint)} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalCash} />
-        <AccountsTable title={it.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} values={data.accounts}
-          labelStart={it.reports.colStart(startPoint)} labelEnd={isToday ? it.reports.colEnd : it.reports.colEndOf(to)} totalLabel={it.reports.totalInvestments}
-          note={it.reports.investNote} />
+        <AccountsTable title={ui.nav.cash} accounts={accounts.filter((a) => a.kind === 'cash')} values={data.accounts}
+          labelStart={ui.reports.colStart(startPoint)} labelEnd={isToday ? ui.reports.colEnd : ui.reports.colEndOf(to)} totalLabel={ui.reports.totalCash} />
+        <AccountsTable title={ui.nav.investmentsGroup} accounts={accounts.filter((a) => a.kind === 'investment')} values={data.accounts}
+          labelStart={ui.reports.colStart(startPoint)} labelEnd={isToday ? ui.reports.colEnd : ui.reports.colEndOf(to)} totalLabel={ui.reports.totalInvestments}
+          note={ui.reports.investNote} />
       </div>
     </>
   )

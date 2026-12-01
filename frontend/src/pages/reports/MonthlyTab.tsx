@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { LoadError } from '../../components/LoadError'
 import { useSummaryMonths, type Period } from '../../api/queries'
 import type { MonthSummary } from '../../api/types'
-import { it } from '../../i18n/it'
+import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { shortMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
@@ -79,12 +79,12 @@ export function monthlyCSV(months: MonthSummary[]): string {
   const row = (label: string, f: (m: MonthSummary) => number) => [label, ...months.map((m) => csvAmount(f(m)))]
   return toCSV([
     head,
-    row(it.reports.rowIncome, (m) => m.summary.income),
-    row(it.reports.rowExpenses, (m) => -m.summary.expenses),
-    row(it.reports.rowPutAside, (m) => m.summary.put_aside),
-    row(it.reports.rowInvested, (m) => m.summary.invested),
-    row(it.reports.rowInvestmentFees, (m) => m.summary.investment_fees),
-    row(it.reports.rowLeftOver, (m) => m.summary.left_over),
+    row(ui.reports.rowIncome, (m) => m.summary.income),
+    row(ui.reports.rowExpenses, (m) => -m.summary.expenses),
+    row(ui.reports.rowPutAside, (m) => m.summary.put_aside),
+    row(ui.reports.rowInvested, (m) => m.summary.invested),
+    row(ui.reports.rowInvestmentFees, (m) => m.summary.investment_fees),
+    row(ui.reports.rowLeftOver, (m) => m.summary.left_over),
   ])
 }
 
@@ -123,12 +123,12 @@ export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (()
       <SummaryCards s={s} />
       <div className="card">
         <div className="card-hd">
-          <h2>{it.reports.monthByMonth}</h2>
+          <h2>{ui.reports.monthByMonth}</h2>
           <span className="legend-row">
-            <span><i style={{ background: COLORS.income }} />{it.reports.legendIncome}</span>
-            <span><i style={{ background: COLORS.expenses }} />{it.reports.legendExpenses}</span>
-            <span><i style={{ background: COLORS.invested }} />{it.reports.legendInvested}</span>
-            <span><i className="round" style={{ background: COLORS.left }} />{it.reports.legendLeftOver}</span>
+            <span><i style={{ background: COLORS.income }} />{ui.reports.legendIncome}</span>
+            <span><i style={{ background: COLORS.expenses }} />{ui.reports.legendExpenses}</span>
+            <span><i style={{ background: COLORS.invested }} />{ui.reports.legendInvested}</span>
+            <span><i className="round" style={{ background: COLORS.left }} />{ui.reports.legendLeftOver}</span>
           </span>
         </div>
         <MonthlyChart months={months} />
@@ -141,16 +141,16 @@ export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (()
               {months.map((m) => (
                 <th key={m.start}>{shortMonth(m.start)}</th>
               ))}
-              <th className="total-col">{it.reports.total}</th>
+              <th className="total-col">{ui.reports.total}</th>
             </tr>
           </thead>
           <tbody>
-            {line(it.reports.rowIncome, (m) => m.summary.income, s.income, 'strong-first')}
-            {line(it.reports.rowExpenses, (m) => -m.summary.expenses, -s.expenses, 'strong-first')}
-            {line(it.reports.rowPutAside, (m) => m.summary.put_aside, s.put_aside, 'strong-first')}
-            {line(it.reports.rowInvested, (m) => m.summary.invested, s.invested, 'child')}
-            {line(it.reports.rowInvestmentFees, (m) => m.summary.investment_fees, s.investment_fees, 'child')}
-            {line(it.reports.rowLeftOver, (m) => m.summary.left_over, s.left_over, 'strong-first')}
+            {line(ui.reports.rowIncome, (m) => m.summary.income, s.income, 'strong-first')}
+            {line(ui.reports.rowExpenses, (m) => -m.summary.expenses, -s.expenses, 'strong-first')}
+            {line(ui.reports.rowPutAside, (m) => m.summary.put_aside, s.put_aside, 'strong-first')}
+            {line(ui.reports.rowInvested, (m) => m.summary.invested, s.invested, 'child')}
+            {line(ui.reports.rowInvestmentFees, (m) => m.summary.investment_fees, s.investment_fees, 'child')}
+            {line(ui.reports.rowLeftOver, (m) => m.summary.left_over, s.left_over, 'strong-first')}
           </tbody>
         </table>
       </div>
