@@ -6,6 +6,7 @@ import { categoryColor } from '../components/CategoryPill'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
 import { recurringSummary, type SeriesCost } from '../lib/recurringCosts'
+import { seriesTitle } from './RecurringPage'
 
 const useRecurringCosts = () =>
   useQuery({ queryKey: ['recurring', 'costs'], queryFn: () => get<{ items: SeriesCost[] }>('/recurring/costs').then((r) => r.items) })
@@ -72,7 +73,7 @@ export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
             const s = series.find((x) => x.id === d.seriesId)!
             return (
               <button type="button" key={d.seriesId} className="rc-costs-it" onClick={() => onOpen(s)}>
-                <span className="n">{s.description || it.tx.uncategorised}</span>
+                <span className="n">{seriesTitle(s, accounts)}</span>
                 <span className="num muted">{perMonth ? it.recurring.costs.year(formatCents(d.yearly)) : it.recurring.costs.month(formatCents(d.monthly))}</span>
                 <span className="num">{perMonth ? it.recurring.costs.month(formatCents(d.monthly)) : it.recurring.costs.year(formatCents(d.yearly))}</span>
               </button>

@@ -1198,10 +1198,12 @@ paths:
                     type: array
                     items:
                       type: object
+                      required: [series_id, occurrences, total, fees]
                       properties:
                         series_id: { type: string }
                         occurrences: { type: integer }
                         total: { type: integer, description: "signed like the series' amount: negative for an expense; a transfer's is positive" }
+                        fees: { type: integer, description: "what a transfer's fee takes over the same dates, negative; 0 for a movement. A fee of a transfer with an investment is a management cost, the others are expenses" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /recurring/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]

@@ -337,6 +337,8 @@ type seriesCost struct {
 	SeriesID    string `json:"series_id"`
 	Occurrences int    `json:"occurrences"`
 	Total       int64  `json:"total"`
+	// Fees is what a transfer's fee takes over the year, negative (issue #152).
+	Fees int64 `json:"fees"`
 }
 
 // recurringCosts is what each active series takes (or brings) from today
@@ -357,7 +359,11 @@ func (a *api) recurringCosts(w http.ResponseWriter, r *http.Request, c *Caller) 
 		if n == 0 {
 			continue
 		}
-		items = append(items, seriesCost{SeriesID: s.ID, Occurrences: n, Total: int64(n) * s.Amount})
+		c := seriesCost{SeriesID: s.ID, Occurrences: n, Total: int64(n) * s.Amount}
+		if s.Kind == store.SeriesTransfer {
+			c.Fees = -int64(n) * s.Fee
+		}
+		items = append(items, c)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"from": today, "to": to, "items": items})
 	return nil

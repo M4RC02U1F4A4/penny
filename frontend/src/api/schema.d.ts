@@ -2588,10 +2588,12 @@ export interface paths {
                              */
                             to?: string;
                             items?: {
-                                series_id?: string;
-                                occurrences?: number;
+                                series_id: string;
+                                occurrences: number;
                                 /** @description signed like the series' amount: negative for an expense; a transfer's is positive */
-                                total?: number;
+                                total: number;
+                                /** @description what a transfer's fee takes over the same dates, negative; 0 for a movement. A fee of a transfer with an investment is a management cost, the others are expenses */
+                                fees: number;
                             }[];
                         };
                     };

@@ -548,3 +548,33 @@ func TestRecurringCostsWindowIsAWholeYear(t *testing.T) {
 		}
 	}
 }
+
+// A transfer series also says what its fee takes over the year, as a
+// negative amount (issue #152).
+func TestRecurringCostsIncludeTransferFees(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	deposit := alice.account("Conto deposito", "cash", "savings", 0)
+	tr := alice.series(map[string]any{"kind": "transfer", "account_id": acc.ID, "to_account_id": deposit.ID, "amount": 20000, "fee": 150, "start_date": "2026-12-15", "every_n": 1, "unit": "month"})
+	bill := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -7920, "description": "Bolletta luce", "start_date": "2026-12-10", "every_n": 1, "unit": "month"})
+	var out struct {
+		Items []struct {
+			SeriesID string `json:"series_id"`
+			Total    int64  `json:"total"`
+			Fees     *int64 `json:"fees"`
+		}
+	}
+	alice.must(http.MethodGet, "/recurring/costs", nil, http.StatusOK, &out)
+	if len(out.Items) != 2 {
+		t.Fatalf("items %+v", out.Items)
+	}
+	for _, it := range out.Items {
+		switch {
+		case it.SeriesID == tr.ID && (it.Total != 240000 || it.Fees == nil || *it.Fees != -1800):
+			t.Errorf("transfer %+v", it)
+		case it.SeriesID == bill.ID && (it.Fees == nil || *it.Fees != 0):
+			t.Errorf("bill %+v", it)
+		}
+	}
+}

@@ -5,19 +5,24 @@ export interface SeriesCost {
   series_id: string
   occurrences: number
   total: number
+  /** What a transfer's fee takes over the year, negative (issue #152). */
+  fees: number
 }
 
 interface SeriesLike {
   id: string
   kind: string
   amount: number
+  account_id: string
   category_id: string | null
   to_account_id: string | null
 }
 
 /** Expenses as positive amounts; income, and transfers into investments,
  * beside them; expenses by top category and the five dearest series, both
- * biggest first. monthly is the year's twelfth. */
+ * biggest first. monthly is the year's twelfth. A transfer's fee is an
+ * expense without category, or, on a transfer with an investment, a
+ * management cost that goes with the money invested, as in the reports. */
 export function recurringSummary(
   series: SeriesLike[],
   costs: SeriesCost[],
@@ -34,15 +39,17 @@ export function recurringSummary(
   for (const c of costs) {
     const s = byId.get(c.series_id)
     if (!s) continue
+    let yearly = -c.total
     if (s.kind === 'transfer') {
+      const withInvestment = isInvestment(s.account_id) || isInvestment(s.to_account_id)
       if (isInvestment(s.to_account_id)) invested += c.total
-      continue
-    }
-    if (c.total > 0) {
+      if (withInvestment) invested -= c.fees
+      if (withInvestment || c.fees === 0) continue
+      yearly = -c.fees
+    } else if (c.total > 0) {
       income += c.total
       continue
     }
-    const yearly = -c.total
     expenses += yearly
     count++
     const top = topCategory(s.category_id)
