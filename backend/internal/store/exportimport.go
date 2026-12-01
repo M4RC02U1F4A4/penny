@@ -111,7 +111,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 			return err
 		}
 		for _, t := range txs {
-			doc.Transactions = append(doc.Transactions, exportdoc.Transaction{Key: transactions.add(t.ID), AccountKey: accounts.must(t.AccountID),
+			doc.Transactions = append(doc.Transactions, exportdoc.Transaction{Key: transactions.add(t.ID), AccountKey: accounts.of(t.AccountID), Draft: t.Draft,
 				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
 				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID,
 				CapitalFlow: t.CapitalFlow, FeeCostAccountKey: accounts.of(t.FeeCostAccountID),
@@ -350,7 +350,11 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 		}
 		for i, t := range doc.Transactions {
 			review := t.NeedsReview
-			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: get("a", t.AccountKey), Date: t.Date, Amount: t.Amount,
+			var account string
+			if t.AccountKey != nil {
+				account = get("a", *t.AccountKey)
+			}
+			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: account, Draft: t.Draft, Date: t.Date, Amount: t.Amount,
 				Description: t.Description, CategoryID: opt("c", t.CategoryKey), MerchantID: opt("m", t.MerchantKey), Note: t.Note,
 				NeedsReview: &review, ExternalID: t.ExternalID, CapitalFlow: t.CapitalFlow, FeeCostAccountID: opt("a", t.FeeCostAccountKey),
 				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey), EventID: opt("e", t.EventKey)})

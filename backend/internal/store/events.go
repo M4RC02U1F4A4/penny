@@ -107,7 +107,7 @@ func withSpent(ctx context.Context, q querier, userID string, es []Event, today 
 		err := r.Scan(&x.event, &cat, &x.net, &x.n)
 		x.category = strPtr(cat)
 		return x, err
-	}, `SELECT t.event_id, COALESCE(c.parent_id, c.id), SUM(t.amount), COUNT(*)
+	}, `SELECT t.event_id, COALESCE(c.parent_id, c.id), SUM(CASE WHEN t.draft = 0 THEN t.amount ELSE 0 END), COUNT(*)
 		FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
 		WHERE t.user_id = $1 AND t.event_id IS NOT NULL GROUP BY t.event_id, COALESCE(c.parent_id, c.id)`, userID)
 	if err != nil {
@@ -286,7 +286,10 @@ func (s *Store) AddToEvent(ctx context.Context, userID, eventID string, ids []st
 			if t.TransferID != nil || t.CashbackOf != nil {
 				return errEventNotAllowed()
 			}
-			if err := checkEvent(ctx, tx, userID, eventID, t.AccountID, t.FeeCostAccountID, t.CategoryID); err != nil {
+			if t.AccountID == nil {
+				return invalid("account_id", "account_required", "a draft needs an account to go in an event")
+			}
+			if err := checkEvent(ctx, tx, userID, eventID, *t.AccountID, t.FeeCostAccountID, t.CategoryID); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE transactions SET event_id = $1, updated_at = $2 WHERE id = $3 AND user_id = $4`,

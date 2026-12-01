@@ -329,7 +329,7 @@ func TestPatchTransactionFields(t *testing.T) {
 	var got store.Transaction
 	alice.must(http.MethodPatch, "/transactions/"+tr.ID, map[string]any{"account_id": card.ID, "date": "2026-11-28", "amount": 500,
 		"description": "  Rimborso  ", "merchant": "Supermercato", "external_id": "riga-7"}, http.StatusOK, &got)
-	if got.AccountID != card.ID || got.Date.String() != "2026-11-28" || got.Amount != 500 || got.Description != "Rimborso" ||
+	if *got.AccountID != card.ID || got.Date.String() != "2026-11-28" || got.Amount != 500 || got.Description != "Rimborso" ||
 		got.Kind != store.KindIncome || got.MerchantName == nil || *got.MerchantName != "Supermercato" || got.ExternalID == nil || *got.ExternalID != "riga-7" {
 		t.Fatalf("%+v", got)
 	}

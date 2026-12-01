@@ -183,7 +183,7 @@ func TestTransferAppearsOnceInList(t *testing.T) {
 	if transfer == nil || transfer.Transfer == nil || transfer.Transfer.ID != tr.ID || transfer.Transfer.Fee != 295 {
 		t.Fatalf("%+v", transfer)
 	}
-	if fee == nil || fee.Amount != -295 || fee.AccountID != current.ID || fee.Transfer == nil || fee.Transfer.ID != tr.ID ||
+	if fee == nil || fee.Amount != -295 || *fee.AccountID != current.ID || fee.Transfer == nil || fee.Transfer.ID != tr.ID ||
 		fee.CategoryID == nil || *fee.CategoryID != alice.systemCategory("investment_fees").ID {
 		t.Fatalf("fee %+v", fee)
 	}

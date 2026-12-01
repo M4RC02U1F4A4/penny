@@ -31,7 +31,7 @@ func TestCashbackLinkedToItsExpense(t *testing.T) {
 		t.Fatalf("%+v", spesa)
 	}
 	cb := alice.tx(*spesa.CashbackTransactionID)
-	if cb.Amount != 62 || cb.AccountID != fondo.ID || !cb.CapitalFlow || *cb.CategoryID != cashback || cb.Date != spesa.Date || *cb.CashbackOf != spesa.ID || cb.NeedsReview {
+	if cb.Amount != 62 || *cb.AccountID != fondo.ID || !cb.CapitalFlow || *cb.CategoryID != cashback || cb.Date != spesa.Date || *cb.CashbackOf != spesa.ID || cb.NeedsReview {
 		t.Fatalf("cashback %+v", cb)
 	}
 
@@ -41,7 +41,7 @@ func TestCashbackLinkedToItsExpense(t *testing.T) {
 		t.Fatalf("after amount %+v", cb)
 	}
 	alice.must(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"cashback_bp": 150, "cashback_account_id": conto.ID}, http.StatusOK, nil)
-	if cb = alice.tx(cb.ID); cb.Amount != 120 || cb.AccountID != conto.ID || cb.CapitalFlow {
+	if cb = alice.tx(cb.ID); cb.Amount != 120 || *cb.AccountID != conto.ID || cb.CapitalFlow {
 		t.Fatalf("to a cash account %+v", cb)
 	}
 

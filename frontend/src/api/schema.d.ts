@@ -1683,7 +1683,8 @@ export interface paths {
          *     fees of transfers with an investment, and transactions with
          *     `fee_cost_account_id`) go with the money invested: neither is income
          *     or expense. `kind=transfer` lists every transfer leg, fee legs
-         *     included; an item's own `kind` is `transfer` for every leg.
+         *     included; an item's own `kind` is `transfer` for every leg. Drafts
+         *     are listed (and in `count`) but never in `income` or `expenses`.
          */
         get: {
             parameters: {
@@ -1695,6 +1696,8 @@ export interface paths {
                     from?: string;
                     to?: string;
                     needs_review?: boolean;
+                    /** @description true: the drafts only; false: everything but the drafts */
+                    draft?: boolean;
                     /** @description the transactions of an event */
                     event?: string;
                     /** @description true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not */
@@ -1736,7 +1739,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a transaction; without a category it is marked needs_review unless the body says otherwise */
+        /** Create a transaction; without a category it is marked needs_review unless the body says otherwise or it is a draft */
         post: {
             parameters: {
                 query?: never;
@@ -3687,7 +3690,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -3871,7 +3874,8 @@ export interface components {
         };
         Transaction: {
             id: string;
-            account_id: string;
+            /** @description null only on a draft not given an account yet */
+            account_id: string | null;
             /** Format: date */
             date: string;
             /** @description cents; negative leaves the account */
@@ -3882,6 +3886,8 @@ export interface components {
             merchant_name: string | null;
             note: string;
             needs_review: boolean;
+            /** @description saved to be completed later (issue #166): listed, but counted in no balance, net worth, report, budget, event total or notification */
+            draft: boolean;
             external_id: string | null;
             /** @description money paid into (positive) or taken out of (negative) an investment account from outside Penny: capital paid in, like a transfer, not gain; income or expense in its category */
             capital_flow: boolean;
@@ -3912,9 +3918,10 @@ export interface components {
             /** @description on a part of a split in a list, the whole split */
             split?: components["schemas"]["Split"];
         };
-        /** @description On create, account_id, date and amount are required; merchant (a name, created if missing) excludes merchant_id */
+        /** @description On create, date and amount are required, and account_id unless draft is true; merchant (a name, created if missing) excludes merchant_id */
         TransactionInput: {
-            account_id?: string;
+            /** @description null (or left out on create) only on a draft (account_required otherwise); a PATCH with null takes the account off a draft */
+            account_id?: string | null;
             /** Format: date */
             date?: string;
             /** @description cents, not zero, within ±1000000000000 */
@@ -3924,7 +3931,10 @@ export interface components {
             merchant_id?: string | null;
             merchant?: string;
             note?: string;
+            /** @description default true without a category, false with one or on a draft; a draft completed without a category becomes true unless the PATCH says otherwise */
             needs_review?: boolean;
+            /** @description default false. A draft needs only date and amount and counts in nothing until a PATCH with false completes it; then the usual rules apply (account_required). Only an income or an expense: a cashback is draft_not_allowed, and a capital flow, a management cost or an event still needs an account (account_required). Transfers and splits have no drafts */
+            draft?: boolean;
             external_id?: string | null;
             /** @description default false; only on an investment account (capital_flow_on_cash_account otherwise). A PATCH turns a movement already recorded into a capital flow, or back */
             capital_flow?: boolean;
@@ -4328,7 +4338,8 @@ export interface components {
             }[];
             transactions: {
                 key: string;
-                account_key: string;
+                /** @description null only on a draft */
+                account_key: string | null;
                 /** Format: date */
                 date: string;
                 amount: number;
@@ -4348,6 +4359,8 @@ export interface components {
                 cashback_account_key?: string;
                 /** @description the event it is in; left out when null */
                 event_key?: string;
+                /** @description left out when false; absent reads as false */
+                draft?: boolean;
             }[];
             transfers: {
                 key: string;
@@ -4673,6 +4686,7 @@ export interface components {
                  *       "merchant_name": "Pizzeria Il Forno",
                  *       "note": "",
                  *       "needs_review": false,
+                 *       "draft": false,
                  *       "external_id": null,
                  *       "capital_flow": false,
                  *       "fee_cost_account_id": null,

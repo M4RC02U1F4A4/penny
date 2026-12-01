@@ -26,7 +26,7 @@ func checkText(name, v string, max int) []FieldError {
 
 // transactionBody is a new transaction or a PATCH of one.
 type transactionBody struct {
-	AccountID   *string          `json:"account_id"`
+	AccountID   optional[string] `json:"account_id"`
 	Date        *civil.Date      `json:"date"`
 	Amount      *int64           `json:"amount"`
 	Description *string          `json:"description"`
@@ -35,6 +35,7 @@ type transactionBody struct {
 	Merchant    *string          `json:"merchant"`
 	Note        *string          `json:"note"`
 	NeedsReview *bool            `json:"needs_review"`
+	Draft       *bool            `json:"draft"`
 	ExternalID  optional[string] `json:"external_id"`
 	CapitalFlow *bool            `json:"capital_flow"`
 	FeeCost     optional[string] `json:"fee_cost_account_id"`
@@ -46,7 +47,8 @@ type transactionBody struct {
 func (b *transactionBody) check(create bool) []FieldError {
 	var fs []FieldError
 	if create {
-		if b.AccountID == nil {
+		// Only a draft can be without an account (issue #166).
+		if b.AccountID.Value == nil && (b.Draft == nil || !*b.Draft) {
 			fs = append(fs, field("account_id", "required"))
 		}
 		if b.Date == nil {
@@ -96,11 +98,14 @@ func checkExternalID(id *string) []FieldError {
 
 func (b *transactionBody) input() store.TransactionInput {
 	in := store.TransactionInput{
-		AccountID: *b.AccountID, Date: *b.Date, Amount: *b.Amount,
+		Date: *b.Date, Amount: *b.Amount, Draft: b.Draft != nil && *b.Draft,
 		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
 		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value, EventID: b.EventID.Value,
+	}
+	if b.AccountID.Value != nil {
+		in.AccountID = *b.AccountID.Value
 	}
 	if b.Description != nil {
 		in.Description = *b.Description
@@ -191,10 +196,10 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		return invalid(fs...)
 	}
 	t, err := a.store.UpdateTransaction(r.Context(), c.UserID(), r.PathValue("id"), store.TransactionPatch{
-		AccountID: b.AccountID, Date: b.Date, Amount: b.Amount, Description: b.Description,
+		AccountSet: b.AccountID.Set, AccountID: b.AccountID.Value, Date: b.Date, Amount: b.Amount, Description: b.Description,
 		CategorySet: b.CategoryID.Set, CategoryID: b.CategoryID.Value,
 		MerchantSet: b.MerchantID.Set, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
-		Note: b.Note, NeedsReview: b.NeedsReview, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
+		Note: b.Note, NeedsReview: b.NeedsReview, Draft: b.Draft, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
 		CashbackSet: b.CashbackBP.Set, CashbackBP: b.CashbackBP.Value, CashbackAccountSet: b.CashbackTo.Set, CashbackAccountID: b.CashbackTo.Value,
 		EventSet: b.EventID.Set, EventID: b.EventID.Value,
@@ -255,7 +260,7 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller
 	for _, flag := range []struct {
 		name string
 		dst  **bool
-	}{{"needs_review", &f.NeedsReview}, {"cashback", &f.Cashback}} {
+	}{{"needs_review", &f.NeedsReview}, {"cashback", &f.Cashback}, {"draft", &f.Draft}} {
 		switch q.Get(flag.name) {
 		case "":
 		case "true", "false":

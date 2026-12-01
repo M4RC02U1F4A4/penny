@@ -54,8 +54,9 @@ func scanAccount(row interface{ Scan(...any) error }) (Account, error) {
 }
 
 // accountFlows returns, per account, the flows up to a date summed per day.
+// Drafts are no flow (issue #166).
 func accountFlows(ctx context.Context, q querier, userID string, accountID string, on civil.Date) (map[string][]ledger.Flow, error) {
-	query := `SELECT account_id, date, SUM(amount) FROM transactions WHERE user_id = $1 AND date <= $2`
+	query := `SELECT account_id, date, SUM(amount) FROM transactions WHERE user_id = $1 AND date <= $2 AND draft = 0`
 	args := []any{userID, on}
 	if accountID != "" {
 		query += ` AND account_id = $3`

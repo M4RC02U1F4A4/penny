@@ -21,8 +21,9 @@ const (
 
 // Transaction is one movement of money on one account.
 type Transaction struct {
-	ID           string     `json:"id"`
-	AccountID    string     `json:"account_id"`
+	ID string `json:"id"`
+	// AccountID is null only on a draft not given an account yet.
+	AccountID    *string    `json:"account_id"`
 	Date         civil.Date `json:"date"`
 	Amount       int64      `json:"amount"`
 	Description  string     `json:"description"`
@@ -31,7 +32,10 @@ type Transaction struct {
 	MerchantName *string    `json:"merchant_name"`
 	Note         string     `json:"note"`
 	NeedsReview  bool       `json:"needs_review"`
-	ExternalID   *string    `json:"external_id"`
+	// Draft marks a transaction saved to be completed later (issue #166):
+	// listed, but counted in no balance, report, budget or event.
+	Draft      bool    `json:"draft"`
+	ExternalID *string `json:"external_id"`
 	// CapitalFlow marks money paid into (positive) or taken out of
 	// (negative) an investment account from outside Penny: capital, like a
 	// transfer leg, not gain; income or expense in its category.
@@ -64,7 +68,8 @@ type Transaction struct {
 }
 
 // TransactionInput is a new transaction. MerchantName finds or creates a
-// merchant; it is exclusive with MerchantID.
+// merchant; it is exclusive with MerchantID. AccountID is empty only on a
+// draft.
 type TransactionInput struct {
 	AccountID    string
 	Date         civil.Date
@@ -75,6 +80,7 @@ type TransactionInput struct {
 	MerchantName *string
 	Note         string
 	NeedsReview  *bool
+	Draft        bool
 	ExternalID   *string
 	CapitalFlow  bool
 	// FeeCostAccountID makes the transaction a management cost of that
@@ -89,25 +95,25 @@ type TransactionInput struct {
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
 	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.cashback_bp, t.cashback_account_id,
-	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.event_id, t.split_id, t.transfer_id, t.leg, t.created_at, t.updated_at
+	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.event_id, t.split_id, t.transfer_id, t.leg, t.created_at, t.updated_at, t.draft
 	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
 
 func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
-	var cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, ev, sp, tr, leg sql.NullString
+	var acc, cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, ev, sp, tr, leg sql.NullString
 	var cbBP sql.NullInt64
-	var review, capital int
-	err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
-		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &ev, &sp, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
+	var review, capital, draft int
+	err := row.Scan(&t.ID, &acc, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
+		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &ev, &sp, &tr, &leg, &t.CreatedAt, &t.UpdatedAt, &draft)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
 	if err != nil {
 		return Transaction{}, err
 	}
-	t.CategoryID, t.MerchantID, t.MerchantName = strPtr(cat), strPtr(mer), strPtr(merName)
+	t.AccountID, t.CategoryID, t.MerchantID, t.MerchantName = strPtr(acc), strPtr(cat), strPtr(mer), strPtr(merName)
 	t.ExternalID, t.TransferID, t.Leg, t.FeeCostAccountID = strPtr(ext), strPtr(tr), strPtr(leg), strPtr(cost)
-	t.NeedsReview, t.CapitalFlow = review == 1, capital == 1
+	t.NeedsReview, t.CapitalFlow, t.Draft = review == 1, capital == 1, draft == 1
 	if cbBP.Valid {
 		bp := int(cbBP.Int64)
 		t.CashbackBP = &bp
@@ -215,11 +221,40 @@ func externalOfSplit(ctx context.Context, q querier, userID, externalID string) 
 	return id, err
 }
 
+// checkDraft checks the rules of an account that may be missing: only a
+// draft can be without one, and what needs an account (a capital flow, a
+// management cost, an event) needs it on a draft too. A draft is a plain
+// income or expense: no cashback.
+func checkDraft(draft bool, account *string, capitalFlow bool, feeCost *string, cashbackBP *int, eventID *string) error {
+	if draft && cashbackBP != nil {
+		return invalid("draft", "draft_not_allowed", "a draft cannot carry a cashback")
+	}
+	if account != nil {
+		return nil
+	}
+	if !draft {
+		return invalid("account_id", "account_required", "only a draft can be without an account")
+	}
+	if capitalFlow || feeCost != nil || eventID != nil {
+		return invalid("account_id", "account_required", "a capital flow, a management cost or an event needs an account, also on a draft")
+	}
+	return nil
+}
+
 // insertTransaction checks the references of in against the user and
 // inserts it.
 func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string, in TransactionInput) (string, error) {
-	if _, err := getAccount(ctx, tx, userID, in.AccountID); err != nil {
+	var account *string
+	if in.AccountID != "" {
+		account = &in.AccountID
+	}
+	if err := checkDraft(in.Draft, account, in.CapitalFlow, in.FeeCostAccountID, in.CashbackBP, in.EventID); err != nil {
 		return "", err
+	}
+	if account != nil {
+		if _, err := getAccount(ctx, tx, userID, in.AccountID); err != nil {
+			return "", err
+		}
 	}
 	if in.CapitalFlow {
 		if err := checkCapitalFlow(ctx, tx, userID, in.AccountID); err != nil {
@@ -272,17 +307,17 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 		}
 		merchant = &id
 	}
-	review := in.CategoryID == nil
+	review := in.CategoryID == nil && !in.Draft
 	if in.NeedsReview != nil {
 		review = *in.NeedsReview
 	}
 	id := NewID()
 	now := s.stamp()
 	_, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
-		note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, event_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)`,
-		id, userID, in.AccountID, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID,
-		b2i(in.CapitalFlow), in.FeeCostAccountID, in.CashbackBP, in.CashbackAccountID, in.EventID, now)
+		note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, event_id, draft, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)`,
+		id, userID, account, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID,
+		b2i(in.CapitalFlow), in.FeeCostAccountID, in.CashbackBP, in.CashbackAccountID, in.EventID, b2i(in.Draft), now)
 	if err != nil {
 		return "", duplicateExternal(err, "transactions")
 	}
@@ -384,6 +419,8 @@ func (s *Store) GetTransaction(ctx context.Context, userID, id string) (Transact
 // TransactionPatch changes some fields; a nil field is left alone, a Set
 // optional id with a nil value clears it.
 type TransactionPatch struct {
+	// AccountSet with a nil AccountID takes the account off a draft.
+	AccountSet   bool
 	AccountID    *string
 	Date         *civil.Date
 	Amount       *int64
@@ -395,6 +432,7 @@ type TransactionPatch struct {
 	MerchantName *string
 	Note         *string
 	NeedsReview  *bool
+	Draft        *bool
 	ExternalSet  bool
 	ExternalID   *string
 	CapitalFlow  *bool
@@ -431,11 +469,36 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if cur.SplitID != nil {
 			return errSplitPartReadOnly()
 		}
-		if p.AccountID != nil {
-			if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
-				return err
+		if p.AccountSet {
+			if p.AccountID != nil {
+				if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
+					return err
+				}
 			}
-			cur.AccountID = *p.AccountID
+			cur.AccountID = p.AccountID
+		}
+		wasDraft, hadFeeCost := cur.Draft, cur.FeeCostAccountID != nil
+		if p.Draft != nil {
+			cur.Draft = *p.Draft
+		}
+		if p.FeeCostSet {
+			cur.FeeCostAccountID = p.FeeCostID
+		}
+		if p.CapitalFlow != nil {
+			cur.CapitalFlow = *p.CapitalFlow
+		}
+		if p.CashbackSet {
+			cur.CashbackBP = p.CashbackBP
+		}
+		if p.EventSet {
+			cur.EventID = p.EventID
+		}
+		if err := checkDraft(cur.Draft, cur.AccountID, cur.CapitalFlow, cur.FeeCostAccountID, cur.CashbackBP, cur.EventID); err != nil {
+			return err
+		}
+		if wasDraft && !cur.Draft && p.NeedsReview == nil && cur.CategoryID == nil && !p.CategorySet {
+			// Completed without a category: like a new one, to review.
+			cur.NeedsReview = true
 		}
 		if p.Date != nil {
 			cur.Date = *p.Date
@@ -446,13 +509,9 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if p.Description != nil {
 			cur.Description = *p.Description
 		}
-		hadFeeCost := cur.FeeCostAccountID != nil
-		if p.FeeCostSet {
-			cur.FeeCostAccountID = p.FeeCostID
-		}
 		switch {
 		case cur.FeeCostAccountID != nil:
-			cat, err := checkFeeCost(ctx, tx, userID, cur.AccountID, *cur.FeeCostAccountID)
+			cat, err := checkFeeCost(ctx, tx, userID, *cur.AccountID, *cur.FeeCostAccountID)
 			if err != nil {
 				return err
 			}
@@ -503,38 +562,29 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 				}
 			}
 		}
-		if p.CapitalFlow != nil {
-			cur.CapitalFlow = *p.CapitalFlow
-		}
-		if p.CashbackSet {
-			cur.CashbackBP = p.CashbackBP
-		}
 		if p.CashbackAccountSet {
 			cur.CashbackAccountID = p.CashbackAccountID
 		}
 		if cur.CashbackBP == nil {
 			cur.CashbackAccountID = nil
-		} else if err := checkCashback(ctx, tx, userID, cur.AccountID, cur.Amount, cur.CashbackAccountID); err != nil {
+		} else if err := checkCashback(ctx, tx, userID, *cur.AccountID, cur.Amount, cur.CashbackAccountID); err != nil {
 			return err
 		}
-		if cur.CapitalFlow && (p.CapitalFlow != nil || p.AccountID != nil) {
-			if err := checkCapitalFlow(ctx, tx, userID, cur.AccountID); err != nil {
+		if cur.CapitalFlow && (p.CapitalFlow != nil || p.AccountSet) {
+			if err := checkCapitalFlow(ctx, tx, userID, *cur.AccountID); err != nil {
 				return err
 			}
 		}
-		if p.EventSet {
-			cur.EventID = p.EventID
-		}
 		if cur.EventID != nil {
-			if err := checkEvent(ctx, tx, userID, *cur.EventID, cur.AccountID, cur.FeeCostAccountID, cur.CategoryID); err != nil {
+			if err := checkEvent(ctx, tx, userID, *cur.EventID, *cur.AccountID, cur.FeeCostAccountID, cur.CategoryID); err != nil {
 				return err
 			}
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
 			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, capital_flow = $10, fee_cost_account_id = $11, cashback_bp = $12,
-			cashback_account_id = $13, event_id = $14, updated_at = $15 WHERE id = $16 AND user_id = $17`,
+			cashback_account_id = $13, event_id = $14, draft = $15, updated_at = $16 WHERE id = $17 AND user_id = $18`,
 			cur.AccountID, cur.Date, cur.Amount, cur.Description, cur.CategoryID, cur.MerchantID, cur.Note, b2i(cur.NeedsReview),
-			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, cur.CashbackBP, cur.CashbackAccountID, cur.EventID, s.stamp(), id, userID)
+			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, cur.CashbackBP, cur.CashbackAccountID, cur.EventID, b2i(cur.Draft), s.stamp(), id, userID)
 		if err != nil {
 			return duplicateExternal(err, "transactions")
 		}
@@ -582,8 +632,10 @@ type TransactionFilter struct {
 	MerchantID  string
 	From, To    *civil.Date
 	NeedsReview *bool
-	Kind        string
-	Q           string
+	// Draft selects the drafts (true) or the others.
+	Draft *bool
+	Kind  string
+	Q     string
 	// Cashback selects the expenses that carry a cashback (true) or not.
 	Cashback *bool
 	// EventID selects the transactions of an event.
@@ -591,7 +643,7 @@ type TransactionFilter struct {
 }
 
 // Totals sums a whole filter, not one page. Income and expenses are what
-// the reports count (see counted).
+// the reports count (see counted), drafts left out; Count has them.
 type Totals struct {
 	Count    int   `json:"count"`
 	Income   int64 `json:"income"`
@@ -607,12 +659,13 @@ type TransactionPage struct {
 
 // counted is the condition of a transaction the reports count as income or
 // expense: one that is not a transfer leg nor a management cost, on a cash
-// account or a capital flow, or the fee leg of a transfer whose fee is
+// account or a capital flow (or a draft with no account yet, which is an
+// income or an expense too, and which sums leave out on their own), or the fee leg of a transfer whose fee is
 // nobody's management cost (between two cash accounts). Other transactions
 // on investment accounts are part of their return, and the other legs move
 // money between the user's own accounts.
 const counted = `((t.transfer_id IS NULL AND t.fee_cost_account_id IS NULL
-		AND (t.capital_flow = 1 OR EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash')))
+		AND (t.capital_flow = 1 OR t.account_id IS NULL OR EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash')))
 	OR (t.leg = 'fee' AND EXISTS (SELECT 1 FROM transfers ct WHERE ct.id = t.transfer_id AND ct.fee_cost_account_id IS NULL)))`
 
 func likeEscape(s string) string {
@@ -657,6 +710,9 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	}
 	if f.NeedsReview != nil {
 		conds = append(conds, "t.needs_review = "+arg(b2i(*f.NeedsReview)))
+	}
+	if f.Draft != nil {
+		conds = append(conds, "t.draft = "+arg(b2i(*f.Draft)))
 	}
 	switch {
 	case f.Cashback == nil:
@@ -727,8 +783,8 @@ func (s *Store) ListTransactions(ctx context.Context, userID string, f Transacti
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		where, args := f.where(userID)
 		err := tx.QueryRowContext(ctx, `SELECT COUNT(*),
-			COALESCE(SUM(CASE WHEN t.amount > 0 AND `+counted+` THEN t.amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN t.amount < 0 AND `+counted+` THEN -t.amount ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN t.amount > 0 AND t.draft = 0 AND `+counted+` THEN t.amount ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN t.amount < 0 AND t.draft = 0 AND `+counted+` THEN -t.amount ELSE 0 END), 0)
 			FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id WHERE `+where, args...).
 			Scan(&page.Totals.Count, &page.Totals.Income, &page.Totals.Expenses)
 		if err != nil {

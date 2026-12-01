@@ -10,7 +10,7 @@ import (
 
 // LoadReportData reads everything of a user that reports need, up to a
 // date (values need the whole history before it). Archived accounts are
-// included.
+// included; drafts are not (issue #166).
 func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date) (report.Data, error) {
 	var d report.Data
 	err := s.read(ctx, func(tx *sql.Tx) error {
@@ -45,7 +45,7 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			return t, err
 		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id,
 			EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = transactions.id)
-			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
+			FROM transactions WHERE user_id = $1 AND date <= $2 AND draft = 0`, userID, to)
 		if err != nil {
 			return err
 		}

@@ -32,7 +32,7 @@ type demo struct {
 
 func (d *demo) txn(account, date string, amount int64, desc, category, merchant string) string {
 	key := fmt.Sprintf("transaction-%d", len(d.Transactions)+1)
-	t := Transaction{Key: key, AccountKey: account, Date: civil.MustParse(date), Amount: amount, Description: desc}
+	t := Transaction{Key: key, AccountKey: &account, Date: civil.MustParse(date), Amount: amount, Description: desc}
 	if category != "" {
 		t.CategoryKey = sp(category)
 	}
@@ -240,7 +240,7 @@ func TestDemoDocument(t *testing.T) {
 func TestValidateCatchesProblems(t *testing.T) {
 	doc := demoDocument()
 	doc.Version = 2
-	doc.Transactions[0].AccountKey = "nope"
+	doc.Transactions[0].AccountKey = sp("nope")
 	doc.Categories[4].ParentKey = sp("ristoranti")
 	doc.Valuations[0].AccountKey = "corrente"
 	doc.Transfers[0].ToAccountKey = doc.Transfers[0].FromAccountKey

@@ -809,7 +809,8 @@ paths:
         fees of transfers with an investment, and transactions with
         `fee_cost_account_id`) go with the money invested: neither is income
         or expense. `kind=transfer` lists every transfer leg, fee legs
-        included; an item's own `kind` is `transfer` for every leg.
+        included; an item's own `kind` is `transfer` for every leg. Drafts
+        are listed (and in `count`) but never in `income` or `expenses`.
       parameters:
         - { name: account, in: query, schema: { type: string } }
         - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none (uncategorised transactions and cash-to-cash fees)" }
@@ -817,6 +818,7 @@ paths:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: needs_review, in: query, schema: { type: boolean } }
+        - { name: draft, in: query, schema: { type: boolean }, description: "true: the drafts only; false: everything but the drafts" }
         - { name: event, in: query, schema: { type: string }, description: "the transactions of an event" }
         - { name: cashback, in: query, schema: { type: boolean }, description: "true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not" }
         - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
@@ -844,7 +846,7 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
     post:
       tags: [transactions]
-      summary: Create a transaction; without a category it is marked needs_review unless the body says otherwise
+      summary: Create a transaction; without a category it is marked needs_review unless the body says otherwise or it is a draft
       requestBody:
         required: true
         content:
@@ -1866,7 +1868,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Transaction" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, external_id: null, capital_flow: false, fee_cost_account_id: null, cashback_bp: null, cashback_account_id: null, cashback_transaction_id: null, cashback_of: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, draft: false, external_id: null, capital_flow: false, fee_cost_account_id: null, cashback_bp: null, cashback_account_id: null, cashback_transaction_id: null, cashback_of: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
     Transfer:
       description: A transfer
       content:
@@ -1969,6 +1971,8 @@ components:
             - split_part_read_only
             - split_not_cash
             - split_replaces_invalid
+            - account_required
+            - draft_not_allowed
         detail: { type: string }
         errors:
           type: array
@@ -2160,10 +2164,10 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, draft, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
       properties:
         id: { type: string }
-        account_id: { type: string }
+        account_id: { type: [string, "null"], description: "null only on a draft not given an account yet" }
         date: { type: string, format: date }
         amount: { type: integer, description: "cents; negative leaves the account" }
         description: { type: string }
@@ -2172,6 +2176,7 @@ components:
         merchant_name: { type: [string, "null"] }
         note: { type: string }
         needs_review: { type: boolean }
+        draft: { type: boolean, description: "saved to be completed later (issue #166): listed, but counted in no balance, net worth, report, budget, event total or notification" }
         external_id: { type: [string, "null"] }
         capital_flow:
           type: boolean
@@ -2196,9 +2201,9 @@ components:
         split: { $ref: "#/components/schemas/Split", description: "on a part of a split in a list, the whole split" }
     TransactionInput:
       type: object
-      description: "On create, account_id, date and amount are required; merchant (a name, created if missing) excludes merchant_id"
+      description: "On create, date and amount are required, and account_id unless draft is true; merchant (a name, created if missing) excludes merchant_id"
       properties:
-        account_id: { type: string }
+        account_id: { type: [string, "null"], description: "null (or left out on create) only on a draft (account_required otherwise); a PATCH with null takes the account off a draft" }
         date: { type: string, format: date }
         amount: { type: integer, description: "cents, not zero, within ±1000000000000" }
         description: { type: string, maxLength: 200 }
@@ -2206,7 +2211,10 @@ components:
         merchant_id: { type: [string, "null"] }
         merchant: { type: string, maxLength: 60 }
         note: { type: string, maxLength: 2000 }
-        needs_review: { type: boolean }
+        needs_review: { type: boolean, description: "default true without a category, false with one or on a draft; a draft completed without a category becomes true unless the PATCH says otherwise" }
+        draft:
+          type: boolean
+          description: "default false. A draft needs only date and amount and counts in nothing until a PATCH with false completes it; then the usual rules apply (account_required). Only an income or an expense: a cashback is draft_not_allowed, and a capital flow, a management cost or an event still needs an account (account_required). Transfers and splits have no drafts"
         external_id: { type: [string, "null"], maxLength: 200 }
         capital_flow:
           type: boolean
@@ -2545,7 +2553,7 @@ components:
             required: [key, account_key, date, amount]
             properties:
               key: { type: string }
-              account_key: { type: string }
+              account_key: { type: [string, "null"], description: "null only on a draft" }
               date: { type: string, format: date }
               amount: { type: integer }
               description: { type: string }
@@ -2559,6 +2567,7 @@ components:
               cashback_bp: { type: integer, minimum: 1, maximum: 10000, description: "left out when null; the transaction kept for the cashback is not in the document, import makes it" }
               cashback_account_key: { type: string, description: "left out when null" }
               event_key: { type: string, description: "the event it is in; left out when null" }
+              draft: { type: boolean, description: "left out when false; absent reads as false" }
         transfers:
           type: array
           items:

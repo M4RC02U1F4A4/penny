@@ -89,8 +89,9 @@ type Valuation struct {
 // Transaction is a transaction that is not a transfer leg: legs travel as
 // their transfer.
 type Transaction struct {
-	Key         string     `json:"key"`
-	AccountKey  string     `json:"account_key"`
+	Key string `json:"key"`
+	// AccountKey is null only on a draft (issue #166).
+	AccountKey  *string    `json:"account_key"`
 	Date        civil.Date `json:"date"`
 	Amount      int64      `json:"amount"`
 	Description string     `json:"description"`
@@ -112,6 +113,8 @@ type Transaction struct {
 	CashbackAccountKey *string `json:"cashback_account_key,omitempty"`
 	// EventKey puts the transaction in an event; left out when null.
 	EventKey *string `json:"event_key,omitempty"`
+	// Draft is left out when false, like CapitalFlow.
+	Draft bool `json:"draft,omitempty"`
 }
 
 // Split is a payment split into several expenses, with its parts.
@@ -416,8 +419,10 @@ func Validate(d Document) []Problem {
 		external("splits", i, sp.ExternalID)
 	}
 	for i, t := range d.Transactions {
-		k := t.AccountKey
-		ref(accounts, &k, "transactions[%d].account_key", i)
+		if t.AccountKey == nil && !t.Draft {
+			bad("transactions[%d].account_key", "required", i)
+		}
+		ref(accounts, t.AccountKey, "transactions[%d].account_key", i)
 		ref(events, t.EventKey, "transactions[%d].event_key", i)
 		ref(categories, t.CategoryKey, "transactions[%d].category_key", i)
 		ref(merchants, t.MerchantKey, "transactions[%d].merchant_key", i)
