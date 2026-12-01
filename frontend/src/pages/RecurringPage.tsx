@@ -375,6 +375,7 @@ export function RecurringPage() {
   return (
     <Page
       title={ui.recurring.title}
+      phone={{ primary: { label: ui.recurring.new, onClick: () => open(null) } }}
       actions={
         <button type="button" className="btn dark" onClick={() => open(null)}>
           <Plus />

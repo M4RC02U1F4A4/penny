@@ -1,7 +1,7 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
-import { useLogout, useSwipeDown } from './PhoneNav'
+import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
+import { ActionSheet, useLogout, useSwipeDown } from './PhoneNav'
 import { usePhone } from '../lib/usePhone'
 import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
@@ -118,18 +118,81 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
 }
 
 /** The eye of the top bar: blurs every amount on screen. */
-function PrivacyToggle() {
+function PrivacyToggle({ className = 'btn privacy-btn' }: { className?: string }) {
   const on = usePrivate()
   const label = on ? ui.privacy.show : ui.privacy.hide
   return (
-    <button type="button" className="btn privacy-btn" aria-pressed={on} aria-label={label} title={label}
+    <button type="button" className={className} aria-pressed={on} aria-label={label} title={label}
       onClick={() => savePrivate(!on)}>
       {on ? <EyeOff /> : <Eye />}
     </button>
   )
 }
 
-export function TopBar({ title, children }: { title: ReactNode; children?: ReactNode }) {
+/** An action of a phone header: its words, read by a screen reader and
+ * shown in the ··· sheet. */
+export interface PhoneAction {
+  label: string
+  onClick: () => void
+}
+
+/** The header of a page on a phone (Doop T0–T4, issue #165): the title on
+ * one line with at most three round buttons in a fixed order (the eye, ···
+ * for the secondary actions, + for the main one), a back button on a
+ * subpage, then the period bar and the search when the page has them. */
+export interface PhoneHeader {
+  title?: ReactNode
+  back?: string
+  subtitle?: ReactNode
+  primary?: PhoneAction
+  more?: PhoneAction[]
+  period?: ReactNode
+  search?: ReactNode
+}
+
+function PhoneTop({ title, back, subtitle, primary, more, period, search }: PhoneHeader & { title: ReactNode }) {
+  const navigate = useNavigate()
+  const [sheet, setSheet] = useState(false)
+  return (
+    <div className="mh">
+      <div className="mh-row">
+        {back && (
+          <button type="button" className="mh-ic" aria-label={ui.actions.back} onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back))}>
+            <ChevronLeft />
+          </button>
+        )}
+        <h1 className="mh-title">{title}</h1>
+        <div className="mh-acts">
+          <PrivacyToggle className="mh-ic" />
+          {more && more.length > 0 && (
+            <button type="button" className="mh-ic" aria-label={ui.actions.more} onClick={() => setSheet(true)}>
+              <Ellipsis />
+            </button>
+          )}
+          {primary && (
+            <button type="button" className="mh-ic primary" aria-label={primary.label} title={primary.label} onClick={primary.onClick}>
+              <Plus />
+            </button>
+          )}
+        </div>
+      </div>
+      {subtitle && <div className={`mh-sub ${back ? 'indent' : ''}`}>{subtitle}</div>}
+      {period}
+      {search && <div className="mh-search">{search}</div>}
+      {sheet && more && <ActionSheet title={title} actions={more} onClose={() => setSheet(false)} />}
+    </div>
+  )
+}
+
+export function TopBar({ title, children, phone }: { title: ReactNode; children?: ReactNode; phone?: PhoneHeader }) {
+  const isPhone = usePhone()
+  if (isPhone && phone) {
+    return (
+      <header className="top mh-top">
+        <PhoneTop {...phone} title={phone.title ?? title} />
+      </header>
+    )
+  }
   return (
     <header className="top">
       <h1>{title}</h1>

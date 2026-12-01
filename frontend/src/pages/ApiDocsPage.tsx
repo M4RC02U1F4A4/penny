@@ -73,6 +73,7 @@ export function ApiDocsPage() {
   return (
     <Page
       title={ui.apiDocs.title}
+      phone={{ title: ui.apiDocs.short, back: '/impostazioni' }}
       actions={
         <Link to="/impostazioni" className="btn">
           <ArrowLeft />

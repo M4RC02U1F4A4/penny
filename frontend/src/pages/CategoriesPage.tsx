@@ -330,6 +330,15 @@ export function CategoriesPage() {
   return (
     <Page
       title={ui.categories.title}
+      phone={{
+        primary: { label: ui.categories.new, onClick: () => open(null) },
+        search: (
+          <label className="btn search">
+            <Search />
+            <input className="search-input" placeholder={ui.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        ),
+      }}
       actions={
         <>
           <label className="btn search">

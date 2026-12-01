@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { Calendar, ChevronDown } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useFirstOpening } from '../api/queries'
 import { ui } from '../i18n'
 import { addMonths, cap, endOfMonth, formatMonthYear, monthName, today } from '../lib/dates'
@@ -23,6 +23,22 @@ export function previousPeriod(p: PeriodValue): PeriodValue {
   if (p.kind === 'all') return p
   if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) - 1) }
   return { kind: 'month', value: addMonths(`${p.value}-01`, -1).slice(0, 7) }
+}
+
+/** The period after p: the month after, or the year after; the whole
+ * history is itself. */
+export function nextPeriod(p: PeriodValue): PeriodValue {
+  if (p.kind === 'all') return p
+  if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) + 1) }
+  return { kind: 'month', value: addMonths(`${p.value}-01`, 1).slice(0, 7) }
+}
+
+/** Which arrows of the period bar step (issue #165): never past the
+ * current period, and not at all for the whole history. */
+export function canStep(p: PeriodValue, now = today()): { prev: boolean; next: boolean } {
+  if (p.kind === 'all') return { prev: false, next: false }
+  const current = p.kind === 'year' ? now.slice(0, 4) : now.slice(0, 7)
+  return { prev: true, next: p.value < current }
 }
 
 /** How a period reads inside a sentence: "novembre" or "2026". */
@@ -75,7 +91,7 @@ export function usePeriod() {
 
 /** The "Novembre 2026" button: months of this and last year, and every year
  * from the first account's on. */
-export function PeriodPicker({ value, onChange, withAll }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean }) {
+export function PeriodPicker({ value, onChange, withAll, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean; monthsOnly?: boolean }) {
   const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
@@ -102,13 +118,13 @@ export function PeriodPicker({ value, onChange, withAll }: { value: PeriodValue;
               </button>
             ))}
           </div>
-          <div className="picker-col">
+          {!monthsOnly && <div className="picker-col">
             {yearList.map((p) => (
               <button type="button" role="menuitem" key={p.value} aria-current={p.value === value.value} onClick={() => pick(p)}>
                 {p.value}
               </button>
             ))}
-          </div>
+          </div>}
           {withAll && (
             <button type="button" role="menuitem" className="picker-all" aria-current={value.kind === 'all'} onClick={() => pick({ kind: 'all', value: '' })}>
               {ui.chartRange.labels.all}
@@ -117,6 +133,23 @@ export function PeriodPicker({ value, onChange, withAll }: { value: PeriodValue;
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The period bar of a phone header (frame T1, issue #165): the arrows step
+ * to the period before or after, the middle opens the period menu. */
+export function PeriodBar({ value, onChange, withAll, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean; monthsOnly?: boolean }) {
+  const step = canStep(value)
+  return (
+    <div className="mh-period">
+      <button type="button" className="mh-arr" aria-label={ui.actions.prevPeriod} disabled={!step.prev} onClick={() => onChange(previousPeriod(value))}>
+        <ChevronLeft />
+      </button>
+      <PeriodPicker value={value} onChange={onChange} withAll={withAll} monthsOnly={monthsOnly} />
+      <button type="button" className="mh-arr" aria-label={ui.actions.nextPeriod} disabled={!step.next} onClick={() => onChange(nextPeriod(value))}>
+        <ChevronRight />
+      </button>
     </div>
   )
 }

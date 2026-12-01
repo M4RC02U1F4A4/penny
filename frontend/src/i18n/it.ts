@@ -74,6 +74,10 @@ export const it = {
     newAccount: 'Nuovo conto',
   },
   actions: {
+    back: 'Indietro',
+    more: 'Altre azioni',
+    prevPeriod: 'Periodo precedente',
+    nextPeriod: 'Periodo successivo',
     newTransaction: 'Nuovo movimento',
     save: 'Salva',
     saveChanges: 'Salva modifiche',
@@ -635,6 +639,7 @@ export const it = {
     archived: 'archiviato',
   },
   apiDocs: {
+    short: 'API',
     title: 'Documentazione delle API',
     base: (url: string) => `Indirizzo di base: ${url} — ogni operazione qui sotto è relativa a quello.`,
     example: 'Esempio di richiesta',

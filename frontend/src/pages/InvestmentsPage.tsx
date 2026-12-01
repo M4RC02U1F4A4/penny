@@ -34,6 +34,10 @@ export function InvestmentsPage() {
   return (
     <Page
       title={ui.nav.investments}
+      phone={{
+        more: accounts.length > 0 ? [{ label: ui.investments.updateValue, onClick: () => setValuing(true) }] : [],
+        primary: { label: ui.investments.newDeposit, onClick: () => openTx(null, { kind: 'transfer', account: cash?.id, to: current !== 'all' ? current : undefined }) },
+      }}
       actions={
         <>
           <button type="button" className="btn" disabled={accounts.length === 0} onClick={() => setValuing(true)}>

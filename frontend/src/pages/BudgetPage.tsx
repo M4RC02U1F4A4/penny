@@ -5,7 +5,7 @@ import { useBudgetReport, useBudgets, useCategories } from '../api/queries'
 import type { Budget, BudgetStatus, Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
-import { usePeriod } from '../components/period'
+import { usePeriod, PeriodBar } from '../components/period'
 import { ui } from '../i18n'
 import { budgetBar, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { addMonths, cap, daysInMonth, formatDayMonth, formatMonthYear, monthName, parse, today } from '../lib/dates'
@@ -139,6 +139,10 @@ export function BudgetPage() {
   return (
     <Page
       title={ui.budget.title}
+      phone={{
+        primary: { label: ui.budget.new, onClick: () => setDialog({}) },
+        period: <PeriodBar value={{ kind: 'month', value: month }} onChange={(p) => setMonth(p.value)} monthsOnly />,
+      }}
       actions={
         <>
           <div className="bud-month">

@@ -214,12 +214,12 @@ export function AccountPage() {
 
   if (accountsQ.isError)
     return (
-      <Page title={ui.nav.accounts}>
+      <Page title={ui.nav.accounts} phone={{ back: '/' }}>
         <LoadError error={accountsQ.error} className="card" />
       </Page>
     )
   if (!accounts) return null
-  if (!account) return <Page title={ui.nav.accounts}><div className="card empty">{ui.errors.not_found}</div></Page>
+  if (!account) return <Page title={ui.nav.accounts} phone={{ back: '/' }}><div className="card empty">{ui.errors.not_found}</div></Page>
 
   const invest = account.kind === 'investment'
   const lines = withFeesUnderTransfers(items)
@@ -249,6 +249,19 @@ export function AccountPage() {
           </span>
         </span>
       }
+      phone={{
+        title: account.name,
+        back: '/',
+        subtitle: `${ui.account.kinds[account.kind]} · ${ui.account.subtypes[account.subtype]?.toLowerCase()}${account.archived ? ` · ${ui.accountPage.archived}` : ''}`,
+        more: [
+          ...(invest ? [] : [{ label: ui.accountPage.check, onClick: () => setChecking(!checking) }]),
+          { label: ui.accountPage.edit, onClick: () => setDialog('edit') },
+          { label: account.archived ? ui.accountPage.unarchive : ui.accountPage.archive, onClick: () => update.mutate({ id: account.id, archived: !account.archived }) },
+        ],
+        primary: invest
+          ? { label: ui.investments.updateValue, onClick: () => setDialog('value') }
+          : { label: ui.actions.newTransaction, onClick: () => openTx(null, { kind: 'expense', account: account.id }) },
+      }}
       actions={
         <>
           <button type="button" className="btn" onClick={() => setDialog('edit')}>

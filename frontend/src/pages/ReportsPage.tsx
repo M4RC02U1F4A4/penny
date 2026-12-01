@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { useCashflow, useCategories, useFirstOpening } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
-import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState } from '../components/period'
+import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState, PeriodBar } from '../components/period'
 import { LoadError } from '../components/LoadError'
 import { Sankey, type DrawnNode } from '../components/charts/Sankey'
 import { ui } from '../i18n'
@@ -138,16 +138,20 @@ export function ReportsPage() {
   const data = cashflow.data
   const categories = useCategories().data ?? []
   const label = periodLabel(period)
+  const exportCSV = () => {
+    const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.()
+    if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
+  }
   return (
     <Page
       title={ui.nav.reports}
+      phone={{
+        more: [{ label: ui.actions.exportCSV, onClick: exportCSV }],
+        period: <PeriodBar value={period} onChange={setPeriod} withAll />,
+      }}
       actions={
         <>
-          <button type="button" className="btn" disabled={tab === 'cashflow' ? !data : !csv}
-            onClick={() => {
-              const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.()
-              if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
-            }}>
+          <button type="button" className="btn" disabled={tab === 'cashflow' ? !data : !csv} onClick={exportCSV}>
             <Download />
             {ui.actions.exportCSV}
           </button>

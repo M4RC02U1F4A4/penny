@@ -126,6 +126,15 @@ export function MerchantsPage() {
   return (
     <Page
       title={ui.merchants.title}
+      phone={{
+        primary: { label: ui.merchants.new, onClick: () => open(null) },
+        search: (
+          <label className="btn search">
+            <Search />
+            <input className="search-input" placeholder={ui.merchants.search} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        ),
+      }}
       actions={
         <>
           <label className="btn search">

@@ -7,7 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { OverviewBudgetsCard } from './BudgetPage'
-import { PeriodPicker, periodLabel, periodRange, periodWord, previousPeriod, usePeriod } from '../components/period'
+import { PeriodBar, periodLabel, PeriodPicker, periodRange, periodWord, previousPeriod, usePeriod } from '../components/period'
 import { Donut } from '../components/charts/Donut'
 import { change, expenseGroups, type ExpenseGroup } from '../lib/expenses'
 import { SearchBox } from '../components/Shell'
@@ -326,6 +326,7 @@ export function OverviewPage() {
   return (
     <Page
       title={ui.nav.overview}
+      phone={{ period: <PeriodBar value={period} onChange={setPeriod} /> }}
       actions={
         <>
           <SearchBox />

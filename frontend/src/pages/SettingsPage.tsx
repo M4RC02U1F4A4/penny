@@ -824,7 +824,7 @@ export function SettingsPage() {
     </button>
   )
   return (
-    <Page title={ui.settings.title}>
+    <Page title={ui.settings.title} phone={{}}>
       <div className="set-layout">
         <nav className="set-nav">
           {item('profile', <UserIcon />, ui.settings.profile)}

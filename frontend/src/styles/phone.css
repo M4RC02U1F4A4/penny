@@ -198,3 +198,28 @@
   .panel { transition: transform 0.2s ease; }
   .panel-handle { position: absolute; top: calc(6px + var(--safe-top) - 4px); left: 50%; transform: translateX(-50%); margin: 0; z-index: 1; }
 }
+
+/* One header on every page (Doop T0–T4, issue #165): the title row with
+   round buttons in a fixed order, then the period bar and the search. */
+@media (max-width: 760px) {
+  .top.mh-top { display: block; padding: calc(12px + var(--safe-top)) 16px 6px; min-height: 0; }
+  .mh-row { display: flex; align-items: center; gap: 10px; height: 44px; }
+  .mh-title { flex: 1; min-width: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mh-acts { display: flex; gap: 8px; flex: none; }
+  .mh-ic { width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0; background: var(--container); box-shadow: var(--sh); display: grid; place-items: center; color: var(--p); flex: none; cursor: pointer; }
+  .mh-ic.primary { background: var(--p); color: var(--on-dark); box-shadow: none; }
+  .mh-ic[aria-pressed='true'] { color: var(--blue); }
+  .mh-ic svg { width: 18px; height: 18px; }
+  .mh-sub { font-size: 13px; color: var(--s); margin-top: 2px; }
+  .mh-sub.indent { padding-left: 48px; }
+  .mh-period { display: flex; align-items: stretch; margin-top: 10px; height: 42px; border-radius: 12px; background: var(--container); box-shadow: var(--sh); }
+  .mh-arr { width: 46px; flex: none; border: 0; background: transparent; color: var(--s); display: grid; place-items: center; cursor: pointer; }
+  .mh-arr:disabled { opacity: 0.35; cursor: default; }
+  .mh-arr svg { width: 18px; height: 18px; }
+  .mh-period .picker { flex: 1; display: flex; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .mh-period .picker > .btn { flex: 1; justify-content: center; height: 100%; box-shadow: none; background: transparent; border-radius: 0; font-size: 15px; }
+  .mh-period .picker-menu { left: 50%; right: auto; transform: translateX(-50%); }
+  .mh-search { margin-top: 10px; }
+  .mh-search > * { width: 100%; }
+  .mh-search .search { height: 42px; border-radius: 12px; }
+}

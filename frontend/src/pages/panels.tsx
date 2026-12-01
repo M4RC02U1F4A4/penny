@@ -2,7 +2,7 @@
 // body, under the top bar (frames 2 and 4).
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { TopBar } from '../components/Shell'
+import { TopBar, type PhoneHeader } from '../components/Shell'
 import type { Transaction } from '../api/types'
 import { get } from '../api/client'
 import { TransactionPanel, type Preset } from './TransactionPanel'
@@ -57,10 +57,12 @@ export function CurrentPanel() {
 }
 
 /** A page: its top bar, its body, and the side panel when one is open. */
-export function Page({ title, actions, children, bodyClass = '' }: { title: ReactNode; actions?: ReactNode; children: ReactNode; bodyClass?: string }) {
+/** A page: its header (on a phone, `phone` describes it: issue #165), and
+ * its body. */
+export function Page({ title, actions, phone, children, bodyClass = '' }: { title: ReactNode; actions?: ReactNode; phone?: PhoneHeader; children: ReactNode; bodyClass?: string }) {
   return (
     <>
-      <TopBar title={title}>{actions}</TopBar>
+      <TopBar title={title} phone={phone}>{actions}</TopBar>
       <div className="content">
         <div className={`body ${bodyClass}`}>{children}</div>
         <CurrentPanel />

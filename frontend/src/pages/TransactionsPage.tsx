@@ -6,7 +6,7 @@ import type { Account, BudgetEvent, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
-import { PeriodPicker, periodRange, usePeriod } from '../components/period'
+import { PeriodBar, PeriodPicker, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
@@ -369,6 +369,10 @@ export function TransactionsPage() {
     <Page
       title={ui.nav.transactions}
       bodyClass="tx-body"
+      phone={{
+        period: <PeriodBar value={period} onChange={pickPeriod} />,
+        search: <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />,
+      }}
       actions={
         <>
           <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />

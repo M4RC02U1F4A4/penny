@@ -73,6 +73,33 @@ export function useSwipeDown(onClose: () => void, scroller?: RefObject<HTMLEleme
   }
 }
 
+/** The secondary actions of a page's ··· on a phone (frame T3, issue #165):
+ * a sheet from the bottom like Altro, closed by a pick, the ×, the scrim
+ * or a drag down. */
+export function ActionSheet({ title, actions, onClose }: { title: ReactNode; actions: { label: string; onClick: () => void }[]; onClose: () => void }) {
+  const swipe = useSwipeDown(onClose)
+  return (
+    <div className="scrim sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={ui.actions.more} {...swipe} onTouchCancel={swipe.onTouchEnd}>
+        <div className="sheet-handle" />
+        <div className="sheet-hd">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn round" aria-label={ui.actions.close} onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        <div className="sheet-card">
+          {actions.map((a) => (
+            <button type="button" key={a.label} className="sheet-row" onClick={() => { onClose(); a.onClick() }}>
+              <span className="sheet-label">{a.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** "Altro" (frame 18b): what the bottom bar has no room for. */
 function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccount: () => void }) {
   const navigate = useNavigate()

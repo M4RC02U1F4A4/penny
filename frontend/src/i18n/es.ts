@@ -66,6 +66,10 @@ export const es: Dict = {
     newAccount: 'Nueva cuenta',
   },
   actions: {
+    back: 'Atrás',
+    more: 'Más acciones',
+    prevPeriod: 'Periodo anterior',
+    nextPeriod: 'Periodo siguiente',
     newTransaction: 'Nuevo movimiento',
     save: 'Guardar',
     saveChanges: 'Guardar cambios',
@@ -628,6 +632,7 @@ export const es: Dict = {
     archived: 'archivada',
   },
   apiDocs: {
+    short: 'API',
     title: 'Documentación de la API',
     base: (url: string) => `Dirección base: ${url} — cada operación de abajo es relativa a ella.`,
     example: 'Ejemplo de petición',

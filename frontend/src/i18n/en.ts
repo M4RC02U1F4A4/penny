@@ -72,6 +72,10 @@ export const en: Dict = {
     newAccount: 'New account',
   },
   actions: {
+    back: 'Back',
+    more: 'More actions',
+    prevPeriod: 'Previous period',
+    nextPeriod: 'Next period',
     newTransaction: 'New transaction',
     save: 'Save',
     saveChanges: 'Save changes',
@@ -634,6 +638,7 @@ export const en: Dict = {
     archived: 'archived',
   },
   apiDocs: {
+    short: 'API',
     title: 'API documentation',
     base: (url: string) => `Base URL: ${url} — every operation below is relative to it.`,
     example: 'Example request',

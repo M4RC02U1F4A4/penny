@@ -30,7 +30,7 @@ import './styles/phone.css'
 /** A page whose drawing is still waiting for approval. */
 function NotDrawn({ title }: { title: string }) {
   return (
-    <Page title={title}>
+    <Page title={title} phone={{}}>
       <div className="card empty">{ui.settings.notDrawn}</div>
     </Page>
   )
