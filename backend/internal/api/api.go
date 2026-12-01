@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -26,6 +27,16 @@ type Options struct {
 	Logger  *slog.Logger // nil: nothing is logged
 	Now     func() time.Time
 	Version string
+	// PushPublicKey is the VAPID key browsers subscribe with, and Notifier
+	// checks a user's budgets after a write that may move them (issue
+	// #156). Without them there are no notifications.
+	PushPublicKey string
+	Notifier      BudgetNotifier
+}
+
+// BudgetNotifier is told when a user's money moved (notify.Notifier).
+type BudgetNotifier interface {
+	Budgets(ctx context.Context, userID string)
 }
 
 // Access says who may call a route.
@@ -58,6 +69,9 @@ type api struct {
 	log     *slog.Logger
 	now     func() time.Time
 	version string
+
+	pushPublicKey string
+	notifier      BudgetNotifier
 
 	loginIP *ratelimit.Limiter
 	// loginUser counts failures per user and client address, so a stranger
@@ -108,6 +122,8 @@ func build(o Options) *api {
 		log:             o.Logger,
 		now:             o.Now,
 		version:         o.Version,
+		pushPublicKey:   o.PushPublicKey,
+		notifier:        o.Notifier,
 		loginIP:         ratelimit.New(loginPerIP, loginIPWindow, o.Now),
 		loginUser:       ratelimit.New(loginFailures, loginUserWindow, o.Now),
 		loginUserAny:    ratelimit.New(loginFailuresAny, loginUserWindow, o.Now),
@@ -139,6 +155,11 @@ func (a *api) handle(method, pattern string, access Access, h handlerFunc) {
 		}
 		if err != nil {
 			a.fail(w, r, err)
+			return
+		}
+		if method != http.MethodGet && c != nil && c.User.ID != "" && a.notifier != nil && movesBudgets(pattern) {
+			// After the answer, on its own: a budget that went over is told.
+			go a.notifier.Budgets(context.WithoutCancel(r.Context()), c.UserID())
 		}
 	})
 }

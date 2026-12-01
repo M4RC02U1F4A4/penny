@@ -37,6 +37,7 @@ servers:
 tags:
   - name: session
   - name: tokens
+  - name: push
   - name: users
   - name: accounts
   - name: categories
@@ -170,6 +171,13 @@ paths:
                 display_name: { type: string, maxLength: 60 }
                 email: { type: string }
                 language: { type: [string, "null"], enum: [it, en, fr, es, de, null], description: "the interface language; null leaves it to the browser (another value is `invalid`)" }
+                notifications:
+                  type: object
+                  description: turns kinds of push notification on or off; the ones left out stay as they are
+                  properties:
+                    due: { type: boolean }
+                    over: { type: boolean }
+                    pace: { type: boolean }
             example: { display_name: Alice, language: en }
       responses:
         "200": { $ref: "#/components/responses/User" }
@@ -226,6 +234,90 @@ paths:
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
+  /push/key:
+    get:
+      tags: [push]
+      summary: The server's VAPID public key, the applicationServerKey a browser subscribes with (issue #156)
+      responses:
+        "200":
+          description: The key, base64url, an uncompressed P-256 point
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [public_key]
+                properties:
+                  public_key: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /push/subscriptions:
+    get:
+      tags: [push]
+      summary: The caller's devices that receive push notifications, oldest first
+      responses:
+        "200":
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PushSubscription" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [push]
+      summary: Receive push notifications on a device (session only)
+      description: |
+        The body is the browser's PushSubscription as toJSON() gives it,
+        with a label for the settings and the interface language it was
+        made in. Only https endpoints of the browsers' push services are
+        accepted (Google, Mozilla, Apple, Microsoft): another one is
+        `endpoint` `invalid`. The same endpoint again replaces the old
+        device, whoever it belonged to. A user has at most 20 devices
+        (`limit_reached`). A notification never carries an amount: one per
+        payment of a series waiting to be confirmed, one when a budget goes
+        over its amount or above its pace in a period, each once, as the
+        user's `notifications` say.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: { type: string, format: uri }
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: { type: string, description: "base64url, 65 bytes" }
+                    auth: { type: string, description: "base64url, 16 bytes" }
+                label: { type: string, maxLength: 100 }
+                language: { type: [string, "null"], enum: [it, en, fr, es, de, null] }
+            example: { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "BCVx…iw4", auth: "BTBZ…SIgg" }, label: Chrome su Android, language: it }
+      responses:
+        "201":
+          description: The device
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscription" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /push/subscriptions/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      tags: [push]
+      summary: Stop push notifications on a device (session only)
+      responses:
+        "204": { description: Gone }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
   /tokens:
     get:
       tags: [tokens]
@@ -1744,7 +1836,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/User" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000001, username: alice, display_name: Alice, email: alice@penny.example.org, role: admin, disabled: false, created_at: "2026-11-30T10:00:00Z", last_login_at: null, language: null }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000001, username: alice, display_name: Alice, email: alice@penny.example.org, role: admin, disabled: false, created_at: "2026-11-30T10:00:00Z", last_login_at: null, language: null, notifications: { due: true, over: true, pace: false } }
     Account:
       description: An account
       content:
@@ -1941,7 +2033,7 @@ components:
         - duplicate
     User:
       type: object
-      required: [id, username, display_name, email, role, disabled, created_at, last_login_at, language]
+      required: [id, username, display_name, email, role, disabled, created_at, last_login_at, language, notifications]
       properties:
         id: { type: string }
         username: { type: string }
@@ -1952,6 +2044,23 @@ components:
         created_at: { type: string, format: date-time }
         last_login_at: { type: [string, "null"], format: date-time }
         language: { type: [string, "null"], enum: [it, en, fr, es, de, null], description: "the interface language the user chose; null for the browser's" }
+        notifications:
+          type: object
+          description: the kinds of push notification the user receives (issue #156)
+          required: [due, over, pace]
+          properties:
+            due: { type: boolean, description: "a payment of a series waiting to be confirmed; on by default" }
+            over: { type: boolean, description: "a budget over its amount; on by default" }
+            pace: { type: boolean, description: "a budget above its pace; off by default" }
+    PushSubscription:
+      type: object
+      required: [id, endpoint, label, language, created_at]
+      properties:
+        id: { type: string }
+        endpoint: { type: string }
+        label: { type: string }
+        language: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
     NewUser:
       type: object
       required: [username, password]

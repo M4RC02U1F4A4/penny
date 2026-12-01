@@ -20,6 +20,8 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/api"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/config"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/notify"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/push"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/recurring"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
@@ -76,7 +78,27 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 	}()
 
-	runner := &recurring.Runner{Store: st, Loc: cfg.Location, At: cfg.RecurringAt, Now: time.Now, Log: log}
+	// Push notifications (issue #156): the VAPID key is made once and kept
+	// in the database; messages go out after the daily pass and after a
+	// write that moves a budget.
+	privateKey, err := st.PushKey(ctx, func() (string, error) {
+		k, err := push.NewKeys()
+		if err != nil {
+			return "", err
+		}
+		return k.Private(), nil
+	})
+	if err != nil {
+		return fmt.Errorf("push key: %w", err)
+	}
+	keys, err := push.ParseKeys(privateKey)
+	if err != nil {
+		return fmt.Errorf("push key: %w", err)
+	}
+	notifier := &notify.Notifier{Store: st, Sender: &push.Sender{Keys: keys, Client: &http.Client{Timeout: 15 * time.Second}, Now: time.Now},
+		Loc: cfg.Location, Now: time.Now, Log: log}
+
+	runner := &recurring.Runner{Store: st, Loc: cfg.Location, At: cfg.RecurringAt, Now: time.Now, Log: log, After: notifier.Run}
 	background, cancel := context.WithCancel(ctx)
 	defer cancel()
 	jobDone := make(chan struct{})
@@ -86,7 +108,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}()
 	defer func() { cancel(); <-jobDone }()
 
-	handler := api.New(api.Options{Store: st, Config: cfg, Logger: log, Version: version})
+	handler := api.New(api.Options{Store: st, Config: cfg, Logger: log, Version: version, PushPublicKey: keys.Public(), Notifier: notifier})
 
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {

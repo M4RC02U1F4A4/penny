@@ -26,8 +26,18 @@ type User struct {
 	LastLoginAt *string `json:"last_login_at"`
 	// Language is the interface language the user chose, or null for the
 	// browser's (issue #154).
-	Language     *string `json:"language"`
-	PasswordHash string  `json:"-"`
+	Language *string `json:"language"`
+	// Notifications is what the user wants to be told (issue #156).
+	Notifications Notifications `json:"notifications"`
+	PasswordHash  string        `json:"-"`
+}
+
+// Notifications are the kinds of push notification a user receives: a
+// payment to confirm, a budget over its amount, a budget above its pace.
+type Notifications struct {
+	Due  bool `json:"due"`
+	Over bool `json:"over"`
+	Pace bool `json:"pace"`
 }
 
 // NewUser is what creating a user takes.
@@ -40,7 +50,7 @@ type NewUser struct {
 }
 
 // userColumns are read from the users table under the alias u.
-const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash, u.language`
+const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash, u.language, u.notify_due, u.notify_over, u.notify_pace`
 
 // scanUser reads userColumns, then into more the columns that follow them
 // in a join.
@@ -48,7 +58,8 @@ func scanUser(row scanner, more ...any) (User, error) {
 	var u User
 	var disabled int
 	var last, lang sql.NullString
-	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash, &lang}, more...)...)
+	var due, over, pace int
+	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash, &lang, &due, &over, &pace}, more...)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -58,6 +69,7 @@ func scanUser(row scanner, more ...any) (User, error) {
 	u.Disabled = disabled == 1
 	u.LastLoginAt = strPtr(last)
 	u.Language = strPtr(lang)
+	u.Notifications = Notifications{Due: due == 1, Over: over == 1, Pace: pace == 1}
 	return u, nil
 }
 
@@ -204,6 +216,8 @@ type UserPatch struct {
 	// SetLanguage applies Language, which may be nil.
 	SetLanguage bool
 	Language    *string
+	// Due, Over and Pace change one kind of notification each.
+	Due, Over, Pace *bool
 }
 
 // UpdateUser applies p. Leaving the installation without an active
@@ -241,8 +255,18 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p UserPatch) (User, e
 		if p.SetLanguage {
 			cur.Language = p.Language
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = $1, email = $2, role = $3, disabled = $4, password_hash = $5, language = $6 WHERE id = $7`,
-			cur.DisplayName, cur.Email, cur.Role, b2i(cur.Disabled), cur.PasswordHash, cur.Language, id); err != nil {
+		for _, f := range []struct {
+			to  *bool
+			dst *bool
+		}{{p.Due, &cur.Notifications.Due}, {p.Over, &cur.Notifications.Over}, {p.Pace, &cur.Notifications.Pace}} {
+			if f.to != nil {
+				*f.dst = *f.to
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = $1, email = $2, role = $3, disabled = $4, password_hash = $5, language = $6,
+			notify_due = $7, notify_over = $8, notify_pace = $9 WHERE id = $10`,
+			cur.DisplayName, cur.Email, cur.Role, b2i(cur.Disabled), cur.PasswordHash, cur.Language,
+			b2i(cur.Notifications.Due), b2i(cur.Notifications.Over), b2i(cur.Notifications.Pace), id); err != nil {
 			return err
 		}
 		if (p.Disabled != nil && *p.Disabled) || p.PasswordHash != nil {

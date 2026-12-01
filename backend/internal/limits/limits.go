@@ -29,6 +29,10 @@ const BudgetAmounts = 600
 // SplitParts is how many parts one split payment may have.
 const SplitParts = 50
 
+// PushSubscriptions is how many devices one user may receive notifications
+// on (issue #156).
+const PushSubscriptions = 20
+
 // The years a budget may start or end in, and the longest custom budget
 // in days (five years): a budget's figures walk its periods, and its pace
 // lists the payments of the series over its current period.

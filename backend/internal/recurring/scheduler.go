@@ -19,6 +19,9 @@ type Runner struct {
 	At    config.Clock
 	Now   func() time.Time
 	Log   *slog.Logger
+	// After, when set, runs after each pass: the push notifications of
+	// what is due (issue #156).
+	After func(context.Context)
 }
 
 // RunOnce posts every due date up to today in the runner's zone.
@@ -29,6 +32,9 @@ func (r *Runner) RunOnce(ctx context.Context) (posted, pending int) {
 		r.Log.Error("recurring series not posted", "error", err.Error())
 	}
 	r.Log.Info("recurring run", "today", today.String(), "posted", posted, "pending", pending)
+	if r.After != nil {
+		r.After(ctx)
+	}
 	return posted, pending
 }
 

@@ -232,6 +232,12 @@ type mePatch struct {
 	DisplayName *string          `json:"display_name"`
 	Email       *string          `json:"email"`
 	Language    optional[string] `json:"language"`
+	// Notifications turns kinds of push notification on or off (issue #156).
+	Notifications *struct {
+		Due  *bool `json:"due"`
+		Over *bool `json:"over"`
+		Pace *bool `json:"pace"`
+	} `json:"notifications"`
 }
 
 // languages are the interface languages a user can choose (issue #154).
@@ -250,8 +256,11 @@ func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	if len(fs) > 0 {
 		return invalid(fs...)
 	}
-	u, err := a.store.UpdateUser(r.Context(), c.UserID(), store.UserPatch{DisplayName: b.DisplayName, Email: b.Email,
-		SetLanguage: b.Language.Set, Language: b.Language.Value})
+	p := store.UserPatch{DisplayName: b.DisplayName, Email: b.Email, SetLanguage: b.Language.Set, Language: b.Language.Value}
+	if n := b.Notifications; n != nil {
+		p.Due, p.Over, p.Pace = n.Due, n.Over, n.Pace
+	}
+	u, err := a.store.UpdateUser(r.Context(), c.UserID(), p)
 	if err != nil {
 		return err
 	}

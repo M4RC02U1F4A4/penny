@@ -326,6 +326,12 @@ export interface paths {
                          * @enum {string|null}
                          */
                         language?: "it" | "en" | "fr" | "es" | "de" | null;
+                        /** @description turns kinds of push notification on or off; the ones left out stay as they are */
+                        notifications?: {
+                            due?: boolean;
+                            over?: boolean;
+                            pace?: boolean;
+                        };
                     };
                 };
             };
@@ -397,6 +403,191 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's VAPID public key, the applicationServerKey a browser subscribes with (issue */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The key, base64url, an uncompressed P-256 point */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            public_key: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's devices that receive push notifications, oldest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Devices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["PushSubscription"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /**
+         * Receive push notifications on a device (session only)
+         * @description The body is the browser's PushSubscription as toJSON() gives it,
+         *     with a label for the settings and the interface language it was
+         *     made in. Only https endpoints of the browsers' push services are
+         *     accepted (Google, Mozilla, Apple, Microsoft): another one is
+         *     `endpoint` `invalid`. The same endpoint again replaces the old
+         *     device, whoever it belonged to. A user has at most 20 devices
+         *     (`limit_reached`). A notification never carries an amount: one per
+         *     payment of a series waiting to be confirmed, one when a budget goes
+         *     over its amount or above its pace in a period, each once, as the
+         *     user's `notifications` say.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                     *       "keys": {
+                     *         "p256dh": "BCVx…iw4",
+                     *         "auth": "BTBZ…SIgg"
+                     *       },
+                     *       "label": "Chrome su Android",
+                     *       "language": "it"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: uri */
+                        endpoint: string;
+                        keys: {
+                            /** @description base64url, 65 bytes */
+                            p256dh: string;
+                            /** @description base64url, 16 bytes */
+                            auth: string;
+                        };
+                        label?: string;
+                        /** @enum {string|null} */
+                        language?: "it" | "en" | "fr" | "es" | "de" | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The device */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushSubscription"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop push notifications on a device (session only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gone */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -3560,6 +3751,23 @@ export interface components {
              * @enum {string|null}
              */
             language: "it" | "en" | "fr" | "es" | "de" | null;
+            /** @description the kinds of push notification the user receives (issue */
+            notifications: {
+                /** @description a payment of a series waiting to be confirmed; on by default */
+                due: boolean;
+                /** @description a budget over its amount; on by default */
+                over: boolean;
+                /** @description a budget above its pace; off by default */
+                pace: boolean;
+            };
+        };
+        PushSubscription: {
+            id: string;
+            endpoint: string;
+            label: string;
+            language: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         NewUser: {
             username: string;
@@ -4353,7 +4561,12 @@ export interface components {
                  *       "disabled": false,
                  *       "created_at": "2026-11-30T10:00:00Z",
                  *       "last_login_at": null,
-                 *       "language": null
+                 *       "language": null,
+                 *       "notifications": {
+                 *         "due": true,
+                 *         "over": true,
+                 *         "pace": false
+                 *       }
                  *     }
                  */
                 "application/json": components["schemas"]["User"];

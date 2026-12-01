@@ -27,6 +27,10 @@ func seedWorld(c *client) world {
 	var tok struct{ ID string }
 	c.must(http.MethodPost, "/tokens", map[string]any{"name": "script", "scope": "read"}, http.StatusCreated, &tok)
 	w.ids["token"] = tok.ID
+	c.ts.api.pushPublicKey = "key"
+	var dev struct{ ID string }
+	c.must(http.MethodPost, "/push/subscriptions", device("https://fcm.googleapis.com/fcm/send/"+c.user.Username), http.StatusCreated, &dev)
+	w.ids["push"] = dev.ID
 	w.ids["category"] = c.category("Cibo", "").ID
 	w.ids["merchant"] = c.merchant("Supermercato").ID
 	cash := c.account("Conto corrente", "cash", "current", 0).ID
@@ -56,6 +60,7 @@ var crossUserCases = map[string]struct {
 	"PATCH /valuations/{id}":           {"valuation", map[string]any{"value": 1}},
 	"DELETE /valuations/{id}":          {"valuation", nil},
 	"DELETE /tokens/{id}":              {"token", nil},
+	"DELETE /push/subscriptions/{id}":  {"push", nil},
 	"PATCH /categories/{id}":           {"category", map[string]any{"name": "Preso"}},
 	"POST /categories/{id}/delete":     {"category", map[string]any{"move_to": nil}},
 	"PATCH /merchants/{id}":            {"merchant", map[string]any{"name": "Preso"}},

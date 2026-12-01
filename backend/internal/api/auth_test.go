@@ -203,7 +203,7 @@ func TestAdminCreatesAndResetsUsers(t *testing.T) {
 		if _, ok := u["password_hash"]; ok {
 			t.Fatal("hash in the list")
 		}
-		if len(u) != 9 {
+		if len(u) != 10 {
 			t.Fatalf("user carries more than the account: %v", u)
 		}
 	}

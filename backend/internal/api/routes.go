@@ -23,6 +23,11 @@ func (a *api) registerRoutes() {
 	a.handle(delete, "/me", Session, a.deleteMe)
 	a.handle(post, "/me/password", Session, a.changePassword)
 
+	a.handle(get, "/push/key", Data, a.pushKey)
+	a.handle(get, "/push/subscriptions", Data, a.listPushSubscriptions)
+	a.handle(post, "/push/subscriptions", Session, a.createPushSubscription)
+	a.handle(delete, "/push/subscriptions/{id}", Session, a.deletePushSubscription)
+
 	a.handle(get, "/tokens", Session, a.listTokens)
 	a.handle(post, "/tokens", Session, a.createToken)
 	a.handle(delete, "/tokens/{id}", Session, a.deleteToken)
