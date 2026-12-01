@@ -158,6 +158,10 @@
 
   /* Investimenti, the account picker: one line, scrolling sideways. */
   .tabs[role='tablist'] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  /* Strips that scroll sideways show no scrollbar (issue #160): Safari and
+     older WebKit ignore scrollbar-width and need the pseudo-element. */
+  .set-nav, .rep-tabs, .docs-nav { scrollbar-width: none; }
+  .set-nav::-webkit-scrollbar, .rep-tabs::-webkit-scrollbar, .docs-nav::-webkit-scrollbar, .tabs[role='tablist']::-webkit-scrollbar { display: none; }
   .tabs[role='tablist'] button { flex: none; white-space: nowrap; }
 
   /* Esercenti: name, count and last use; the chevron goes. */
