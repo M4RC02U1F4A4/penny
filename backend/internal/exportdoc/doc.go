@@ -36,6 +36,9 @@ type Document struct {
 	Transfers    []Transfer    `json:"transfers"`
 	Series       []Series      `json:"series"`
 	Occurrences  []Occurrence  `json:"occurrences"`
+	// Budgets is left out when empty, so a document without budgets reads
+	// as one written before they existed (issue #135).
+	Budgets []Budget `json:"budgets,omitempty"`
 }
 
 // Header is read first, to refuse an unknown version before the rest.
@@ -150,6 +153,23 @@ type Occurrence struct {
 	TransferKey    *string    `json:"transfer_key"`
 }
 
+// Budget is a category budget and the history of its amount.
+type Budget struct {
+	CategoryKey string         `json:"category_key"`
+	Period      string         `json:"period"`
+	Start       civil.Date     `json:"start"`
+	End         *civil.Date    `json:"end"`
+	Carry       bool           `json:"carry"`
+	Amounts     []BudgetAmount `json:"amounts"`
+	ArchivedOn  *civil.Date    `json:"archived_on"`
+}
+
+type BudgetAmount struct {
+	From       civil.Date `json:"from"`
+	Amount     int64      `json:"amount"`
+	ResetCarry bool       `json:"reset_carry"`
+}
+
 // Problem is one thing wrong with a document, at a path like
 // "transactions[3].account_key".
 type Problem struct {
@@ -185,6 +205,7 @@ func Validate(d Document) []Problem {
 		{"transfers", len(d.Transfers), limits.Transfers},
 		{"series", len(d.Series), limits.Series},
 		{"occurrences", len(d.Occurrences), limits.Occurrences},
+		{"budgets", len(d.Budgets), limits.Budgets},
 	} {
 		if s.n > s.max {
 			bad(s.name, "too_many")
@@ -401,6 +422,28 @@ func Validate(d Document) []Problem {
 			bad("occurrences[%d].due_date", "duplicate", i)
 		}
 		seenDue[due] = true
+	}
+	for i, b := range d.Budgets {
+		k := b.CategoryKey
+		ref(categories, &k, "budgets[%d].category_key", i)
+		switch b.Period {
+		case "month", "quarter", "year":
+		case "custom":
+			if b.End == nil || *b.End < b.Start {
+				bad("budgets[%d].end", "invalid", i)
+			}
+		default:
+			bad("budgets[%d].period", "invalid", i)
+		}
+		if len(b.Amounts) == 0 || len(b.Amounts) > limits.BudgetAmounts {
+			bad("budgets[%d].amounts", "invalid", i)
+		}
+		for _, a := range b.Amounts {
+			if a.Amount < 0 || !ledger.ValidAmount(a.Amount) {
+				bad("budgets[%d].amounts", "out_of_range", i)
+				break
+			}
+		}
 	}
 	return ps
 }

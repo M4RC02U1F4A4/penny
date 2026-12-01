@@ -38,11 +38,13 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
 			var cat, tr, cost sql.NullString
-			var capital int
-			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost)
+			var capital, recurring int
+			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost, &recurring)
 			t.CategoryID, t.TransferID, t.CapitalFlow, t.FeeCostAccount = strPtr(cat), strPtr(tr), capital == 1, strPtr(cost)
+			t.Recurring = recurring == 1
 			return t, err
-		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id
+		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id,
+			EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = transactions.id)
 			FROM transactions WHERE user_id = $1 AND date <= $2`, userID, to)
 		if err != nil {
 			return err

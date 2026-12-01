@@ -1910,6 +1910,167 @@ export interface paths {
         };
         trace?: never;
     };
+    "/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's category budgets, oldest first; archived ones only with ?archived=true */
+        get: {
+            parameters: {
+                query?: {
+                    archived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Budgets */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["Budget"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a category budget; one live budget per category (budget_exists) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "category_id": "0193a8e2-7c00-7000-8000-000000000011",
+                     *       "period": "month",
+                     *       "start": "2026-12-01",
+                     *       "carry": true,
+                     *       "amounts": [
+                     *         {
+                     *           "from": "2026-12-01",
+                     *           "amount": 40000,
+                     *           "reset_carry": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BudgetInput"];
+                };
+            };
+            responses: {
+                201: components["responses"]["Budget"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a budget and its history (archiving keeps the history) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change carry-over, amounts (replaced as a whole list) or archived; category, period and dates are fixed (budget_fixed) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "amounts": [
+                     *         {
+                     *           "from": "2026-12-01",
+                     *           "amount": 40000,
+                     *           "reset_carry": false
+                     *         },
+                     *         {
+                     *           "from": "2027-01-01",
+                     *           "amount": 45000,
+                     *           "reset_carry": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BudgetInput"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Budget"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
     "/recurring": {
         parameters: {
             query?: never;
@@ -2538,6 +2699,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every budget over its period that contains a month (default the current one)
+         * @description Spent is minus the net of the budget's category and its
+         *     subcategories over the period, counted like the reports (refunds
+         *     lower it; management costs and investment flows are not expenses).
+         *     With carry on, what a period leaves (or overspends) is added to the
+         *     next one, from the budget's start, unless an amount entry resets it.
+         *     A period starting after today is not listed. For the period that
+         *     contains today, elapsed_bp, upcoming, due and projected give the
+         *     pace: projected counts the series' payments once and extrapolates
+         *     the rest of the spending to the period's end.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @example 2026-12 */
+                    month?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Budget statuses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            month?: string;
+                            items?: components["schemas"]["BudgetStatus"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/investments": {
         parameters: {
             query?: never;
@@ -2747,7 +2964,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -3090,6 +3307,97 @@ export interface components {
             transaction_id: string | null;
             transfer_id: string | null;
         };
+        BudgetAmount: {
+            /**
+             * Format: date
+             * @description the start of the first period with this amount
+             */
+            from: string;
+            amount: number;
+            /** @description the carry into this period is zero */
+            reset_carry?: boolean;
+        };
+        Budget: {
+            id: string;
+            /** @description any category but a system one; a parent's budget covers its subcategories */
+            category_id: string;
+            /**
+             * @description quarters and years are calendar ones; custom covers start to end once
+             * @enum {string}
+             */
+            period: "month" | "quarter" | "year" | "custom";
+            /**
+             * Format: date
+             * @description the first day of the first period
+             */
+            start: string;
+            /**
+             * Format: date
+             * @description the last day of a custom budget
+             */
+            end: string | null;
+            /** @description what a period leaves or overspends moves to the next one */
+            carry: boolean;
+            /** @description oldest first; the first starts with the budget */
+            amounts: components["schemas"]["BudgetAmount"][];
+            archived: boolean;
+            /**
+             * Format: date
+             * @description the budget stops before the period containing it
+             */
+            archived_on: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description On create, category_id, period, start, amounts (and end for custom) are required */
+        BudgetInput: {
+            category_id?: string;
+            /** @enum {string} */
+            period?: "month" | "quarter" | "year" | "custom";
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string | null;
+            carry?: boolean;
+            amounts?: components["schemas"]["BudgetAmount"][];
+            archived?: boolean;
+        };
+        BudgetDue: {
+            series_id: string;
+            category_id: string;
+            description: string;
+            /** Format: date */
+            date: string;
+            /** @description signed like a transaction */
+            amount: number;
+        };
+        BudgetStatus: {
+            budget_id: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            amount: number;
+            /** @description what the previous periods carried in, negative when they overspent */
+            carry_in: number;
+            /** @description amount + carry_in */
+            available: number;
+            /** @description net of refunds; negative when refunds exceed expenses */
+            spent: number;
+            /** @description available − spent */
+            left: number;
+            /** @description the share of the period's days gone, today included, in basis points; only for the period containing today */
+            elapsed_bp: number | null;
+            /** @description what the series will still take in the period: due dates after today, and due ones not posted yet */
+            upcoming: number;
+            due: components["schemas"]["BudgetDue"][];
+            /** @description the spending expected at the period's end */
+            projected: number | null;
+            /** @enum {string} */
+            status: "on_track" | "above_pace" | "over" | "closed";
+        };
         OccurrenceOverride: {
             /**
              * Format: date
@@ -3244,6 +3552,20 @@ export interface components {
                 state: "pending" | "posted" | "skipped";
                 transaction_key?: string | null;
                 transfer_key?: string | null;
+            }[];
+            /** @description left out when there are none (documents before budgets have none) */
+            budgets?: {
+                category_key: string;
+                /** @enum {string} */
+                period: "month" | "quarter" | "year" | "custom";
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string | null;
+                carry: boolean;
+                amounts: components["schemas"]["BudgetAmount"][];
+                /** Format: date */
+                archived_on: string | null;
             }[];
         };
     };
@@ -3549,6 +3871,36 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["Series"];
+            };
+        };
+        /** @description A budget */
+        Budget: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "id": "0193a8e2-7c00-7000-8000-000000000070",
+                 *       "category_id": "0193a8e2-7c00-7000-8000-000000000011",
+                 *       "period": "month",
+                 *       "start": "2026-12-01",
+                 *       "end": null,
+                 *       "carry": true,
+                 *       "amounts": [
+                 *         {
+                 *           "from": "2026-12-01",
+                 *           "amount": 40000,
+                 *           "reset_carry": false
+                 *         }
+                 *       ],
+                 *       "archived": false,
+                 *       "archived_on": null,
+                 *       "created_at": "2026-12-01T08:00:00Z",
+                 *       "updated_at": "2026-12-01T08:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Budget"];
             };
         };
         /** @description An occurrence */

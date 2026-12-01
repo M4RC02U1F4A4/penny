@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"time"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 )
 
 // keyer hands out the keys of one section: "account-1", "account-2", …
@@ -133,6 +136,19 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		for _, o := range occs {
 			doc.Occurrences = append(doc.Occurrences, exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
 				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)})
+		}
+
+		bs, err := listBudgets(ctx, tx, userID, true)
+		if err != nil {
+			return err
+		}
+		for _, b := range bs {
+			amounts := make([]exportdoc.BudgetAmount, 0, len(b.Amounts))
+			for _, a := range b.Amounts {
+				amounts = append(amounts, exportdoc.BudgetAmount{From: a.From, Amount: a.Amount, ResetCarry: a.ResetCarry})
+			}
+			doc.Budgets = append(doc.Budgets, exportdoc.Budget{CategoryKey: categories.must(b.CategoryID), Period: b.Period, Start: b.Start,
+				End: b.End, Carry: b.Carry, Amounts: amounts, ArchivedOn: b.ArchivedOn})
 		}
 		return nil
 	})
@@ -356,6 +372,26 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				VALUES ($1, $2, $3, $4, $5, $6, $7)`, NewID(), userID, get("s", o.SeriesKey), o.DueDate, o.State, opt("t", o.TransactionKey), opt("x", o.TransferKey))
 			if err := wrap("occurrences", i, err); err != nil {
 				return err
+			}
+		}
+		today := civil.Today(time.UTC, s.now())
+		for i, b := range doc.Budgets {
+			// The checks of POST /budgets, with the archived ones archived
+			// on their own date.
+			in := BudgetInput{CategoryID: get("c", b.CategoryKey), Period: b.Period, Start: b.Start, End: b.End, Carry: b.Carry, Archived: b.ArchivedOn != nil}
+			for _, a := range b.Amounts {
+				in.Amounts = append(in.Amounts, report.BudgetAmount{From: a.From, Amount: a.Amount, ResetCarry: a.ResetCarry})
+			}
+			if err := checkBudget(ctx, tx, userID, "", in, today); err != nil {
+				return wrap("budgets", i, err)
+			}
+			id := NewID()
+			if _, err := tx.ExecContext(ctx, `INSERT INTO budgets (id, user_id, category_id, period, start, end_date, carry, archived_on, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, userID, in.CategoryID, in.Period, in.Start, in.End, b2i(in.Carry), b.ArchivedOn, now); err != nil {
+				return wrap("budgets", i, err)
+			}
+			if err := writeAmounts(ctx, tx, id, in.Amounts); err != nil {
+				return wrap("budgets", i, err)
 			}
 		}
 		return nil

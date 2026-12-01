@@ -18,7 +18,12 @@ const (
 	Categories = 1_000
 	Merchants  = 10_000
 	Series     = 1_000
+	Budgets    = 2_000
 )
+
+// BudgetAmounts is how many amounts the history of one budget may have:
+// a change a month for fifty years.
+const BudgetAmounts = 600
 
 // Tokens is how many API tokens one user may have.
 const Tokens = 100

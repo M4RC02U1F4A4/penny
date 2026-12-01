@@ -351,6 +351,9 @@ func (s *Store) DeleteCategory(ctx context.Context, userID, id string, moveTo *s
 			return err
 		}
 		for _, c := range append(children, id) {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM budgets WHERE user_id = $1 AND category_id = $2`, userID, c); err != nil {
+				return err
+			}
 			for _, q := range []string{
 				`UPDATE transactions SET category_id = $1 WHERE user_id = $2 AND category_id = $3`,
 				`UPDATE transfers SET fee_category_id = $1 WHERE user_id = $2 AND fee_category_id = $3`,

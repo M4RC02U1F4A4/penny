@@ -1,0 +1,214 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
+)
+
+func (c *client) budget(body map[string]any) store.Budget {
+	c.ts.t.Helper()
+	var b store.Budget
+	c.must(http.MethodPost, "/budgets", body, http.StatusCreated, &b)
+	return b
+}
+
+func (c *client) budgetReport(month string) []report.BudgetStatus {
+	c.ts.t.Helper()
+	var out struct {
+		From, To string
+		Items    []report.BudgetStatus
+	}
+	path := "/reports/budgets"
+	if month != "" {
+		path += "?month=" + month
+	}
+	c.must(http.MethodGet, path, nil, http.StatusOK, &out)
+	return out.Items
+}
+
+func monthlyBody(categoryID, start string, amount int64) map[string]any {
+	return map[string]any{"category_id": categoryID, "period": "month", "start": start, "carry": true,
+		"amounts": []map[string]any{{"from": start, "amount": amount}}}
+}
+
+// Issue #135: a monthly budget on a parent counts its subcategories, and
+// what is left carries to the next month.
+func TestBudgetReportWithCarry(t *testing.T) {
+	ts := newTestServer(t) // today is 30 November 2026
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-10", "amount": -30000, "category_id": spesa.ID})
+	b := alice.budget(monthlyBody(cibo.ID, "2026-11-01", 40000))
+	if b.CategoryID != cibo.ID || !b.Carry || len(b.Amounts) != 1 || b.Archived {
+		t.Fatalf("created %+v", b)
+	}
+	nov := alice.budgetReport("")
+	if len(nov) != 1 || nov[0].Spent != 30000 || nov[0].Left != 10000 || nov[0].Status != report.BudgetOnTrack {
+		t.Fatalf("November %+v", nov)
+	}
+	if dec := alice.budgetReport("2026-12"); len(dec) != 0 {
+		t.Fatalf("December is in the future: %+v", dec)
+	}
+	script := alice.tokenClient("read") // a session would expire
+	ts.clock.Advance(18 * 24 * time.Hour)
+	dec := script.budgetReport("2026-12")
+	if len(dec) != 1 || dec[0].CarryIn != 10000 || dec[0].Available != 50000 || dec[0].Status != report.BudgetOnTrack {
+		t.Fatalf("December %+v", dec)
+	}
+}
+
+// The upcoming payments of a series count in the pace.
+func TestBudgetReportUpcoming(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	abb := alice.category("Abbonamenti", "")
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1299, "description": "Musica", "start_date": "2026-12-22", "category_id": abb.ID})
+	alice.budget(map[string]any{"category_id": abb.ID, "period": "month", "start": "2026-11-01", "carry": false,
+		"amounts": []map[string]any{{"from": "2026-11-01", "amount": 6000}}})
+	script := alice.tokenClient("read")
+	ts.clock.Advance(18 * 24 * time.Hour)
+	dec := script.budgetReport("2026-12")
+	if len(dec) != 1 || dec[0].Upcoming != 1299 || len(dec[0].Due) != 1 || dec[0].Due[0].Description != "Musica" {
+		t.Fatalf("got %+v", dec)
+	}
+}
+
+func TestBudgetValidation(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	cibo := alice.category("Cibo", "")
+	inv := alice.systemCategory("investments")
+	bad := func(change func(map[string]any), status int, code string) {
+		t.Helper()
+		body := monthlyBody(cibo.ID, "2026-11-01", 40000)
+		change(body)
+		alice.wantProblem(http.MethodPost, "/budgets", body, status, code)
+	}
+	bad(func(b map[string]any) { b["category_id"] = inv.ID }, http.StatusUnprocessableEntity, "budget_system_category")
+	bad(func(b map[string]any) { b["period"] = "week" }, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) { b["start"] = "2026-11-15" }, http.StatusUnprocessableEntity, "budget_start_invalid")
+	bad(func(b map[string]any) { b["amounts"] = []map[string]any{} }, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) {
+		b["amounts"] = []map[string]any{{"from": "2026-12-01", "amount": 100}}
+	}, http.StatusUnprocessableEntity, "budget_amounts_invalid")
+	bad(func(b map[string]any) {
+		b["amounts"] = []map[string]any{{"from": "2026-11-01", "amount": 100}, {"from": "2026-12-15", "amount": 100}}
+	}, http.StatusUnprocessableEntity, "budget_amounts_invalid")
+	bad(func(b map[string]any) {
+		b["amounts"] = []map[string]any{{"from": "2026-11-01", "amount": -1}}
+	}, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) { b["period"] = "custom"; b["start"] = "2026-11-15" }, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) {
+		b["period"], b["start"], b["end"] = "custom", "2026-11-15", "2026-11-14"
+		b["amounts"] = []map[string]any{{"from": "2026-11-15", "amount": 100}}
+	}, http.StatusUnprocessableEntity, codeValidationFailed)
+	bad(func(b map[string]any) { b["category_id"] = "nope" }, http.StatusNotFound, codeNotFound)
+}
+
+// Issue #135: one live budget per category; an archived one, or a custom
+// one that has ended, does not count.
+func TestBudgetOneLivePerCategory(t *testing.T) {
+	ts := newTestServer(t) // today is 30 November 2026
+	alice := ts.register("alice")
+	cibo := alice.category("Cibo", "")
+	b := alice.budget(monthlyBody(cibo.ID, "2026-11-01", 40000))
+	alice.wantProblem(http.MethodPost, "/budgets", monthlyBody(cibo.ID, "2026-12-01", 50000), http.StatusConflict, "budget_exists")
+	var archived store.Budget
+	alice.must(http.MethodPatch, "/budgets/"+b.ID, map[string]any{"archived": true}, http.StatusOK, &archived)
+	if !archived.Archived || archived.ArchivedOn == nil || archived.ArchivedOn.String() != "2026-11-30" {
+		t.Fatalf("archived %+v", archived)
+	}
+	b2 := alice.budget(monthlyBody(cibo.ID, "2026-12-01", 50000))
+	alice.wantProblem(http.MethodPatch, "/budgets/"+b.ID, map[string]any{"archived": false}, http.StatusConflict, "budget_exists")
+	alice.must(http.MethodDelete, "/budgets/"+b2.ID, nil, http.StatusNoContent, nil)
+	alice.budget(map[string]any{"category_id": cibo.ID, "period": "custom", "start": "2026-11-01", "end": "2026-11-20",
+		"amounts": []map[string]any{{"from": "2026-11-01", "amount": 100}}})
+	alice.budget(monthlyBody(cibo.ID, "2026-12-01", 50000)) // the custom one has ended
+	var list struct{ Items []store.Budget }
+	alice.must(http.MethodGet, "/budgets", nil, http.StatusOK, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("live %+v", list.Items)
+	}
+	alice.must(http.MethodGet, "/budgets?archived=true", nil, http.StatusOK, &list)
+	if len(list.Items) != 3 {
+		t.Fatalf("with archived %+v", list.Items)
+	}
+}
+
+func TestBudgetPatch(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	cibo := alice.category("Cibo", "")
+	svago := alice.category("Svago", "")
+	b := alice.budget(monthlyBody(cibo.ID, "2026-11-01", 40000))
+	for _, body := range []map[string]any{{"category_id": svago.ID}, {"period": "year"}, {"start": "2026-10-01"}} {
+		alice.wantProblem(http.MethodPatch, "/budgets/"+b.ID, body, http.StatusUnprocessableEntity, "budget_fixed")
+	}
+	var got store.Budget
+	alice.must(http.MethodPatch, "/budgets/"+b.ID, map[string]any{"carry": false, "amounts": []map[string]any{
+		{"from": "2026-11-01", "amount": 40000}, {"from": "2026-12-01", "amount": 45000, "reset_carry": true}}}, http.StatusOK, &got)
+	if got.Carry || len(got.Amounts) != 2 || got.Amounts[1].Amount != 45000 || !got.Amounts[1].ResetCarry {
+		t.Fatalf("patched %+v", got)
+	}
+}
+
+// Deleting a category deletes its budget, and its subcategories' too.
+func TestBudgetGoesWithItsCategory(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	alice.budget(monthlyBody(cibo.ID, "2026-11-01", 40000))
+	alice.budget(monthlyBody(spesa.ID, "2026-11-01", 20000))
+	alice.must(http.MethodPost, "/categories/"+cibo.ID+"/delete", map[string]any{"move_to": nil}, http.StatusNoContent, nil)
+	if n := ts.count(`SELECT COUNT(*) FROM budgets`); n != 0 {
+		t.Fatalf("%d budgets left", n)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM budget_amounts`); n != 0 {
+		t.Fatalf("%d amounts left", n)
+	}
+}
+
+func TestBudgetsAreOwnedByTheirUser(t *testing.T) {
+	ts := newTestServer(t)
+	alice, bob := ts.register("alice"), ts.register("bob")
+	b := alice.budget(monthlyBody(alice.category("Cibo", "").ID, "2026-11-01", 40000))
+	bob.wantProblem(http.MethodPatch, "/budgets/"+b.ID, map[string]any{"carry": false}, http.StatusNotFound, codeNotFound)
+	bob.wantProblem(http.MethodDelete, "/budgets/"+b.ID, nil, http.StatusNotFound, codeNotFound)
+	if got := bob.budgetReport(""); len(got) != 0 {
+		t.Fatalf("bob sees %+v", got)
+	}
+	bob.wantProblem(http.MethodPost, "/budgets", monthlyBody(alice.category("Svago", "").ID, "2026-11-01", 1), http.StatusNotFound, codeNotFound)
+}
+
+// Budgets travel in the export, archived ones with their date.
+func TestBudgetsRoundTrip(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.account("Conto corrente", "cash", "current", 0)
+	cibo := alice.category("Cibo", "")
+	old := alice.budget(monthlyBody(cibo.ID, "2026-01-01", 30000))
+	alice.must(http.MethodPatch, "/budgets/"+old.ID, map[string]any{"archived": true}, http.StatusOK, nil)
+	alice.budget(map[string]any{"category_id": cibo.ID, "period": "quarter", "start": "2026-10-01", "carry": true,
+		"amounts": []map[string]any{{"from": "2026-10-01", "amount": 90000}, {"from": "2027-01-01", "amount": 95000, "reset_carry": true}}})
+	first := exportOf(t, alice)
+	if len(first.Budgets) != 2 || first.Budgets[0].ArchivedOn == nil || len(first.Budgets[1].Amounts) != 2 {
+		t.Fatalf("exported %+v", first.Budgets)
+	}
+	bob := ts.register("bob")
+	bob.must(http.MethodPost, "/import", first, http.StatusOK, nil)
+	second := exportOf(t, bob)
+	x, _ := json.Marshal(first)
+	y, _ := json.Marshal(second)
+	if string(x) != string(y) {
+		t.Fatalf("round trip differs:\n%s\n%s", x, y)
+	}
+}
