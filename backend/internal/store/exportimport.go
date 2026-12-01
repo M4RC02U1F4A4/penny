@@ -191,6 +191,7 @@ func userIsEmpty(ctx context.Context, q querier, userID string) (bool, error) {
 		(SELECT COUNT(*) FROM accounts WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM merchants WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM series WHERE user_id = $1) +
+		(SELECT COUNT(*) FROM events WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM categories WHERE user_id = $1 AND system_key IS NULL)`, userID).Scan(&n)
 	return n == 0, err
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, Upload, User as UserIcon, Users } from 'lucide-react'
 import { ApiError, api, get, patch, post } from '../api/client'
-import { useAccounts, useCategories, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
+import { useAccounts, useCategories, useEvents, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
 import { useConfirm } from '../components/Confirm'
 import { LoadError } from '../components/LoadError'
@@ -532,13 +532,14 @@ function DataSection() {
   const accountList = useAccounts(true).data
   const merchantList = useMerchants().data
   const seriesList = useSeries().data
+  const eventList = useEvents(true).data
   const categoryList = useCategories().data
   const movements = useTransactions({}, 1).data?.pages[0]?.totals.count
   const accounts = accountList ?? []
   const merchants = merchantList ?? []
   const series = seriesList ?? []
   const own = (categoryList ?? []).filter((c) => !c.system_key)
-  const empty = accounts.length === 0 && merchants.length === 0 && series.length === 0 && own.length === 0
+  const empty = accounts.length === 0 && merchants.length === 0 && series.length === 0 && own.length === 0 && (eventList ?? []).length === 0
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [dragging, setDragging] = useState(false)
   const file = useRef<HTMLInputElement>(null)

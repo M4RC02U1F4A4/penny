@@ -355,7 +355,7 @@ export const it = {
     exportNote: 'I token di accesso e la password non sono nel file.',
     counts: { accounts: 'conti', transactions: 'movimenti', categories: 'categorie', merchants: 'esercenti', series: 'ricorrenze' } as Record<string, string>,
     importTitle: 'Importa',
-    importHelp: 'Carica un file esportato da Penny. Si importa solo in un utente vuoto: senza conti, movimenti, esercenti o ricorrenze (le due categorie automatiche non contano).',
+    importHelp: 'Carica un file esportato da Penny. Si importa solo in un utente vuoto: senza conti, movimenti, esercenti, ricorrenze o eventi (le categorie automatiche non contano).',
     importClosed: "Questo utente ha già dei dati, quindi l'importazione è chiusa. Per spostare dati da un'altra installazione, accedi con un utente nuovo e importa lì.",
     dropHere: 'Trascina qui il file di esportazione',
     orPick: 'oppure sceglilo dal computer · .json',

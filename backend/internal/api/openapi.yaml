@@ -1632,7 +1632,7 @@ paths:
   /import:
     post:
       tags: [data]
-      summary: Load an export document into a user with no data, all or nothing
+      summary: Load an export document into a user with no data (no accounts, merchants, series, events or categories of their own), all or nothing
       description: |
         The server runs one import at a time: while one runs, another is
         answered 409 `import_in_progress`. A section may hold at most:

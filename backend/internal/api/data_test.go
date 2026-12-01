@@ -204,6 +204,14 @@ func TestImportIntoNonEmptyUser(t *testing.T) {
 	alice.wantProblem(http.MethodPost, "/import", demoDoc(t), http.StatusConflict, "user_not_empty")
 }
 
+// A user who has only an event is not empty either (issue #146).
+func TestImportIntoUserWithOnlyAnEvent(t *testing.T) {
+	ts := newTestServer(t)
+	bob := ts.register("bob")
+	bob.event(map[string]any{"name": "Vacanza al mare", "amount": 150000})
+	bob.wantProblem(http.MethodPost, "/import", demoDoc(t), http.StatusConflict, "user_not_empty")
+}
+
 func TestImportUnknownVersion(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")

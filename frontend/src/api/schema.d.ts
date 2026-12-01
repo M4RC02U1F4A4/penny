@@ -3176,8 +3176,9 @@ export interface paths {
          *     next one, from the budget's start, unless an amount entry resets it.
          *     A period starting after today is not listed. For the period that
          *     contains today, elapsed_bp, upcoming, due and projected give the
-         *     pace: projected counts the series' payments once and extrapolates
-         *     the rest of the spending to the period's end.
+         *     pace: projected counts the series' payments and the movements dated
+         *     after today once, and extrapolates the rest of the spending to the
+         *     period's end. due is in date order.
          */
         get: {
             parameters: {
@@ -3409,7 +3410,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Load an export document into a user with no data, all or nothing
+         * Load an export document into a user with no data (no accounts, merchants, series, events or categories of their own), all or nothing
          * @description The server runs one import at a time: while one runs, another is
          *     answered 409 `import_in_progress`. A section may hold at most:
          *     accounts 500, categories 1000, merchants 10000, valuations 100000,
