@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type DragEvent, type FormEvent } from 're
 import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical, Plus, Search, Trash2, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
+import { useBudgets, useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
 import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
@@ -10,6 +10,7 @@ import { LoadError } from '../components/LoadError'
 import { useConfirm } from '../components/Confirm'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, it } from '../i18n/it'
+import { budgetsDeletedWith } from '../lib/budgets'
 import { relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
@@ -30,6 +31,7 @@ function countWithChildren(c: Category, all: Category[]): number {
  * itself, so a subcategory added from it shows up in it. */
 function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose: () => void; parentFor?: string }) {
   const all = useCategories().data ?? []
+  const budgets = useBudgets(true).data ?? []
   const category = (id && all.find((c) => c.id === id)) || null
   const system = !!category?.system_key
   const children = category ? all.filter((c) => c.parent_id === category.id) : []
@@ -46,6 +48,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
   const remove = useWrite(writes.deleteCategory)
   const ask = useConfirm()
   const count = category ? countWithChildren(category, all) : 0
+  const withBudgets = category ? budgetsDeletedWith(category.id, budgets, all) : 0
   const tops = all.filter((c) => !c.parent_id && !c.system_key && c.id !== category?.id)
   const fail = (e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, 'fallback', ''))
   const submit = (e: FormEvent) => {
@@ -70,7 +73,8 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
                 className="btn danger"
                 onClick={async () => {
                   const to = all.find((c) => c.id === moveTo)
-                  const ok = await ask({ title: it.confirm.category(category.name), body: to ? it.confirm.categoryMoves(to.name) : undefined })
+                  const lines = [to && it.confirm.categoryMoves(to.name), withBudgets > 0 && it.confirm.categoryBudgets(withBudgets)].filter(Boolean)
+                  const ok = await ask({ title: it.confirm.category(category.name), body: lines.length > 0 ? lines.join(' ') : undefined })
                   if (ok) remove.mutate({ id: category.id, move_to: moveTo || null }, { onSuccess: onClose, onError: fail })
                 }}
               >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, budgetsDeletedWith, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -83,5 +83,15 @@ describe('next payment of a budget (issue #144)', () => {
   it('falls back to the earliest pending one when all are past', () => {
     expect(nextDue(due, '2026-11-29')?.date).toBe('2026-11-03')
     expect(nextDue([], '2026-11-29')).toBeUndefined()
+  })
+})
+
+describe('budgets deleted with a category (issue #143)', () => {
+  const categories = [{ id: 'svago', parent_id: null }, { id: 'cinema', parent_id: 'svago' }, { id: 'casa', parent_id: null }]
+  const budgets = [{ category_id: 'svago' }, { category_id: 'cinema' }, { category_id: 'casa' }]
+  it('counts the budgets of the category and of its subcategories', () => {
+    expect(budgetsDeletedWith('svago', budgets, categories)).toBe(2)
+    expect(budgetsDeletedWith('cinema', budgets, categories)).toBe(1)
+    expect(budgetsDeletedWith('casa', [], categories)).toBe(0)
   })
 })

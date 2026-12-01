@@ -89,3 +89,14 @@ export function needsAttention<S extends { status: string; left: number }>(items
 export function nextDue<D extends { date: string }>(due: D[], today: string): D | undefined {
   return due.find((x) => x.date >= today) ?? due[0]
 }
+
+/** How many budgets go when a category is deleted: its own and those of its
+ * subcategories, archived ones included (issue #143). */
+export function budgetsDeletedWith(
+  categoryId: string,
+  budgets: { category_id: string }[],
+  categories: { id: string; parent_id: string | null }[],
+): number {
+  const gone = new Set([categoryId, ...categories.filter((c) => c.parent_id === categoryId).map((c) => c.id)])
+  return budgets.filter((b) => gone.has(b.category_id)).length
+}

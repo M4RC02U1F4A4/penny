@@ -115,6 +115,7 @@ export const it = {
     series: (name: string) => `Eliminare la ricorrenza «${name}»?`,
     category: (name: string) => `Eliminare la categoria «${name}»?`,
     categoryMoves: (to: string) => `I suoi movimenti passano a «${to}».`,
+    categoryBudgets: (n: number) => (n === 1 ? 'Si elimina anche il suo budget.' : `Si eliminano anche i suoi ${n} budget.`),
     account: (name: string) => `Eliminare il conto «${name}»?`,
     accountBody: 'Si elimina solo un conto senza movimenti né valori; uno con la sua storia si archivia.',
     valuation: (day: string) => `Eliminare il valore del ${day}?`,
