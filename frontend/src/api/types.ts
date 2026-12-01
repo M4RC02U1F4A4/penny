@@ -29,6 +29,9 @@ export type Series = S['Series']
 export type SeriesInput = S['SeriesInput']
 export type Occurrence = S['Occurrence']
 export type Summary = S['Summary']
+export type Budget = S['Budget']
+export type BudgetInput = S['BudgetInput']
+export type BudgetStatus = S['BudgetStatus']
 export type Problem = S['Problem']
 
 export type SankeyNode = Elem<Ok<'/reports/cashflow'>['nodes']>

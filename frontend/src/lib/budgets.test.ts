@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { budgetBar, nextPeriodStart, periodStartOf, periodTag, withAmount } from './budgets'
+
+describe('budget periods', () => {
+  it('finds the period that contains a day', () => {
+    expect(periodStartOf('month', '2026-12-18')).toBe('2026-12-01')
+    expect(periodStartOf('quarter', '2026-11-30')).toBe('2026-10-01')
+    expect(periodStartOf('quarter', '2026-01-01')).toBe('2026-01-01')
+    expect(periodStartOf('year', '2026-07-14')).toBe('2026-01-01')
+  })
+  it('finds the next period', () => {
+    expect(nextPeriodStart('month', '2026-12-18')).toBe('2027-01-01')
+    expect(nextPeriodStart('quarter', '2026-11-30')).toBe('2027-01-01')
+    expect(nextPeriodStart('quarter', '2026-05-02')).toBe('2026-07-01')
+    expect(nextPeriodStart('year', '2026-07-14')).toBe('2027-01-01')
+  })
+  it('names the period of a row', () => {
+    expect(periodTag('month', '2026-12-01', '2026-12-31')).toBe('mensile')
+    expect(periodTag('quarter', '2026-10-01', '2026-12-31')).toBe('trimestrale · ott–dic')
+    expect(periodTag('year', '2026-01-01', '2026-12-31')).toBe('annuale')
+    expect(periodTag('custom', '2026-11-01', '2026-12-31')).toBe('1 nov – 31 dic')
+  })
+})
+
+describe('budget amounts', () => {
+  it('adds an amount from a period on, replacing one from the same period', () => {
+    const start = [{ from: '2026-12-01', amount: 40000, reset_carry: false }]
+    expect(withAmount(start, '2027-01-01', 45000)).toEqual([...start, { from: '2027-01-01', amount: 45000, reset_carry: false }])
+    expect(withAmount(start, '2026-12-01', 30000)).toEqual([{ from: '2026-12-01', amount: 30000, reset_carry: false }])
+    expect(withAmount(start, '2027-01-01', 40000, true)).toEqual([...start, { from: '2027-01-01', amount: 40000, reset_carry: true }])
+  })
+})
+
+describe('budget bar', () => {
+  it('fills the spent part and marks today', () => {
+    expect(budgetBar({ available: 46000, spent: 24830, upcoming: 0, elapsed_bp: 5806 })).toEqual({ fill: 54, overFrom: null, soon: 0, today: 58 })
+  })
+  it('hatches beyond the available when over', () => {
+    expect(budgetBar({ available: 7000, spent: 9500, upcoming: 0, elapsed_bp: 5806 })).toEqual({ fill: 100, overFrom: 74, soon: 0, today: 58 })
+    expect(budgetBar({ available: -500, spent: 1000, upcoming: 0, elapsed_bp: null })).toEqual({ fill: 100, overFrom: 0, soon: 0, today: null })
+  })
+  it('is all hatched when the carry-over already ate the budget', () => {
+    expect(budgetBar({ available: -1900, spent: 0, upcoming: 0, elapsed_bp: 323 })).toEqual({ fill: 100, overFrom: 0, soon: 0, today: 3 })
+  })
+  it('shows the upcoming payments after the spent part, within the bar', () => {
+    expect(budgetBar({ available: 6000, spent: 4598, upcoming: 1299, elapsed_bp: 5806 })).toEqual({ fill: 77, overFrom: null, soon: 22, today: 58 })
+    expect(budgetBar({ available: 6000, spent: 5500, upcoming: 1299, elapsed_bp: 5806 }).soon).toBe(8)
+  })
+  it('stays empty when nothing is spent or refunds exceed expenses', () => {
+    expect(budgetBar({ available: 6000, spent: -300, upcoming: 0, elapsed_bp: null }).fill).toBe(0)
+    expect(budgetBar({ available: 0, spent: 0, upcoming: 0, elapsed_bp: null }).fill).toBe(0)
+  })
+})

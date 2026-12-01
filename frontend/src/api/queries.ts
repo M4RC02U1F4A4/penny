@@ -19,6 +19,9 @@ import type {
   MonthSummary,
   Point,
   AccountValue,
+  Budget,
+  BudgetInput,
+  BudgetStatus,
   Series,
   SeriesInput,
   Summary,
@@ -148,6 +151,17 @@ export const useInvestments = () =>
     queryFn: () => get<{ today: string; items: AccountReturn[]; all: AccountReturn }>('/reports/investments'),
   })
 
+export const useBudgets = (archived = false) =>
+  useQuery({ queryKey: ['budgets', archived], queryFn: () => get<{ items: Budget[] }>('/budgets' + qs({ archived })).then((r) => r.items) })
+
+/** Every budget over its period that contains a month ("2026-12"), the
+ * current one when month is undefined (issue #135). */
+export const useBudgetReport = (month?: string) =>
+  useQuery({
+    queryKey: ['reports', 'budgets', month],
+    queryFn: () => get<{ month: string; items: BudgetStatus[] }>('/reports/budgets' + qs({ month })).then((r) => r.items),
+  })
+
 export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<{ items: Token[] }>('/tokens').then((r) => r.items) })
 
 export const useUsers = (enabled: boolean) =>
@@ -193,6 +207,9 @@ export const writes = {
   deleteCategory: ({ id, move_to }: { id: string; move_to: string | null }) => post<void>(`/categories/${id}/delete`, { move_to }),
   createSeries: (body: SeriesInput) => post<Series>('/recurring', body),
   updateSeries: ({ id, ...body }: WithId<SeriesInput>) => patch<Series>(`/recurring/${id}`, body),
+  createBudget: (body: BudgetInput) => post<Budget>('/budgets', body),
+  updateBudget: ({ id, ...body }: WithId<BudgetInput>) => patch<Budget>(`/budgets/${id}`, body),
+  deleteBudget: (id: string) => del(`/budgets/${id}`),
   createToken: (body: { name: string; scope: Token['scope'] }) => post<Token & { token: string }>('/tokens', body),
   deleteToken: (id: string) => del(`/tokens/${id}`),
   createUser: (body: NewUser) => post<User>('/users', body),

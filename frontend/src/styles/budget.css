@@ -1,0 +1,96 @@
+/* Budget (frame 36, variant A; phone frame 39), issue #135. */
+.bud-month { display: flex; align-items: center; gap: 2px; font-weight: 500; white-space: nowrap; }
+.bud-month .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.bud-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.bud-wrap.with-events { grid-template-columns: minmax(0, 1fr) 372px; }
+.bud-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.bud-strip { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; padding: 14px 4px; }
+.bud-strip > div { padding: 0 16px; border-left: 1px solid var(--line); min-width: 0; }
+.bud-strip > div:first-child { border-left: 0; }
+.bud-strip .l { font-size: 12px; color: var(--s); display: flex; align-items: center; gap: 6px; }
+.bud-strip .v { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; }
+.bud-strip .v small { font-size: 14px; font-weight: 400; color: var(--s); letter-spacing: 0; }
+.bud-strip .v.small { font-size: 15px; margin-top: 6px; }
+.bud-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--p); display: block; }
+.bud-strip .dot.amb { background: var(--amber); }
+.bud-strip .dot.red { background: var(--red); }
+.month-bar { height: 6px; background: var(--inset); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+.month-bar i { display: block; height: 100%; background: var(--s); border-radius: 3px; }
+
+.bud-list { padding: 0; overflow: hidden; }
+.bud-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 10px; }
+.bud-hd small { font-size: 12px; color: var(--s); text-align: right; }
+.bud-empty { padding: 28px 20px 32px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; color: var(--s); font-size: 13px; }
+.bud-empty b { color: var(--p); font-weight: 500; font-size: 14px; }
+
+.bud-row { display: grid; grid-template-columns: 230px minmax(0, 1fr) 176px 32px; gap: 20px; align-items: center; padding: 12px 12px 12px 20px; border-top: 1px solid var(--line); cursor: pointer; }
+.bud-row:hover { background: color-mix(in srgb, var(--inset) 45%, transparent); }
+.bud-row.archived { opacity: 0.6; }
+.bud-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bud-name > div { min-width: 0; }
+.bud-name b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bud-tags { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
+.bud-tags .tag { display: inline-flex; align-items: center; gap: 3px; }
+.bud-tags .tag svg { width: 11px; height: 11px; }
+.tag.carry-in { background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 75%, var(--ink)); }
+.tag.carry-out { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: color-mix(in srgb, var(--red) 75%, var(--ink)); }
+
+.bud-bar .track { position: relative; height: 8px; background: var(--inset); border-radius: 4px; }
+.bud-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--p); }
+.bud-bar .fill.amb { background: var(--amber); }
+.bud-bar .fill.red { background: var(--red); }
+.bud-bar .over { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, var(--red) 0 3px, color-mix(in srgb, var(--red) 35%, var(--container)) 3px 6px); }
+.bud-bar .fill.cut { border-radius: 4px 0 0 4px; }
+.bud-bar .soon { position: absolute; top: 0; bottom: 0; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, var(--t) 0 3px, var(--inset) 3px 6px); }
+.bud-bar .today { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--p); border-radius: 1px; box-shadow: 0 0 0 2px var(--container); }
+.bud-bar .cap { font-size: 12px; color: var(--s); margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bud-bar .cap.amb { color: var(--amber); }
+.bud-bar .cap.red { color: var(--red); }
+.bud-bar .cap-ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
+
+.bud-am { text-align: right; font-size: 13px; }
+.bud-am b { font-weight: 500; }
+.bud-am .r { font-size: 12px; color: var(--s); margin-top: 3px; }
+.bud-edit { opacity: 0; }
+.bud-row:hover .bud-edit, .bud-edit:focus-visible { opacity: 1; }
+
+/* The dialog */
+.bud-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bud-periods .tile { height: auto; padding: 8px 10px; }
+.bud-periods .tile small { display: block; font-size: 11.5px; color: var(--s); margin-top: 1px; }
+.input.ro { display: flex; align-items: center; gap: 8px; background: var(--inset); color: var(--s); box-shadow: none; }
+.input.ro svg { width: 14px; height: 14px; margin-left: auto; color: var(--t); }
+.bud-hist { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; }
+.bud-hist div { display: flex; justify-content: space-between; padding: 7px 10px; border-top: 1px solid var(--line); color: var(--s); }
+.bud-hist div:first-child { border-top: 0; }
+.bud-hist div:last-child .num { color: var(--p); }
+.bud-carry { padding: 10px 12px; border-radius: 8px; box-shadow: var(--sh); }
+.bud-carry-now { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 8px; font-size: 13px;
+  background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 75%, var(--ink)); }
+.bud-carry-now.neg { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: color-mix(in srgb, var(--red) 75%, var(--ink)); }
+.bud-carry-now svg { width: 14px; height: 14px; flex: none; }
+.bud-carry-now .btn { margin-left: auto; height: 28px; font-size: 12px; }
+.modal-ic { width: 16px; height: 16px; color: var(--s); }
+
+@media (max-width: 1180px) {
+  .bud-wrap.with-events { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .bud-strip { grid-template-columns: repeat(3, 1fr); padding: 0 0 12px; }
+  .bud-strip > div:first-child { grid-column: 1 / -1; border: 0; padding: 12px 14px 12px; }
+  .bud-strip > div:nth-child(2) { border-left: 0; }
+  .bud-strip > div { padding: 0 14px; }
+  .bud-strip .v { font-size: 20px; }
+  .bud-strip .v small { font-size: 12px; }
+  .bud-hd small { display: none; }
+  .bud-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name am' 'bar bar'; gap: 10px 12px; padding: 12px 16px; }
+  .bud-name { grid-area: name; }
+  .bud-am { grid-area: am; }
+  .bud-bar { grid-area: bar; }
+  .bud-edit { display: none; }
+  .bud-bar .track { height: 6px; }
+}

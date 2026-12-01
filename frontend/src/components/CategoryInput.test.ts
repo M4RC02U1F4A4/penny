@@ -25,6 +25,9 @@ describe('categoryOptions', () => {
   it('offers Spese di gestione under Investimenti only with withFees', () => {
     expect(ids('', true)).toEqual(['none', 'cibo', 'spesa', 'risto', 'casa', 'cond', 'fees', 'cb', 'sv'])
   })
+  it('leaves out none when a category is required (a budget)', () => {
+    expect(categoryOptions(all.filter((c) => !c.system_key), '', false, true).map((o) => o.category?.id ?? 'none')).toEqual(['cibo', 'spesa', 'risto', 'casa', 'cond', 'sv'])
+  })
   it('keeps the children of a parent that matches', () => {
     expect(ids('cibo')).toEqual(['cibo', 'spesa', 'risto'])
   })

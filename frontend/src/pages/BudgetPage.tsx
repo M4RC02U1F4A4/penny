@@ -1,0 +1,181 @@
+import { useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router'
+import { ChevronLeft, ChevronRight, Clock, Pencil, Plus, RotateCcw } from 'lucide-react'
+import { useBudgetReport, useBudgets, useCategories } from '../api/queries'
+import type { Budget, BudgetStatus, Category } from '../api/types'
+import { Tinted, categoryColor } from '../components/CategoryPill'
+import { LoadError } from '../components/LoadError'
+import { usePeriod } from '../components/period'
+import { it } from '../i18n/it'
+import { budgetBar, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { MONTHS, addMonths, daysInMonth, parse, today } from '../lib/dates'
+import { formatCents } from '../lib/money'
+import { BudgetDialog } from './BudgetDialog'
+import { Page } from './panels'
+import '../styles/budget.css'
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const monthLabel = (month: string) => `${cap(MONTHS[parse(month).m - 1]!)} ${parse(month).y}`
+const monthWord = (date: string) => MONTHS[parse(date).m - 1]!
+
+/** The tone of a row's bar and caption. */
+const tone = (s: BudgetStatus) => (s.status === 'over' || s.left < 0 ? 'red' : s.status === 'above_pace' ? 'amb' : '')
+
+function BudgetRow({ s, b, categories, onOpen, onEdit }: {
+  s: BudgetStatus
+  b: Budget
+  categories: Category[]
+  onOpen: () => void
+  onEdit: () => void
+}) {
+  const c = categories.find((x) => x.id === b.category_id)
+  const bar = budgetBar(s)
+  const t = tone(s)
+  const next = s.due[0]
+  const caption = () => {
+    const pct = s.available > 0 ? Math.round((s.spent / s.available) * 100) : null
+    const head = pct === null ? it.budget.status[s.status] : `${pct}% · ${it.budget.status[s.status]}`
+    if (s.status === 'above_pace' && s.projected !== null && s.upcoming === 0)
+      return <>{head} · {it.budget.estimate} <span className="num">{formatCents(s.projected)}</span></>
+    if (next && s.status !== 'closed')
+      return <><Clock className="cap-ic" />{head} · {it.budget.nextPayment} <span className="num">{formatCents(-next.amount)}</span> {it.budget.on(String(parse(next.date).d))}</>
+    return head
+  }
+  return (
+    <div className={`bud-row ${b.archived ? 'archived' : ''}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+      <div className="bud-name">
+        {c && <Tinted color={categoryColor(c, categories)} icon={c.icon} />}
+        <div>
+          <b>{c?.name ?? '—'}</b>
+          <div className="bud-tags">
+            <span className="tag">{periodTag(b.period as BudgetPeriod, s.from, s.to)}</span>
+            {s.carry_in !== 0 && (
+              <span className={`tag ${s.carry_in > 0 ? 'carry-in' : 'carry-out'}`}>
+                <RotateCcw />
+                <span className="num">{formatCents(s.carry_in, { sign: true })}</span>
+              </span>
+            )}
+            {b.archived && <span className="tag">{it.budget.archived}</span>}
+          </div>
+        </div>
+      </div>
+      <div className="bud-bar">
+        <div className="track">
+          <span className={`fill ${t} ${bar.overFrom !== null || bar.soon > 0 ? 'cut' : ''}`} style={{ width: `${bar.overFrom ?? bar.fill}%` }} />
+          {bar.overFrom !== null && <span className="over" style={{ left: `${bar.overFrom}%` }} />}
+          {bar.soon > 0 && <span className="soon" style={{ left: `${bar.fill}%`, width: `${bar.soon}%` }} />}
+          {bar.today !== null && <span className="today" style={{ left: `${bar.today}%` }} />}
+        </div>
+        <div className={`cap ${t}`}>{caption()}</div>
+      </div>
+      <div className="bud-am">
+        <div className="num">
+          <b>{formatCents(s.spent)}</b> {it.budget.of} {formatCents(s.available)}
+        </div>
+        <div className="r">
+          {s.left < 0 ? (
+            <>{it.budget.overBy} <span className="num down">{formatCents(-s.left)}</span></>
+          ) : s.upcoming > 0 && s.status !== 'closed' ? (
+            <>{it.budget.afterRecurring} <span className="num">{formatCents(s.left - s.upcoming)}</span></>
+          ) : (
+            <>{it.budget.left} <span className="num up">{formatCents(s.left)}</span></>
+          )}
+        </div>
+      </div>
+      <button type="button" className="icon-btn bud-edit" aria-label={it.budget.edit} title={it.budget.edit}
+        onClick={(e) => { e.stopPropagation(); onEdit() }}>
+        <Pencil />
+      </button>
+    </div>
+  )
+}
+
+/** Budget (frame 36, variant A): category budgets as rows with a bar and a
+ * mark for today (issue #135). */
+export function BudgetPage() {
+  const now = today()
+  const current = now.slice(0, 7)
+  const [month, setMonth] = useState(current)
+  const reportQ = useBudgetReport(month === current ? undefined : month)
+  const budgets = useBudgets(true).data ?? []
+  const categories = useCategories().data ?? []
+  const [dialog, setDialog] = useState<{ budget?: Budget } | null>(null)
+  const navigate = useNavigate()
+  const { setPeriod } = usePeriod()
+  const items = (reportQ.data ?? []).filter((s) => budgets.some((b) => b.id === s.budget_id))
+  const isCurrent = month === current
+  const over = items.filter((s) => s.left < 0).length
+  const above = items.filter((s) => s.status === 'above_pace').length
+  const first = `${month}-01`
+  const days = daysInMonth(parse(first).y, parse(first).m)
+  const day = parse(now).d
+
+  const openMovements = (b: Budget) => {
+    setPeriod(b.period === 'year' ? { kind: 'year', value: month.slice(0, 4) } : { kind: 'month', value: month })
+    navigate(`/movimenti?category=${b.category_id}`)
+  }
+
+  return (
+    <Page
+      title={it.budget.title}
+      actions={
+        <>
+          <div className="bud-month">
+            <button type="button" className="icon-btn" aria-label={it.budget.prev} onClick={() => setMonth(addMonths(first, -1).slice(0, 7))}>
+              <ChevronLeft />
+            </button>
+            <span>{monthLabel(first)}</span>
+            <button type="button" className="icon-btn" aria-label={it.budget.next} disabled={isCurrent} onClick={() => setMonth(addMonths(first, 1).slice(0, 7))}>
+              <ChevronRight />
+            </button>
+          </div>
+          <button type="button" className="btn dark" onClick={() => setDialog({})}>
+            <Plus />
+            <span className="d-only">{it.budget.new}</span>
+          </button>
+        </>
+      }
+    >
+      <div className="bud-wrap">
+        <div className="bud-main">
+          <div className="card bud-strip">
+            <div>
+              {isCurrent ? (
+                <>
+                  <div className="l">{it.budget.dayOf(cap(monthWord(now)), day, days)}</div>
+                  <div className="v">
+                    {it.budget.daysLeft(days - day)} <small>{it.budget.toMonthEnd}</small>
+                  </div>
+                  <div className="month-bar"><i style={{ width: `${Math.round((day / days) * 100)}%` } as CSSProperties} /></div>
+                </>
+              ) : (
+                <div className="v small">{it.budget.closedMonth(monthLabel(first))}</div>
+              )}
+            </div>
+            <div><div className="l"><i className="dot" />{it.budget.onTrack}</div><div className="v">{items.length - over - above}</div></div>
+            <div><div className="l"><i className="dot amb" />{it.budget.abovePace}</div><div className="v">{above}</div></div>
+            <div><div className="l"><i className="dot red" />{it.budget.overMany}</div><div className="v down">{over}</div></div>
+          </div>
+          <div className="card bud-list">
+            <div className="bud-hd">
+              <h2>{it.budget.byCategory}</h2>
+              {isCurrent && <small className="d-only">{it.budget.todayHint}</small>}
+            </div>
+            {reportQ.isError && <LoadError error={reportQ.error} />}
+            {reportQ.isSuccess && items.length === 0 && (
+              <div className="bud-empty">
+                <b>{it.budget.empty}</b>
+                <span>{it.budget.emptyHint}</span>
+              </div>
+            )}
+            {items.map((s) => {
+              const b = budgets.find((x) => x.id === s.budget_id)!
+              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b)} onEdit={() => setDialog({ budget: b })} />
+            })}
+          </div>
+        </div>
+      </div>
+      {dialog && <BudgetDialog budget={dialog.budget} status={items.find((s) => s.budget_id === dialog.budget?.id)} onClose={() => setDialog(null)} />}
+    </Page>
+  )
+}

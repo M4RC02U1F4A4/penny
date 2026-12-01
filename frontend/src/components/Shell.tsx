@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { useLogout } from './PhoneNav'
-import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
+import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { it } from '../i18n/it'
 import { formatCents } from '../lib/money'
@@ -54,6 +54,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const accountsQ = useAccounts()
   const accounts = accountsQ.data ?? []
   const review = useReviewCount().data ?? 0
+  const over = useBudgetReport().data?.filter((b) => b.left < 0).length ?? 0
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
   const name = me?.display_name || me?.username || ''
@@ -74,6 +75,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
         {link('/', <LayoutDashboard />, it.nav.overview)}
         {link('/movimenti', <ArrowLeftRight />, it.nav.transactions, review > 0 ? it.nav.toReview(review) : undefined)}
         {link('/ricorrenze', <Repeat />, it.nav.recurring)}
+        {link('/budget', <Target />, it.nav.budget, over > 0 ? <span className="down">{it.nav.overBudgets(over)}</span> : undefined)}
         {link('/resoconti', <ChartPie />, it.nav.reports)}
         {link('/investimenti', <TrendingUp />, it.nav.investments)}
       </nav>

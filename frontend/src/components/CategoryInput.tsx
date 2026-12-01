@@ -19,12 +19,12 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').to
  * cost of a cash account, issue #107). With a query, a category matches by
  * name; a parent that matches brings its children, a child that matches
  * comes alone, with its parent beside it (issue #111). */
-export function categoryOptions(categories: Category[], query: string, withFees = false): CategoryOption[] {
+export function categoryOptions(categories: Category[], query: string, withFees = false, required = false): CategoryOption[] {
   const pickable = (c: Category) => !c.system_key || c.system_key === 'cashback' || (withFees && c.system_key === 'investment_fees')
   const byId = new Map(categories.map((c) => [c.id, c]))
   const tops = categories.filter((c) => !c.parent_id && (pickable(c) || categories.some((k) => k.parent_id === c.id && pickable(k))))
   const q = fold(query.trim())
-  const out: CategoryOption[] = q ? [] : [{ category: null, child: false }]
+  const out: CategoryOption[] = q || required ? [] : [{ category: null, child: false }]
   for (const top of tops) {
     const kids = categories.filter((c) => c.parent_id === top.id && pickable(c))
     const topMatches = !q || fold(top.name).includes(q)
@@ -57,19 +57,21 @@ function Highlight({ text, query }: { text: string; query: string }): ReactNode 
 
 /** The category field of the movement and series panels (issue #111):
  * typing filters the menu; arrows and Enter pick, Escape closes. */
-export function CategoryInput({ id, value, onChange, categories, withFees }: {
+export function CategoryInput({ id, value, onChange, categories, withFees, required }: {
   id: string
   value: string
   onChange: (v: string) => void
   categories: Category[]
   withFees?: boolean
+  /** No "Nessuna categoria": a budget needs one (issue #135). */
+  required?: boolean
 }) {
   const [query, setQuery] = useState<string | null>(null)
   const [active, setActive] = useState(0)
   const menu = useRef<HTMLDivElement>(null)
   const open = query !== null
   const selected = categories.find((c) => c.id === value)
-  const options = open ? categoryOptions(categories, query, withFees) : []
+  const options = open ? categoryOptions(categories, query, withFees, required) : []
 
   const pick = (o: CategoryOption | undefined) => {
     if (o) onChange(o.category?.id ?? '')
@@ -104,7 +106,7 @@ export function CategoryInput({ id, value, onChange, categories, withFees }: {
         id={id}
         className={`input ${selected && !open ? 'with-dot' : ''}`}
         value={open ? query : selected ? categoryLabel(selected, categories) : ''}
-        placeholder={it.form.noCategory}
+        placeholder={required ? it.form.pickCategory : it.form.noCategory}
         autoComplete="off"
         role="combobox"
         aria-expanded={open}

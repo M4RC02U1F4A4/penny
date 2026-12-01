@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ApiError, post } from '../api/client'
 import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
@@ -117,6 +117,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
         </div>
         <div className="sheet-card">
           {row('/ricorrenze', <Repeat />, it.nav.recurring)}
+          {row('/budget', <Target />, it.nav.budget)}
           {row('/investimenti', <TrendingUp />, it.nav.investments)}
           {row('/categorie', <Tag />, it.nav.categories, categories)}
           {row('/esercenti', <Store />, it.nav.merchants, merchants)}

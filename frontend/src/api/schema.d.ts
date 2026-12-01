@@ -2999,7 +2999,7 @@ export interface components {
          *     - before_from: a report's to before its from.
          *     - before_start: a series' end_date before its start_date.
          *     - range_too_long: a report over about 50 years, occurrences over
-         *       about 10.
+         *       about 10, a custom budget over five years.
          *     - exclusive_with_merchant_id: merchant and merchant_id both given.
          *     - not_allowed: a field this operation does not take.
          *     - count: a batch with no line or more than 1000.
@@ -3328,12 +3328,12 @@ export interface components {
             period: "month" | "quarter" | "year" | "custom";
             /**
              * Format: date
-             * @description the first day of the first period
+             * @description the first day of the first period, in 1970–2200
              */
             start: string;
             /**
              * Format: date
-             * @description the last day of a custom budget
+             * @description the last day of a custom budget, less than five years after start
              */
             end: string | null;
             /** @description what a period leaves or overspends moves to the next one */

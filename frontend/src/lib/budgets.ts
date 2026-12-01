@@ -1,0 +1,64 @@
+// What the Budget page computes from the API's figures (issue #135): the
+// server decided every amount, this only places them.
+import { addMonths, parse, shortMonth } from './dates'
+
+export type BudgetPeriod = 'month' | 'quarter' | 'year' | 'custom'
+
+export interface Amount {
+  from: string
+  amount: number
+  reset_carry?: boolean
+}
+
+/** The first day of the repeating period that contains a day. */
+export function periodStartOf(period: BudgetPeriod, date: string): string {
+  const { y, m } = parse(date)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  if (period === 'year') return `${y}-01-01`
+  if (period === 'quarter') return `${y}-${pad(Math.floor((m - 1) / 3) * 3 + 1)}-01`
+  return `${y}-${pad(m)}-01`
+}
+
+/** The first day of the period after the one that contains a day. */
+export function nextPeriodStart(period: BudgetPeriod, date: string): string {
+  const months = period === 'year' ? 12 : period === 'quarter' ? 3 : 1
+  return addMonths(periodStartOf(period, date), months)
+}
+
+const day = (date: string) => `${parse(date).d} ${shortMonth(date)}`
+
+/** The tag of a row: "mensile", "trimestrale · ott–dic", "annuale", or the
+ * dates of a custom budget. */
+export function periodTag(period: BudgetPeriod, from: string, to: string): string {
+  switch (period) {
+    case 'month':
+      return 'mensile'
+    case 'quarter':
+      return `trimestrale · ${shortMonth(from)}–${shortMonth(to)}`
+    case 'year':
+      return 'annuale'
+    default:
+      return `${day(from)} – ${day(to)}`
+  }
+}
+
+/** The history with an amount from a period on: it replaces the entry of
+ * that period, if there is one. */
+export function withAmount(amounts: Amount[], from: string, amount: number, resetCarry = false): Amount[] {
+  const kept = amounts.filter((a) => a.from !== from)
+  return [...kept, { from, amount, reset_carry: resetCarry }].sort((a, b) => a.from.localeCompare(b.from))
+}
+
+/** The bar of a row, in percent of its length: the spent part, where the
+ * available ends when overspent (beyond it the bar is hatched), the
+ * upcoming payments after the spent part, and today's mark. */
+export function budgetBar(s: { available: number; spent: number; upcoming: number; elapsed_bp: number | null }) {
+  const today = s.elapsed_bp === null ? null : Math.round(s.elapsed_bp / 100)
+  if (s.available < 0 && s.spent <= 0) return { fill: 100, overFrom: 0, soon: 0, today }
+  if (s.spent > s.available && s.spent > 0) {
+    return { fill: 100, overFrom: Math.max(0, Math.round((s.available / s.spent) * 100)), soon: 0, today }
+  }
+  const pct = (v: number) => (s.available > 0 ? Math.round((Math.max(0, v) / s.available) * 100) : 0)
+  const fill = pct(s.spent)
+  return { fill, overFrom: null, soon: Math.min(pct(s.upcoming), 100 - fill), today }
+}
