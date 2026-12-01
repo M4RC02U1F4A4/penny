@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"errors"
 	"fmt"
@@ -162,8 +163,35 @@ func copyBeforeMigrating(ctx context.Context, db *sql.DB, path string) error {
 	return nil
 }
 
-func applyMigration(ctx context.Context, db *sql.DB, m migration) (bool, error) {
-	tx, err := db.BeginTx(ctx, nil)
+// foreignKeysOff is the first line of a migration that rebuilds a table:
+// SQLite asks for foreign keys off while a table is dropped and renamed,
+// and that can only change outside a transaction. Such a migration runs on
+// a connection of its own, checks every foreign key before it commits, and
+// turns them back on. SQLite-only, like the rebuild itself.
+const foreignKeysOff = "-- penny:foreign-keys-off\n"
+
+func applyMigration(ctx context.Context, db *sql.DB, m migration) (done bool, err error) {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	rebuild := strings.HasPrefix(m.sql, foreignKeysOff)
+	if rebuild {
+		if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+			return false, err
+		}
+		defer func() {
+			if _, onErr := conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`); onErr != nil {
+				// Never give the pool back a connection without foreign keys.
+				_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+				if err == nil {
+					err = onErr
+				}
+			}
+		}()
+	}
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
@@ -178,6 +206,15 @@ func applyMigration(ctx context.Context, db *sql.DB, m migration) (bool, error) 
 	}
 	if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 		return false, err
+	}
+	if rebuild {
+		var table string
+		switch err := tx.QueryRowContext(ctx, `SELECT "table" FROM pragma_foreign_key_check`).Scan(&table); {
+		case err == nil:
+			return false, fmt.Errorf("a row of %s breaks a foreign key", table)
+		case !errors.Is(err, sql.ErrNoRows):
+			return false, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, m.version); err != nil {
 		return false, err
