@@ -43,6 +43,7 @@ tags:
   - name: merchants
   - name: transactions
   - name: transfers
+  - name: splits
   - name: recurring
   - name: budgets
   - name: events
@@ -840,6 +841,58 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /splits:
+    post:
+      tags: [splits]
+      summary: Pay once and split it into expenses of their own category; the parts are transactions, edited only through the split
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SplitInput" }
+            example: { account_id: 0193a8e2-7c00-7000-8000-000000000003, date: "2026-11-28", merchant: Supermercato, parts: [{ category_id: 0193a8e2-7c00-7000-8000-000000000012, amount: -6240 }, { category_id: 0193a8e2-7c00-7000-8000-000000000016, amount: -1800 }] }
+      responses:
+        "201": { $ref: "#/components/responses/Split" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /splits/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [splits]
+      summary: One split with its parts
+      responses:
+        "200": { $ref: "#/components/responses/Split" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [splits]
+      summary: Change a split as a whole; parts, when given, replace the old ones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SplitInput" }
+            example: { note: spesa del mese }
+      responses:
+        "200": { $ref: "#/components/responses/Split" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [splits]
+      summary: Delete a split and its parts
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
   /transfers:
     get:
       tags: [transfers]
@@ -1742,6 +1795,12 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Event" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000080, name: Vacanza in Sardegna, amount: 150000, start: "2027-07-03", end: "2027-07-10", icon: plane, color: "#0ea5e9", archived: false, archived_on: null, created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z", spent: 42000, transaction_count: 1, state: upcoming, categories: [{ category_id: 0193a8e2-7c00-7000-8000-000000000015, spent: 42000 }] }
+    Split:
+      description: A split
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Split" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000090, account_id: 0193a8e2-7c00-7000-8000-000000000003, date: "2026-11-28", description: "", merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Supermercato, note: "", event_id: null, amount: -8040, parts: [{ category_id: 0193a8e2-7c00-7000-8000-000000000012, amount: -6240 }, { category_id: 0193a8e2-7c00-7000-8000-000000000016, amount: -1800 }], part_ids: [0193a8e2-7c00-7000-8000-000000000091, 0193a8e2-7c00-7000-8000-000000000092], created_at: "2026-11-28T18:00:00Z", updated_at: "2026-11-28T18:00:00Z" }
     Occurrence:
       description: An occurrence
       content:
@@ -1811,6 +1870,8 @@ components:
             - budget_amounts_invalid
             - budget_fixed
             - event_not_allowed
+            - split_part_read_only
+            - split_not_cash
         detail: { type: string }
         errors:
           type: array
@@ -1983,7 +2044,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -2009,6 +2070,7 @@ components:
           description: "the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment"
         cashback_of: { type: [string, "null"], description: "on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense" }
         event_id: { type: [string, "null"], description: "the event the transaction was put in (issue #136)" }
+        split_id: { type: [string, "null"], description: "the split this transaction is a part of; such a part is read-only (split_part_read_only) and changes through its split" }
         transfer_id: { type: [string, "null"] }
         leg: { type: [string, "null"], enum: [out, in, fee, null] }
         kind: { type: string, enum: [expense, income, transfer] }
@@ -2236,6 +2298,41 @@ components:
         icon: { type: string }
         color: { type: string }
         archived: { type: boolean }
+    SplitPart:
+      type: object
+      required: [category_id, amount]
+      properties:
+        category_id: { type: [string, "null"], description: "an ordinary category (category_not_assignable for a system one)" }
+        amount: { type: integer, description: "negative: every part is an expense" }
+    Split:
+      type: object
+      required: [id, account_id, date, description, merchant_id, merchant_name, note, event_id, amount, parts, part_ids, created_at, updated_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string, description: "a cash account (split_not_cash otherwise)" }
+        date: { type: string, format: date }
+        description: { type: string }
+        merchant_id: { type: [string, "null"] }
+        merchant_name: { type: [string, "null"] }
+        note: { type: string }
+        event_id: { type: [string, "null"], description: "the event of every part" }
+        amount: { type: integer, description: "the sum of the parts: what left the account" }
+        parts: { type: array, items: { $ref: "#/components/schemas/SplitPart" } }
+        part_ids: { type: array, items: { type: string }, description: "the transactions of the parts, read-only on their own (split_part_read_only)" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SplitInput:
+      type: object
+      description: "On create, account_id, date and parts (2 to 50) are required; merchant (a name, created if missing) excludes merchant_id"
+      properties:
+        account_id: { type: string }
+        date: { type: string, format: date }
+        description: { type: string }
+        merchant_id: { type: [string, "null"] }
+        merchant: { type: string }
+        note: { type: string }
+        event_id: { type: [string, "null"] }
+        parts: { type: array, items: { $ref: "#/components/schemas/SplitPart" }, minItems: 2, maxItems: 50 }
     OccurrenceOverride:
       type: object
       properties:
@@ -2397,6 +2494,26 @@ components:
               state: { type: string, enum: [pending, posted, skipped] }
               transaction_key: { type: [string, "null"] }
               transfer_key: { type: [string, "null"] }
+        splits:
+          type: array
+          description: "left out when there are none; their parts are not in transactions"
+          items:
+            type: object
+            required: [account_key, date, description, merchant_key, note, event_key, parts]
+            properties:
+              account_key: { type: string }
+              date: { type: string, format: date }
+              description: { type: string }
+              merchant_key: { type: [string, "null"] }
+              note: { type: string }
+              event_key: { type: [string, "null"] }
+              parts:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    category_key: { type: [string, "null"] }
+                    amount: { type: integer }
         events:
           type: array
           description: "left out when there are none; a transaction points to its event with event_key"

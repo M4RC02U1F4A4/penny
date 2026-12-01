@@ -223,8 +223,13 @@ func (s *Store) DeleteEvent(ctx context.Context, userID, id string) error {
 		if _, err := getEventRow(ctx, tx, userID, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE transactions SET event_id = NULL WHERE user_id = $1 AND event_id = $2`, userID, id); err != nil {
-			return err
+		for _, q := range []string{
+			`UPDATE transactions SET event_id = NULL WHERE user_id = $1 AND event_id = $2`,
+			`UPDATE splits SET event_id = NULL WHERE user_id = $1 AND event_id = $2`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, userID, id); err != nil {
+				return err
+			}
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM events WHERE id = $1 AND user_id = $2`, id, userID)
 		return err
@@ -274,6 +279,9 @@ func (s *Store) AddToEvent(ctx context.Context, userID, eventID string, ids []st
 			t, err := getTransaction(ctx, tx, userID, id)
 			if err != nil {
 				return err
+			}
+			if t.SplitID != nil {
+				return errSplitPartReadOnly()
 			}
 			if t.TransferID != nil || t.CashbackOf != nil {
 				return errEventNotAllowed()

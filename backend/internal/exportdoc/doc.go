@@ -41,6 +41,9 @@ type Document struct {
 	Budgets []Budget `json:"budgets,omitempty"`
 	// Events, like Budgets, are left out when empty (issue #136).
 	Events []Event `json:"events,omitempty"`
+	// Splits carry their parts; the parts are not in Transactions. Left
+	// out when empty (issue #140).
+	Splits []Split `json:"splits,omitempty"`
 }
 
 // Header is read first, to refuse an unknown version before the rest.
@@ -109,6 +112,22 @@ type Transaction struct {
 	CashbackAccountKey *string `json:"cashback_account_key,omitempty"`
 	// EventKey puts the transaction in an event; left out when null.
 	EventKey *string `json:"event_key,omitempty"`
+}
+
+// Split is a payment split into several expenses, with its parts.
+type Split struct {
+	AccountKey  string      `json:"account_key"`
+	Date        civil.Date  `json:"date"`
+	Description string      `json:"description"`
+	MerchantKey *string     `json:"merchant_key"`
+	Note        string      `json:"note"`
+	EventKey    *string     `json:"event_key"`
+	Parts       []SplitPart `json:"parts"`
+}
+
+type SplitPart struct {
+	CategoryKey *string `json:"category_key"`
+	Amount      int64   `json:"amount"`
 }
 
 // Event is an event budget; its transactions point to it with event_key.
@@ -223,6 +242,7 @@ func Validate(d Document) []Problem {
 		{"occurrences", len(d.Occurrences), limits.Occurrences},
 		{"budgets", len(d.Budgets), limits.Budgets},
 		{"events", len(d.Events), limits.Events},
+		{"splits", len(d.Splits), limits.Transactions},
 	} {
 		if s.n > s.max {
 			bad(s.name, "too_many")
@@ -375,6 +395,23 @@ func Validate(d Document) []Problem {
 		if e.Start != nil && e.End != nil && *e.End < *e.Start {
 			bad("events[%d].end", "before_start", i)
 		}
+	}
+	for i, sp := range d.Splits {
+		k := sp.AccountKey
+		ref(accounts, &k, "splits[%d].account_key", i)
+		ref(merchants, sp.MerchantKey, "splits[%d].merchant_key", i)
+		ref(events, sp.EventKey, "splits[%d].event_key", i)
+		if len(sp.Parts) < 2 || len(sp.Parts) > 50 {
+			bad("splits[%d].parts", "invalid", i)
+		}
+		for _, p := range sp.Parts {
+			ref(categories, p.CategoryKey, "splits[%d].parts", i)
+			if p.Amount >= 0 || !ledger.ValidAmount(p.Amount) {
+				bad("splits[%d].parts", "out_of_range", i)
+			}
+		}
+		text("splits", i, "description", sp.Description, limits.DescriptionLength)
+		text("splits", i, "note", sp.Note, limits.NoteLength)
 	}
 	for i, t := range d.Transactions {
 		k := t.AccountKey

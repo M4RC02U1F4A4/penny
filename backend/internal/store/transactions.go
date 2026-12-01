@@ -48,7 +48,9 @@ type Transaction struct {
 	CashbackTransactionID *string `json:"cashback_transaction_id"`
 	CashbackOf            *string `json:"cashback_of"`
 	// EventID is the event the transaction was put in (issue #136).
-	EventID    *string `json:"event_id"`
+	EventID *string `json:"event_id"`
+	// SplitID makes the transaction a part of a split (issue #140).
+	SplitID    *string `json:"split_id"`
 	TransferID *string `json:"transfer_id"`
 	Leg        *string `json:"leg"`
 	Kind       string  `json:"kind"`
@@ -57,6 +59,8 @@ type Transaction struct {
 	// Transfer is the whole transfer, on its legs and on the one item that
 	// stands for it in a collapsed list.
 	Transfer *Transfer `json:"transfer,omitempty"`
+	// Split is the whole split, on its parts in a list.
+	Split *Split `json:"split,omitempty"`
 }
 
 // TransactionInput is a new transaction. MerchantName finds or creates a
@@ -85,16 +89,16 @@ type TransactionInput struct {
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
 	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.cashback_bp, t.cashback_account_id,
-	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.event_id, t.transfer_id, t.leg, t.created_at, t.updated_at
+	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.event_id, t.split_id, t.transfer_id, t.leg, t.created_at, t.updated_at
 	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
 
 func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
-	var cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, ev, tr, leg sql.NullString
+	var cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, ev, sp, tr, leg sql.NullString
 	var cbBP sql.NullInt64
 	var review, capital int
 	err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
-		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &ev, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
+		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &ev, &sp, &tr, &leg, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
@@ -108,7 +112,7 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 		bp := int(cbBP.Int64)
 		t.CashbackBP = &bp
 	}
-	t.CashbackAccountID, t.CashbackTransactionID, t.CashbackOf, t.EventID = strPtr(cbAccount), strPtr(cbTx), strPtr(cbOf), strPtr(ev)
+	t.CashbackAccountID, t.CashbackTransactionID, t.CashbackOf, t.EventID, t.SplitID = strPtr(cbAccount), strPtr(cbTx), strPtr(cbOf), strPtr(ev), strPtr(sp)
 	switch {
 	case t.TransferID != nil:
 		t.Kind = KindTransfer
@@ -338,6 +342,9 @@ func (s *Store) GetTransaction(ctx context.Context, userID, id string) (Transact
 		if err := attachTransfers(ctx, tx, userID, ts); err != nil {
 			return err
 		}
+		if err := attachSplits(ctx, tx, userID, ts); err != nil {
+			return err
+		}
 		t = ts[0]
 		return nil
 	})
@@ -390,6 +397,9 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		}
 		if cur.CashbackOf != nil {
 			return errCashbackReadOnly()
+		}
+		if cur.SplitID != nil {
+			return errSplitPartReadOnly()
 		}
 		if p.AccountID != nil {
 			if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
@@ -513,6 +523,9 @@ func (s *Store) DeleteTransaction(ctx context.Context, userID, id string) error 
 		}
 		if cur.CashbackOf != nil {
 			return errCashbackReadOnly()
+		}
+		if cur.SplitID != nil {
+			return errSplitPartReadOnly()
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`, userID, id); err != nil {
 			return err
@@ -700,7 +713,10 @@ func (s *Store) ListTransactions(ctx context.Context, userID string, f Transacti
 			return err
 		}
 		page.Items, page.NextCursor = cutPage(items, limit, func(t Transaction) (civil.Date, string) { return t.Date, t.ID })
-		return attachTransfers(ctx, tx, userID, page.Items)
+		if err := attachTransfers(ctx, tx, userID, page.Items); err != nil {
+			return err
+		}
+		return attachSplits(ctx, tx, userID, page.Items)
 	})
 	return page, err
 }

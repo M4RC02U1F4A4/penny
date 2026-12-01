@@ -106,7 +106,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				Icon: e.Icon, Color: e.Color, ArchivedOn: e.ArchivedOn})
 		}
 
-		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL AND t.cashback_of IS NULL ORDER BY t.date, t.id`, userID)
+		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL AND t.cashback_of IS NULL AND t.split_id IS NULL ORDER BY t.date, t.id`, userID)
 		if err != nil {
 			return err
 		}
@@ -147,6 +147,22 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		for _, o := range occs {
 			doc.Occurrences = append(doc.Occurrences, exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
 				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)})
+		}
+
+		sps, err := queryAll(ctx, tx, scanSplit, splitSelect+` WHERE s.user_id = $1 ORDER BY s.date, s.created_at, s.id`, userID)
+		if err != nil {
+			return err
+		}
+		if err := withParts(ctx, tx, userID, sps); err != nil {
+			return err
+		}
+		for _, sp := range sps {
+			parts := make([]exportdoc.SplitPart, 0, len(sp.Parts))
+			for _, p := range sp.Parts {
+				parts = append(parts, exportdoc.SplitPart{CategoryKey: categories.of(p.CategoryID), Amount: p.Amount})
+			}
+			doc.Splits = append(doc.Splits, exportdoc.Split{AccountKey: accounts.must(sp.AccountID), Date: sp.Date, Description: sp.Description,
+				MerchantKey: merchants.of(sp.MerchantID), Note: sp.Note, EventKey: events.of(sp.EventID), Parts: parts})
 		}
 
 		bs, err := listBudgets(ctx, tx, userID, true)
@@ -390,6 +406,17 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				VALUES ($1, $2, $3, $4, $5, $6, $7)`, NewID(), userID, get("s", o.SeriesKey), o.DueDate, o.State, opt("t", o.TransactionKey), opt("x", o.TransferKey))
 			if err := wrap("occurrences", i, err); err != nil {
 				return err
+			}
+		}
+		for i, sp := range doc.Splits {
+			// The checks of POST /splits.
+			in := SplitInput{AccountID: get("a", sp.AccountKey), Date: sp.Date, Description: sp.Description, MerchantID: opt("m", sp.MerchantKey),
+				Note: sp.Note, EventID: opt("e", sp.EventKey)}
+			for _, p := range sp.Parts {
+				in.Parts = append(in.Parts, SplitPart{CategoryID: opt("c", p.CategoryKey), Amount: p.Amount})
+			}
+			if err := s.writeSplit(ctx, tx, userID, NewID(), in, true); err != nil {
+				return wrap("splits", i, err)
 			}
 		}
 		today := civil.Today(time.UTC, s.now())

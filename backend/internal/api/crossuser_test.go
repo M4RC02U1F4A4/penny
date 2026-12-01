@@ -37,6 +37,7 @@ func seedWorld(c *client) world {
 	w.ids["occurrence"] = *s.Pending[0].ID
 	w.ids["budget"] = c.budget(monthlyBody(w.ids["category"], "2026-11-01", 40000)).ID
 	w.ids["event"] = c.event(map[string]any{"name": "Trasloco", "amount": 200000}).ID
+	w.ids["split"] = c.split(map[string]any{"account_id": cash, "date": "2026-11-28", "parts": []map[string]any{{"category_id": w.ids["category"], "amount": -100}, {"category_id": nil, "amount": -200}}}).ID
 	return w
 }
 
@@ -76,6 +77,9 @@ var crossUserCases = map[string]struct {
 	"DELETE /budgets/{id}":             {"budget", nil},
 	"GET /budgets/{id}/history":        {"budget", nil},
 	"GET /events/{id}":                 {"event", nil},
+	"GET /splits/{id}":                 {"split", nil},
+	"PATCH /splits/{id}":               {"split", map[string]any{"note": "x"}},
+	"DELETE /splits/{id}":              {"split", nil},
 	"PATCH /events/{id}":               {"event", map[string]any{"amount": 1}},
 	"DELETE /events/{id}":              {"event", nil},
 	"POST /events/{id}/transactions":   {"event", map[string]any{"ids": []string{"x"}}},
@@ -87,7 +91,7 @@ var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": t
 func snapshot(t *testing.T, ts *testServer, userID string) string {
 	t.Helper()
 	var b strings.Builder
-	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events"} {
+	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events", "splits"} {
 		rows, err := ts.store.DB().QueryContext(context.Background(), `SELECT * FROM `+table+` WHERE user_id = $1 ORDER BY id`, userID)
 		if err != nil {
 			t.Fatal(err)

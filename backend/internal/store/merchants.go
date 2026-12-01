@@ -128,6 +128,7 @@ func (s *Store) MergeMerchant(ctx context.Context, userID, id, into string) (Mer
 		for _, q := range []string{
 			`UPDATE transactions SET merchant_id = $1 WHERE user_id = $2 AND merchant_id = $3`,
 			`UPDATE series SET merchant_id = $1 WHERE user_id = $2 AND merchant_id = $3`,
+			`UPDATE splits SET merchant_id = $1 WHERE user_id = $2 AND merchant_id = $3`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, into, userID, id); err != nil {
 				return err

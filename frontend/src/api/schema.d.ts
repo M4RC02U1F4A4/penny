@@ -1735,6 +1735,147 @@ export interface paths {
         };
         trace?: never;
     };
+    "/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay once and split it into expenses of their own category; the parts are transactions, edited only through the split */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "account_id": "0193a8e2-7c00-7000-8000-000000000003",
+                     *       "date": "2026-11-28",
+                     *       "merchant": "Supermercato",
+                     *       "parts": [
+                     *         {
+                     *           "category_id": "0193a8e2-7c00-7000-8000-000000000012",
+                     *           "amount": -6240
+                     *         },
+                     *         {
+                     *           "category_id": "0193a8e2-7c00-7000-8000-000000000016",
+                     *           "amount": -1800
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SplitInput"];
+                };
+            };
+            responses: {
+                201: components["responses"]["Split"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/splits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** One split with its parts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Split"];
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a split and its parts */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a split as a whole; parts, when given, replace the old ones */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "note": "spesa del mese"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SplitInput"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Split"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
     "/transfers": {
         parameters: {
             query?: never;
@@ -3346,7 +3487,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -3532,6 +3673,8 @@ export interface components {
             cashback_of: string | null;
             /** @description the event the transaction was put in (issue #136) */
             event_id: string | null;
+            /** @description the split this transaction is a part of; such a part is read-only (split_part_read_only) and changes through its split */
+            split_id: string | null;
             transfer_id: string | null;
             /** @enum {string|null} */
             leg: "out" | "in" | "fee" | null;
@@ -3831,6 +3974,46 @@ export interface components {
             color?: string;
             archived?: boolean;
         };
+        SplitPart: {
+            /** @description an ordinary category (category_not_assignable for a system one) */
+            category_id: string | null;
+            /** @description negative: every part is an expense */
+            amount: number;
+        };
+        Split: {
+            id: string;
+            /** @description a cash account (split_not_cash otherwise) */
+            account_id: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            merchant_id: string | null;
+            merchant_name: string | null;
+            note: string;
+            /** @description the event of every part */
+            event_id: string | null;
+            /** @description the sum of the parts: what left the account */
+            amount: number;
+            parts: components["schemas"]["SplitPart"][];
+            /** @description the transactions of the parts, read-only on their own (split_part_read_only) */
+            part_ids: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description On create, account_id, date and parts (2 to 50) are required; merchant (a name, created if missing) excludes merchant_id */
+        SplitInput: {
+            account_id?: string;
+            /** Format: date */
+            date?: string;
+            description?: string;
+            merchant_id?: string | null;
+            merchant?: string;
+            note?: string;
+            event_id?: string | null;
+            parts?: components["schemas"]["SplitPart"][];
+        };
         OccurrenceOverride: {
             /**
              * Format: date
@@ -3987,6 +4170,20 @@ export interface components {
                 state: "pending" | "posted" | "skipped";
                 transaction_key?: string | null;
                 transfer_key?: string | null;
+            }[];
+            /** @description left out when there are none; their parts are not in transactions */
+            splits?: {
+                account_key: string;
+                /** Format: date */
+                date: string;
+                description: string;
+                merchant_key: string | null;
+                note: string;
+                event_key: string | null;
+                parts: {
+                    category_key?: string | null;
+                    amount?: number;
+                }[];
             }[];
             /** @description left out when there are none; a transaction points to its event with event_key */
             events?: {
@@ -4383,6 +4580,44 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["Event"];
+            };
+        };
+        /** @description A split */
+        Split: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "id": "0193a8e2-7c00-7000-8000-000000000090",
+                 *       "account_id": "0193a8e2-7c00-7000-8000-000000000003",
+                 *       "date": "2026-11-28",
+                 *       "description": "",
+                 *       "merchant_id": "0193a8e2-7c00-7000-8000-000000000021",
+                 *       "merchant_name": "Supermercato",
+                 *       "note": "",
+                 *       "event_id": null,
+                 *       "amount": -8040,
+                 *       "parts": [
+                 *         {
+                 *           "category_id": "0193a8e2-7c00-7000-8000-000000000012",
+                 *           "amount": -6240
+                 *         },
+                 *         {
+                 *           "category_id": "0193a8e2-7c00-7000-8000-000000000016",
+                 *           "amount": -1800
+                 *         }
+                 *       ],
+                 *       "part_ids": [
+                 *         "0193a8e2-7c00-7000-8000-000000000091",
+                 *         "0193a8e2-7c00-7000-8000-000000000092"
+                 *       ],
+                 *       "created_at": "2026-11-28T18:00:00Z",
+                 *       "updated_at": "2026-11-28T18:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Split"];
             };
         };
         /** @description An occurrence */
