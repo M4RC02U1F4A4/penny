@@ -3655,6 +3655,8 @@ export interface components {
             transaction_count: number;
             /** Format: date */
             last_used: string | null;
+            /** @description the category of the latest movement with this merchant that has one (split parts, transfer legs and cashback left out): what a new movement can start from */
+            last_category_id: string | null;
         };
         MerchantInput: {
             name: string;
@@ -4433,7 +4435,8 @@ export interface components {
                  *       "id": "0193a8e2-7c00-7000-8000-000000000020",
                  *       "name": "Supermercato",
                  *       "transaction_count": 13,
-                 *       "last_used": "2026-11-29"
+                 *       "last_used": "2026-11-29",
+                 *       "last_category_id": "0193a8e2-7c00-7000-8000-000000000030"
                  *     }
                  */
                 "application/json": components["schemas"]["Merchant"];

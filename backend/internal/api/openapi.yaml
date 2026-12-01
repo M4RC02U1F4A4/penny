@@ -1768,7 +1768,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Merchant" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000020, name: Supermercato, transaction_count: 13, last_used: "2026-11-29" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000020, name: Supermercato, transaction_count: 13, last_used: "2026-11-29", last_category_id: 0193a8e2-7c00-7000-8000-000000000030 }
     Transaction:
       description: A transaction
       content:
@@ -2037,12 +2037,13 @@ components:
         sort_order: { type: integer }
     Merchant:
       type: object
-      required: [id, name, transaction_count, last_used]
+      required: [id, name, transaction_count, last_used, last_category_id]
       properties:
         id: { type: string }
         name: { type: string }
         transaction_count: { type: integer }
         last_used: { type: [string, "null"], format: date }
+        last_category_id: { type: [string, "null"], description: "the category of the latest movement with this merchant that has one (split parts, transfer legs and cashback left out): what a new movement can start from" }
     MerchantInput:
       type: object
       required: [name]

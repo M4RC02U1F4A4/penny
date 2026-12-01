@@ -16,9 +16,15 @@ type Merchant struct {
 	Name             string      `json:"name"`
 	TransactionCount int         `json:"transaction_count"`
 	LastUsed         *civil.Date `json:"last_used"`
+	// LastCategoryID is the category of the merchant's latest movement that
+	// has one, split parts, transfer legs and cashback left out (issue #155).
+	LastCategoryID *string `json:"last_category_id"`
 }
 
-const merchantSelect = `SELECT m.id, m.name, COALESCE(u.n, 0), u.last
+const merchantSelect = `SELECT m.id, m.name, COALESCE(u.n, 0), u.last,
+	(SELECT t.category_id FROM transactions t WHERE t.user_id = $1 AND t.merchant_id = m.id AND t.category_id IS NOT NULL
+		AND t.split_id IS NULL AND t.transfer_id IS NULL AND t.cashback_of IS NULL
+		ORDER BY t.date DESC, t.created_at DESC, t.id DESC LIMIT 1)
 	FROM merchants m
 	LEFT JOIN (SELECT merchant_id, COUNT(*) AS n, MAX(date) AS last FROM transactions WHERE user_id = $1 GROUP BY merchant_id) u
 		ON u.merchant_id = m.id
@@ -26,8 +32,8 @@ const merchantSelect = `SELECT m.id, m.name, COALESCE(u.n, 0), u.last
 
 func scanMerchant(row interface{ Scan(...any) error }) (Merchant, error) {
 	var m Merchant
-	var last sql.NullString
-	err := row.Scan(&m.ID, &m.Name, &m.TransactionCount, &last)
+	var last, cat sql.NullString
+	err := row.Scan(&m.ID, &m.Name, &m.TransactionCount, &last, &cat)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Merchant{}, ErrNotFound
 	}
@@ -41,6 +47,7 @@ func scanMerchant(row interface{ Scan(...any) error }) (Merchant, error) {
 		}
 		m.LastUsed = &d
 	}
+	m.LastCategoryID = strPtr(cat)
 	return m, nil
 }
 

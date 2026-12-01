@@ -7,6 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CategoryInput } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { MerchantInput } from '../components/MerchantInput'
+import { categoryFromMerchant } from '../lib/merchants'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
@@ -97,6 +98,12 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [category, setCategory] = useState(tx?.category_id ?? '')
   const [merchant, setMerchant] = useState(sp ? sp.merchant_name ?? '' : tx?.merchant_name ?? '')
   const [note, setNote] = useState(tr?.note ?? sp?.note ?? tx?.note ?? '')
+  // Naming a known merchant fills an empty category with its last one
+  // (issue #155); a transfer or a split has no single category to fill.
+  const pickMerchant = (name: string) => {
+    setMerchant(name)
+    if (kind !== 'transfer' && !splitting) setCategory((c) => categoryFromMerchant(name, c, merchants, categories))
+  }
   const [capital, setCapital] = useState(tx?.capital_flow ?? false)
   const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
   const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
@@ -382,7 +389,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
               </label>
             )}
             <Field label={ui.form.merchant} htmlFor="tp-merchant" error={fieldErr('merchant')}>
-              <MerchantInput id="tp-merchant" value={merchant} onChange={setMerchant} merchants={merchants} />
+              <MerchantInput id="tp-merchant" value={merchant} onChange={pickMerchant} merchants={merchants} />
             </Field>
             {canSplit && (
               <label className="toggle-row">

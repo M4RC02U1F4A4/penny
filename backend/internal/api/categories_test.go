@@ -255,3 +255,30 @@ func TestRenameMerchant(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// A merchant says the category of its latest movement that has one, so a
+// new movement can start from it (issue #155). Split parts do not count.
+func TestMerchantLastCategory(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	spesa := alice.category("Spesa", "")
+	casa := alice.category("Casa", "")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-10", "amount": -4000, "merchant": "Supermercato", "category_id": casa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-20", "amount": -6000, "merchant": "Supermercato", "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-25", "amount": -1000, "merchant": "Supermercato"})
+	alice.split(map[string]any{"account_id": acc.ID, "date": "2026-11-28", "merchant": "Supermercato",
+		"parts": []map[string]any{{"category_id": casa.ID, "amount": -500}, {"category_id": casa.ID, "amount": -700}}})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-26", "amount": -900, "merchant": "Edicola"})
+	var list struct {
+		Items []store.Merchant `json:"items"`
+	}
+	alice.must(http.MethodGet, "/merchants", nil, http.StatusOK, &list)
+	got := map[string]*string{}
+	for _, m := range list.Items {
+		got[m.Name] = m.LastCategoryID
+	}
+	if got["Supermercato"] == nil || *got["Supermercato"] != spesa.ID || got["Edicola"] != nil {
+		t.Fatalf("got %+v", list.Items)
+	}
+}
