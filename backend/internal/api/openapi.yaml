@@ -1504,8 +1504,9 @@ paths:
         next one, from the budget's start, unless an amount entry resets it.
         A period starting after today is not listed. For the period that
         contains today, elapsed_bp, upcoming, due and projected give the
-        pace: projected counts the series' payments once and extrapolates
-        the rest of the spending to the period's end.
+        pace: projected counts the series' payments and the movements dated
+        after today once, and extrapolates the rest of the spending to the
+        period's end.
       parameters:
         - { name: month, in: query, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }, example: "2026-12" }
       responses:

@@ -261,3 +261,22 @@ func TestBudgetSuggestionRoundsOnce(t *testing.T) {
 		t.Fatalf("got %+v", s)
 	}
 }
+
+// A movement dated later in the period is a known amount, not a rate to
+// extrapolate (issue #145): 120 € on the 20th, seen on the 5th, ends the
+// month at 120 €, not 720 €.
+func TestBudgetPaceDoesNotExtrapolateFutureMovements(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-20", -12000, "svago")
+	def := monthly("svago", "2026-11-01", false, BudgetAmount{From: d("2026-11-01"), Amount: 20000})
+	s := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-11-01"), d("2026-11-05")))
+	if s.Spent != 12000 || s.Projected == nil || *s.Projected != 12000 || s.Status != BudgetOnTrack {
+		t.Errorf("got %+v", s)
+	}
+	// Spent up to today is still extrapolated beside it: 30 € by the 5th.
+	b.tx("corrente", "2026-11-03", -3000, "svago")
+	s = one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-11-01"), d("2026-11-05")))
+	if s.Projected == nil || *s.Projected != 12000+18000 {
+		t.Errorf("with past spending: %+v", s)
+	}
+}

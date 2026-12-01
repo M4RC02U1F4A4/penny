@@ -139,8 +139,10 @@ func Budgets(d Data, defs []BudgetDef, due []Due, month, today civil.Date) []Bud
 		in := func(c *string) bool {
 			return c != nil && (*c == def.CategoryID || t.parent[*c] == def.CategoryID)
 		}
-		// spent and recurring of every period from the first to p, by start.
-		spent, recurring := map[civil.Date]int64{}, map[civil.Date]int64{}
+		// spent and known of every period from the first to p, by start:
+		// known is what the pace adds as it is instead of extrapolating it,
+		// payments of a series and movements dated after today (issue #145).
+		spent, known := map[civil.Date]int64{}, map[civil.Date]int64{}
 		for _, tx := range d.Transactions {
 			if tx.Date < def.Start || tx.Date > p.To || !in(tx.CategoryID) || !counts(tx) {
 				continue
@@ -152,8 +154,8 @@ func Budgets(d Data, defs []BudgetDef, due []Due, month, today civil.Date) []Bud
 				continue
 			}
 			spent[start] -= tx.Amount
-			if tx.Recurring {
-				recurring[start] -= tx.Amount
+			if tx.Recurring || tx.Date > today {
+				known[start] -= tx.Amount
 			}
 		}
 		s := BudgetStatus{BudgetID: def.ID, From: p.From, To: p.To, Due: []Due{}}
@@ -177,15 +179,16 @@ func Budgets(d Data, defs []BudgetDef, due []Due, month, today civil.Date) []Bud
 		s.Left = s.Available - s.Spent
 		s.Status = BudgetClosed
 		if p.To >= today {
-			pace(&s, p, today, recurring[p.From], due, in)
+			pace(&s, p, today, known[p.From], due, in)
 		}
 		out = append(out, s)
 	}
 	return out
 }
 
-// pace fills the pace fields of the period containing today.
-func pace(s *BudgetStatus, p Period, today civil.Date, recurringPosted int64, due []Due, in func(*string) bool) {
+// pace fills the pace fields of the period containing today; known is the
+// part of spent that is not extrapolated.
+func pace(s *BudgetStatus, p Period, today civil.Date, known int64, due []Due, in func(*string) bool) {
 	for _, x := range due {
 		if x.Date >= p.From && x.Date <= p.To && in(&x.CategoryID) {
 			s.Upcoming -= x.Amount
@@ -195,7 +198,7 @@ func pace(s *BudgetStatus, p Period, today civil.Date, recurringPosted int64, du
 	days := int64(civil.DaysBetween(p.From, p.To) + 1)
 	gone := int64(civil.DaysBetween(p.From, today) + 1)
 	s.ElapsedBP = ratioBP(gone, days)
-	projected := recurringPosted + s.Upcoming + divRound((s.Spent-recurringPosted)*days, gone)
+	projected := known + s.Upcoming + divRound((s.Spent-known)*days, gone)
 	s.Projected = &projected
 	switch {
 	case s.Spent > s.Available:
