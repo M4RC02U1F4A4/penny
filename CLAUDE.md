@@ -78,8 +78,11 @@ their code.
   flow Sankey diagram (income → total → categories → subcategories, with
   money invested and money left over as their own nodes), net worth over
   time, investment returns.
+- **Budgets**: per category (monthly, quarterly, yearly or over chosen
+  dates) with carry-over, and per event (expenses of any category added by
+  hand). Design: `docs/superpowers/specs/2026-12-01-budget-design.md`.
 - **Out of scope**: bank connections, market prices, AI, currencies other
-  than the euro, budgets (for now). Anything that needs an outside source is
+  than the euro. Anything that needs an outside source is
   a separate script that talks to the public API.
 
 ## Stack

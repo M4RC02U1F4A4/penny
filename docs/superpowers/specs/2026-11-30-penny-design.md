@@ -42,7 +42,7 @@ so what a bank connection would do is a small script outside Penny.
 - Bank connections, market prices, AI, any outside data source inside the
   server.
 - Currencies other than the euro.
-- Budgets (maybe later, not in this design).
+- Budgets (not in this design: see `2026-12-01-budget-design.md`).
 - Anything shared between users: shared accounts, households, joint reports.
 - Securities, holdings, lots: an investment account is a value over time.
 - A native mobile app.
@@ -94,7 +94,8 @@ point of the product, an API good enough to be the only way in.
 - Functional scope (accepted as proposed): manual cash and investment
   accounts; transfers as one operation with an optional fee; two-level
   categories with refunds netted; recurring series that post themselves;
-  return per account per year; euro only; no budgets for now.
+  return per account per year; euro only; no budgets for now (added later by
+  `2026-12-01-budget-design.md`).
 - Refund convention: a refund goes in the category of the expense it
   refunds (a phone bill refunded by an employer goes in the phone's
   category).
