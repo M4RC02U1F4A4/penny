@@ -67,18 +67,55 @@ export function keepPick(p: PeriodValue, current: PeriodValue): PeriodValue | nu
   return p.kind === current.kind && p.value === current.value ? null : p
 }
 
-/** A period of a page of its own, the current one by default. */
-export function usePeriodState(current: () => PeriodValue): [PeriodValue, (p: PeriodValue) => void] {
-  const [chosen, setChosen] = useState<PeriodValue | null>(null)
+/** A saved pick as a period: "2026-10", "2026", or "all" where the whole
+ * history may be picked; null for anything else. */
+export function loadPick(raw: string | null, withAll = false): PeriodValue | null {
+  if (raw === 'all') return withAll ? { kind: 'all', value: '' } : null
+  if (raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) return { kind: 'month', value: raw }
+  if (raw && /^\d{4}$/.test(raw)) return { kind: 'year', value: raw }
+  return null
+}
+
+const storageKey = (key: string) => `penny-period-${key}`
+
+function readPick(key: string, withAll: boolean): PeriodValue | null {
+  try {
+    return loadPick(localStorage.getItem(storageKey(key)), withAll)
+  } catch {
+    return null // no storage: the current period
+  }
+}
+
+/** A pick remembered in this browser (issue #167), so a reload or the app
+ * reopened shows it again; the current period (null) is not saved, it
+ * follows today. */
+function usePick(key: string, withAll: boolean): [PeriodValue | null, (p: PeriodValue | null) => void] {
+  const [chosen, setChosen] = useState<PeriodValue | null>(() => readPick(key, withAll))
+  const set = (p: PeriodValue | null) => {
+    setChosen(p)
+    try {
+      if (p) localStorage.setItem(storageKey(key), p.kind === 'all' ? 'all' : p.value)
+      else localStorage.removeItem(storageKey(key))
+    } catch {
+      // not remembered, still applied
+    }
+  }
+  return [chosen, set]
+}
+
+/** A period of a page of its own, the current one by default, remembered
+ * under key. */
+export function usePeriodState(current: () => PeriodValue, key: string, withAll = false): [PeriodValue, (p: PeriodValue) => void] {
+  const [chosen, setChosen] = usePick(key, withAll)
   return [followToday(chosen, current()), (p) => setChosen(keepPick(p, current()))]
 }
 
 const Ctx = createContext<{ chosen: PeriodValue | null; setChosen: (p: PeriodValue | null) => void } | null>(null)
 
 /** The period shared by Panoramica and Movimenti: the current month by
- * default. */
+ * default, remembered like the others. */
 export function PeriodProvider({ children }: { children: ReactNode }) {
-  const [chosen, setChosen] = useState<PeriodValue | null>(null)
+  const [chosen, setChosen] = usePick('main', false)
   return <Ctx.Provider value={{ chosen, setChosen }}>{children}</Ctx.Provider>
 }
 

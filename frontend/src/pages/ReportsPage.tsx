@@ -131,7 +131,7 @@ export function ReportsPage() {
   // cleared when it changes or goes, so the button never saves another's.
   const [csv, setCSV] = useState<(() => string) | null>(null)
   const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
-  const [period, setPeriod] = usePeriodState(currentYear)
+  const [period, setPeriod] = usePeriodState(currentYear, 'reports', true)
   // "Tutto" (issue #161) runs from the first account's opening.
   const range = periodRange(period, useFirstOpening())
   const cashflow = useCashflow(range)

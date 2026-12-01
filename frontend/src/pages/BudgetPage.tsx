@@ -5,7 +5,7 @@ import { useBudgetReport, useBudgets, useCategories } from '../api/queries'
 import type { Budget, BudgetStatus, Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
-import { usePeriod, PeriodBar } from '../components/period'
+import { currentMonth, usePeriod, usePeriodState, PeriodBar } from '../components/period'
 import { ui } from '../i18n'
 import { budgetBar, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { addMonths, cap, daysInMonth, formatDayMonth, formatMonthYear, monthName, parse, today } from '../lib/dates'
@@ -97,7 +97,10 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
 export function BudgetPage() {
   const now = today()
   const current = now.slice(0, 7)
-  const [month, setMonth] = useState(current)
+  // Remembered in this browser (issue #167).
+  const [period, setPeriodOfPage] = usePeriodState(currentMonth, 'budget')
+  const month = period.value
+  const setMonth = (m: string) => setPeriodOfPage({ kind: 'month', value: m })
   const reportQ = useBudgetReport(month === current ? undefined : month)
   const budgets = useBudgets(true).data ?? []
   const categories = useCategories().data ?? []
