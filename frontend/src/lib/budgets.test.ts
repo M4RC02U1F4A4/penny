@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, budgetsDeletedWith, movementsOf, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, budgetsDeletedWith, carrySource, movementsOf, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, sparkPeriods, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -104,5 +104,21 @@ describe('the movements of a budget row (issue #142)', () => {
   it('opens a quarter or custom dates as a range of their own', () => {
     expect(movementsOf('quarter', '2026-10-01', '2026-12-31')).toEqual({ from: '2026-10-01', to: '2026-12-31' })
     expect(movementsOf('custom', '2026-11-15', '2027-01-10')).toEqual({ from: '2026-11-15', to: '2027-01-10' })
+  })
+})
+
+describe('the budget card of the D3 style (issue #171)', () => {
+  it('shows 6 months, 4 quarters or 2 years in the small chart, none for custom dates', () => {
+    expect(sparkPeriods('month')).toBe(6)
+    expect(sparkPeriods('quarter')).toBe(4)
+    expect(sparkPeriods('year')).toBe(2)
+    expect(sparkPeriods('custom')).toBe(0)
+  })
+  it('names the period a carry comes from', () => {
+    expect(carrySource('quarter', '2026-10-01')).toBe('lug–set')
+    expect(carrySource('month', '2026-12-01')).toBe('nov')
+    expect(carrySource('month', '2026-01-01')).toBe('dic')
+    expect(carrySource('year', '2026-01-01')).toBe('2025')
+    expect(carrySource('custom', '2026-03-10')).toBeNull()
   })
 })

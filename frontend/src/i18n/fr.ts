@@ -711,6 +711,8 @@ export const fr: Dict = {
     resetCarry: 'Remettre le report à zéro',
     per: { month: 'par mois', quarter: 'par trimestre', year: 'par an' } as Record<string, string>,
     lastPeriods: { month: 'sur les 6 derniers mois', quarter: 'sur les 4 derniers trimestres', year: 'sur les 2 dernières années' } as Record<string, string>,
+    spark: { month: '6 derniers mois', quarter: '4 derniers trimestres', year: '2 dernières années' } as Record<string, string>,
+    legend: { spent: 'dépensé', upcoming: 'récurrences à venir', over: 'au-delà du budget', today: 'aujourd’hui', available: 'disponible les périodes passées' },
     average: (amount: string, per: string) => `En moyenne ${amount} € ${per}`,
     range: (from: string, to: string) => `de ${from} à ${to} · net des remboursements`,
     use: (amount: string) => `Utiliser ${amount}`,

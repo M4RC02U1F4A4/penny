@@ -59,11 +59,15 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
   const name = me?.display_name || me?.username || ''
-  const link = (to: string, icon: ReactNode, label: string, extra?: ReactNode) => (
+  const link = (to: string, icon: ReactNode, label: string, extra?: ReactNode, badge?: { title: string; over?: boolean }) => (
     <NavLink to={to} end={to === '/'}>
       {icon}
       {label}
-      {extra !== undefined && <span className="k">{extra}</span>}
+      {extra !== undefined && (
+        <span className={`k num ${badge ? 'badge' : ''} ${badge?.over ? 'over' : ''}`} title={badge?.title}>
+          {extra}
+        </span>
+      )}
     </NavLink>
   )
   return (
@@ -73,12 +77,13 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
         <b>{ui.app}</b>
       </div>
       <nav className="nav">
+        {/* The order of the D3 sidebar (issue #171); the counts are pills. */}
         {link('/', <LayoutDashboard />, ui.nav.overview)}
-        {link('/movimenti', <ArrowLeftRight />, ui.nav.transactions, review > 0 ? ui.nav.toReview(review) : undefined)}
-        {link('/ricorrenze', <Repeat />, ui.nav.recurring)}
-        {link('/budget', <Target />, ui.nav.budget, over > 0 ? <span className="down">{ui.nav.overBudgets(over)}</span> : undefined)}
-        {link('/resoconti', <ChartPie />, ui.nav.reports)}
+        {link('/movimenti', <ArrowLeftRight />, ui.nav.transactions, review > 0 ? review : undefined, { title: ui.nav.toReview(review) })}
+        {link('/budget', <Target />, ui.nav.budget, over > 0 ? over : undefined, { title: ui.nav.overBudgets(over), over: true })}
         {link('/investimenti', <TrendingUp />, ui.nav.investments)}
+        {link('/resoconti', <ChartPie />, ui.nav.reports)}
+        {link('/ricorrenze', <Repeat />, ui.nav.recurring)}
       </nav>
       <div className="sec">
         {ui.nav.accounts}

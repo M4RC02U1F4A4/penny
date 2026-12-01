@@ -39,7 +39,8 @@ function NetWorthCard() {
   const delta = before === undefined || current === undefined ? 0 : current - before
   const bp = before ? Math.round((delta / Math.abs(before)) * 10000) : null
   return (
-    <div className="card nw">
+    // The dark block of the D3 overview (issue #171).
+    <div className="card nw hero">
       <div className="nw-hd">
         <div>
           <div className="lbl">
@@ -49,10 +50,10 @@ function NetWorthCard() {
           <div className="big num">{formatMaybe(current, { currency: true })}</div>
           {change.base !== null && before !== undefined && current !== undefined && (
             <div className="nw-delta">
-              <span className={`num ${delta >= 0 ? 'up' : 'down'}`}>
-                {formatCents(delta, { sign: true, currency: true })} ({formatBP(bp, { sign: true })})
-              </span>{' '}
-              <span className="muted">{change.label}</span>
+              <span className={`nw-tag num ${delta < 0 ? 'neg' : ''}`}>
+                {formatCents(delta, { sign: true, currency: true })} · {formatBP(bp, { sign: true })}
+              </span>
+              <span className="lbl">{change.label}</span>
             </div>
           )}
         </div>
@@ -61,7 +62,7 @@ function NetWorthCard() {
       {chart.isError || headline.isError ? (
         <LoadError error={chart.error ?? headline.error} />
       ) : (
-        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} />
+        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="#cfc8ff" />
       )}
     </div>
   )
@@ -91,40 +92,43 @@ function MonthCard() {
         <LoadError error={q.error} />
       </div>
     )
+  // Three tiles of the D3 overview: income on lilac, expenses on white,
+  // what was put aside on ink; the bars compare income and expenses.
   const vs = (cur?: number, old?: number) => {
     const c = cur === undefined || old === undefined ? null : change(cur, old)
     if (c === null) return null
     return <span className="vs">{c === 0 ? ui.overview.sameAsPrevious(periodWord(before)) : ui.overview.vsPrevious(changeText(c), periodWord(before))}</span>
   }
   return (
-    <div className="card month">
-      <div className="lbl">{periodLabel(period)}</div>
-      <div>
-        <div className="bar-hd">
+    <div className="month" aria-label={periodLabel(period)}>
+      <div className="mtile lav">
+        <div className="mtile-hd">
           <span>{ui.overview.income}</span>
-          <span className="num up strong">{formatMaybe(s?.income, { sign: true })}</span>
+          <span className="v num">{formatMaybe(s?.income, { sign: true })}</span>
         </div>
         <div className="track">
-          <i style={{ width: `${((s?.income ?? 0) / max) * 100}%`, background: 'var(--green)' }} />
+          <i style={{ width: `${((s?.income ?? 0) / max) * 100}%` }} />
         </div>
         {vs(s?.income, prev?.income)}
       </div>
-      <div>
-        <div className="bar-hd">
+      <div className="mtile">
+        <div className="mtile-hd">
           <span>{ui.overview.expensesNet}</span>
-          <span className="num strong ink">{formatMaybe(s && -s.expenses)}</span>
+          <span className="v num">{formatMaybe(s && -s.expenses)}</span>
         </div>
         <div className="track">
-          <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%`, background: 'var(--p)' }} />
+          <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%` }} />
         </div>
         {vs(s?.expenses, prev?.expenses)}
       </div>
-      <div className="aside">
-        <div className="lbl">{ui.overview.putAside}</div>
-        <div className="big num" style={{ fontSize: 24 }}>
-          {formatMaybe(s?.put_aside, { currency: true })} <span className="pct">{formatBP(s?.put_aside_bp).replace(',0%', '%')}</span>
+      <div className="mtile ink aside">
+        <div className="mtile-hd">
+          <span>{ui.overview.putAside}</span>
+          <span className="v num">{formatMaybe(s?.put_aside)}</span>
         </div>
-        {s && s.income > 0 && <div className="small muted">{ui.overview.ofIncome}</div>}
+        <span className="vs">
+          {formatBP(s?.put_aside_bp).replace(',0%', '%')} {s && s.income > 0 ? ui.overview.ofIncome : ''}
+        </span>
       </div>
     </div>
   )
@@ -258,7 +262,7 @@ function RecurringCard() {
                   {formatShortDay(date)} · {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
                 </small>
               </div>
-              <span className={`tag ${pending ? '' : 'auto'}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
+              <span className={`tag ${pending ? 'todo' : ''}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
               <Money cents={s.amount} sign={s.amount > 0 && s.kind !== 'transfer'} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
             </button>
           )

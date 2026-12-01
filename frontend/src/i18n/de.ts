@@ -706,6 +706,8 @@ export const de: Dict = {
     resetCarry: 'Übertrag zurücksetzen',
     per: { month: 'pro Monat', quarter: 'pro Quartal', year: 'pro Jahr' } as Record<string, string>,
     lastPeriods: { month: 'in den letzten 6 Monaten', quarter: 'in den letzten 4 Quartalen', year: 'in den letzten 2 Jahren' } as Record<string, string>,
+    spark: { month: 'letzte 6 Monate', quarter: 'letzte 4 Quartale', year: 'letzte 2 Jahre' } as Record<string, string>,
+    legend: { spent: 'ausgegeben', upcoming: 'kommende wiederkehrende Zahlungen', over: 'über dem Budget', today: 'heute', available: 'verfügbar in früheren Zeiträumen' },
     average: (amount: string, per: string) => `Im Schnitt ${amount} € ${per}`,
     range: (from: string, to: string) => `von ${from} bis ${to} · abzüglich Erstattungen`,
     use: (amount: string) => `${amount} übernehmen`,

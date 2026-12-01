@@ -22,7 +22,7 @@ export function yTicks(lo: number, hi: number): number[] {
 /** The net worth line of frame 1: a green line over a soft area, guide
  * lines on round values labelled on the left, the last point marked. The
  * x labels are the caller's. */
-export function LineChart({ points, height = 150, labels, color = 'var(--green)', fill = true, marks, axis }: {
+export function LineChart({ points, height = 150, labels, color = 'var(--green)', areaColor, fill = true, marks, axis }: {
   points: Point[]
   height?: number
   labels: string[]
@@ -30,6 +30,8 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
    * over); by default they fill the width. */
   axis?: { from: string; to: string }
   color?: string
+  /** The colour of the soft area under the line; the line's by default. */
+  areaColor?: string
   fill?: boolean
   /** Dates to mark with a dot (valuations). */
   marks?: string[]
@@ -73,8 +75,8 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
           aria-label={hidden ? undefined : `${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
           <defs>
             <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity=".18" />
-              <stop offset="1" stopColor={color} stopOpacity="0" />
+              <stop offset="0" stopColor={areaColor ?? color} stopOpacity=".18" />
+              <stop offset="1" stopColor={areaColor ?? color} stopOpacity="0" />
             </linearGradient>
           </defs>
           <g stroke="var(--inset)">

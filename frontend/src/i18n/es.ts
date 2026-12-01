@@ -706,6 +706,8 @@ export const es: Dict = {
     resetCarry: 'Poner el remanente a cero',
     per: { month: 'al mes', quarter: 'al trimestre', year: 'al año' } as Record<string, string>,
     lastPeriods: { month: 'en los últimos 6 meses', quarter: 'en los últimos 4 trimestres', year: 'en los últimos 2 años' } as Record<string, string>,
+    spark: { month: 'últimos 6 meses', quarter: 'últimos 4 trimestres', year: 'últimos 2 años' } as Record<string, string>,
+    legend: { spent: 'gastado', upcoming: 'recurrencias por llegar', over: 'por encima del presupuesto', today: 'hoy', available: 'disponible en periodos pasados' },
     average: (amount: string, per: string) => `De media ${amount} € ${per}`,
     range: (from: string, to: string) => `de ${from} a ${to} · netos de reembolsos`,
     use: (amount: string) => `Usar ${amount}`,

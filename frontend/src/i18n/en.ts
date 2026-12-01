@@ -712,6 +712,8 @@ export const en: Dict = {
     resetCarry: 'Reset carry-over',
     per: { month: 'a month', quarter: 'a quarter', year: 'a year' } as Record<string, string>,
     lastPeriods: { month: 'over the last 6 months', quarter: 'over the last 4 quarters', year: 'over the last 2 years' } as Record<string, string>,
+    spark: { month: 'last 6 months', quarter: 'last 4 quarters', year: 'last 2 years' } as Record<string, string>,
+    legend: { spent: 'spent', upcoming: 'upcoming recurring', over: 'over budget', today: 'today', available: 'available in past periods' },
     average: (amount: string, per: string) => `On average €${amount} ${per}`,
     range: (from: string, to: string) => `from ${from} to ${to} · net of refunds`,
     use: (amount: string) => `Use ${amount}`,

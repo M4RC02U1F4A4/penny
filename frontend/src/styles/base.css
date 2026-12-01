@@ -18,13 +18,16 @@ body {
   color: var(--p);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
 }
+/* Titles and the big figures in Bricolage Grotesque (D3, issue #171). */
+h1, h2, h3, .display { font-family: var(--font-display); }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
-/* Amounts in Geist Mono (frame 1b), except the big figures of the cards,
-   which stay in Geist like the rest of the headings. */
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; letter-spacing: -0.01em; }
-.big, .big .num, .big.num { font-family: var(--font); letter-spacing: -0.02em; }
+/* Amounts in Inter with tabular figures, so columns line up; the big
+   figures of the cards in Bricolage Grotesque, like the titles. */
+.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+.big, .big .num, .big.num { font-family: var(--font-display); letter-spacing: -0.03em; }
 .up { color: var(--green); }
 .down { color: var(--red); }
 .muted { color: var(--s); }
@@ -32,28 +35,32 @@ a { color: inherit; text-decoration: none; }
 
 /* Buttons */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
-  border-radius: 8px; font-weight: 500; font-size: 14px; border: 0; cursor: pointer;
-  background: var(--container); box-shadow: var(--sh); color: var(--p); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px;
+  border-radius: 999px; font-weight: 600; font-size: 13.5px; border: 0; cursor: pointer;
+  background: var(--container); box-shadow: var(--sh-field); color: var(--p); white-space: nowrap;
 }
+.btn:hover { background: color-mix(in srgb, var(--inset) 60%, var(--container)); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn.dark { background: var(--p); color: var(--on-dark); box-shadow: none; }
+.btn.dark:hover { background: color-mix(in srgb, var(--p) 86%, var(--surface)); }
+.btn.lav { background: var(--lav); color: #15151c; box-shadow: none; }
 .btn.red { background: var(--red); color: #fff; box-shadow: none; }
 .btn.danger { color: var(--red); }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--s); }
 .btn svg { width: 16px; height: 16px; flex: none; }
-.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--s); cursor: pointer; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 50%; color: var(--s); cursor: pointer; }
 .icon-btn:hover { background: var(--inset); }
 .icon-btn svg { width: 16px; height: 16px; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* Cards */
-.card { background: var(--container); border-radius: 12px; box-shadow: var(--sh); padding: 20px; }
-.card h2 { font-size: 15px; font-weight: 600; }
-.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.card-hd a, .card-hd .link { font-size: 13px; color: var(--s); }
-.lbl { color: var(--s); font-size: 13px; display: flex; align-items: center; gap: 6px; }
-.big { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; }
+.card { background: var(--container); border-radius: var(--r-card); box-shadow: var(--sh); padding: 20px 22px; }
+.card h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.card-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-hd a, .card-hd .link { font-size: 12.5px; font-weight: 600; color: var(--s); }
+.card-hd a:hover { color: var(--p); }
+.lbl { color: var(--s); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.big { font-size: 30px; font-weight: 700; margin-top: 6px; }
 
 /* Pills and tags */
 .pill {
@@ -65,8 +72,8 @@ a { color: inherit; text-decoration: none; }
 }
 .pill .dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; }
 .pill .dot svg { width: 11px; height: 11px; }
-.pill.plain { padding: 2px 8px; background: var(--inset); color: var(--s); }
-.tag { font-size: 11px; font-weight: 500; padding: 2px 6px; border-radius: 6px; background: var(--inset); color: var(--s); white-space: nowrap; }
+.pill.plain { padding: 2px 9px; background: var(--inset); color: var(--s); }
+.tag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--inset); color: var(--s); white-space: nowrap; }
 .tag.auto { background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 75%, var(--ink)); }
 .tag.review { background: color-mix(in srgb, #f97316 var(--tint), var(--container)); color: color-mix(in srgb, #f97316 70%, var(--ink)); }
 .tag.blue { background: color-mix(in srgb, var(--blue) var(--tint), var(--container)); color: var(--blue); }
@@ -84,7 +91,7 @@ a { color: inherit; text-decoration: none; }
 .toggle-row small { display: block; font-size: 12px; line-height: 1.4; }
 .switch { appearance: none; -webkit-appearance: none; width: 32px; height: 18px; border-radius: 999px; background: var(--line); position: relative; flex: none; margin-top: 2px; cursor: pointer; transition: background 0.15s; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: left 0.15s; }
-.switch:checked { background: var(--green); }
+.switch:checked { background: var(--violet); }
 .switch:checked::after { left: 16px; }
 
 /* Round icon on a tint */
@@ -95,47 +102,52 @@ a { color: inherit; text-decoration: none; }
   color: color-mix(in srgb, var(--c) 85%, var(--ink));
 }
 .ic svg { width: 15px; height: 15px; }
-.ic.sq { border-radius: 6px; width: 24px; height: 24px; }
+.ic.sq { border-radius: 8px; width: 24px; height: 24px; }
 .ic.sq svg { width: 14px; height: 14px; }
 
 /* Segmented control */
-.seg { display: inline-flex; gap: 2px; background: var(--inset); border-radius: 8px; padding: 2px; font-size: 12px; font-weight: 500; }
-.seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; color: var(--s); cursor: pointer; }
-.seg button[aria-pressed='true'] { background: var(--container); color: var(--p); box-shadow: var(--sh); }
-.tabs { align-self: flex-start; display: inline-flex; gap: 2px; background: var(--inset); border-radius: 10px; padding: 3px; }
-.tabs button, .tabs a { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; color: var(--s); font-weight: 500; font-size: 13px; cursor: pointer; }
-.tabs [aria-selected='true'], .tabs [aria-current='page'] { background: var(--container); color: var(--p); box-shadow: var(--sh); }
+/* Segmented controls and tabs: pills, the one chosen in ink (D3). */
+.seg { display: inline-flex; gap: 2px; background: var(--inset); border-radius: 999px; padding: 3px; font-size: 12.5px; font-weight: 600; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; color: var(--s); cursor: pointer; }
+.seg button[aria-pressed='true'] { background: var(--p); color: var(--on-dark); }
+.tabs { align-self: flex-start; display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tabs button, .tabs a { border: 0; background: var(--container); height: 36px; padding: 0 15px; border-radius: 999px; color: var(--p); font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; }
+.tabs [aria-selected='true'], .tabs [aria-current='page'] { background: var(--p); color: var(--on-dark); }
 
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > label, .field > .label { font-size: 13px; color: var(--s); font-weight: 500; }
+.field > label, .field > .label { font-size: 12.5px; color: var(--s); font-weight: 600; }
+/* Fields are filled, with no border (D3): the page colour inside cards
+   and panels. */
 .input {
-  height: 40px; border-radius: 8px; border: 0; box-shadow: var(--sh); background: var(--container);
-  padding: 0 10px; width: 100%; min-width: 0;
+  height: 44px; border-radius: 14px; border: 0; box-shadow: none; background: var(--surface);
+  padding: 0 14px; width: 100%; min-width: 0; font-weight: 500;
 }
-textarea.input { height: auto; min-height: 40px; padding: 10px; resize: vertical; }
+.input:focus { outline: 2px solid color-mix(in srgb, var(--violet) 55%, transparent); outline-offset: 0; }
+textarea.input { height: auto; min-height: 44px; padding: 12px 14px; resize: vertical; }
 /* Native selects and date fields (iOS Safari above all) ignore the box of
    .input: draw them like every other field. */
-select.input, input.input[type='date'] { -webkit-appearance: none; appearance: none; background-color: var(--container); border-radius: 8px; }
+select.input, input.input[type='date'] { -webkit-appearance: none; appearance: none; background-color: var(--surface); border-radius: 14px; }
 select.input {
   padding-right: 32px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 14px;
 }
-input.input[type='date'] { display: flex; align-items: center; text-align: left; min-height: 40px; }
+input.input[type='date'] { display: flex; align-items: center; text-align: left; min-height: 44px; }
 input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .input::placeholder { color: var(--t); }
 .input[aria-invalid='true'] { box-shadow: 0 0 0 1px var(--red); }
 .field-error { font-size: 12px; color: var(--red); }
 .field-help { font-size: 12px; line-height: 1.4; }
-.cashback-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--inset); }
+.cashback-box { border-radius: var(--r-block); padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.cashback-box .input { background: var(--container); }
 .pct-input { display: flex; align-items: center; gap: 8px; }
 .pct-input .input { flex: 1; min-width: 0; }
 .cashback-result { font-size: 12px; color: var(--s); line-height: 1.8; }
 .cashback-result .tag { margin-left: 6px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.form-error { background: color-mix(in srgb, var(--red) 10%, var(--container)); color: var(--red); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
-.note-box { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--s); background: var(--surface); line-height: 1.5; }
+.form-error { background: color-mix(in srgb, var(--red) 10%, var(--container)); color: var(--red); border-radius: var(--r-ctl); padding: 9px 12px; font-size: 13px; font-weight: 500; }
+.note-box { border-radius: var(--r-ctl); padding: 11px 14px; font-size: 12.5px; color: var(--s); background: var(--surface); line-height: 1.5; }
 
 .empty { color: var(--s); font-size: 13px; padding: 24px; text-align: center; }
 
@@ -157,12 +169,13 @@ html.private svg text.axis {
 .privacy-btn[aria-pressed='true'] { color: var(--blue); }
 
 /* A payment split into several expenses (frame 45), issue #140. */
-.split-box { border-radius: 10px; box-shadow: var(--sh); overflow: hidden; flex-shrink: 0; }
+.split-box { border-radius: var(--r-block); background: var(--surface); overflow: hidden; flex-shrink: 0; }
+.split-box .input { background: var(--container); }
 .split-part { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
 .split-part:first-child { border-top: 0; }
 .split-part .input.num { text-align: right; }
 .split-add { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 10px; border: 0; border-top: 1px solid var(--line); background: transparent;
   color: var(--s); font-size: 13px; cursor: pointer; text-align: left; }
 .split-add svg { width: 14px; height: 14px; }
-.split-left { display: flex; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); background: var(--inset); font-size: 13px; }
+.split-left { display: flex; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); background: var(--inset); font-size: 13px; font-weight: 600; }
 .split-box .field-error { display: block; padding: 0 10px 9px; background: var(--inset); }

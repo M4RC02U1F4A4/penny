@@ -1,13 +1,13 @@
 import { useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChevronLeft, ChevronRight, Clock, Pencil, Plus, RotateCcw } from 'lucide-react'
-import { useBudgetReport, useBudgets, useCategories } from '../api/queries'
+import { useBudgetHistory, useBudgetReport, useBudgets, useCategories } from '../api/queries'
 import type { Budget, BudgetStatus, Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { currentMonth, usePeriod, usePeriodState, PeriodBar } from '../components/period'
 import { ui } from '../i18n'
-import { budgetBar, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { budgetBar, carrySource, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, sparkPeriods, type BudgetPeriod } from '../lib/budgets'
 import { addMonths, cap, daysInMonth, formatDayMonth, formatMonthYear, monthName, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog, periodName } from './BudgetDialog'
@@ -21,17 +21,48 @@ const monthWord = (date: string) => monthName(parse(date).m)
 /** The tone of a row's bar and caption. */
 const tone = (s: BudgetStatus) => (s.status === 'over' || s.left < 0 ? 'red' : s.status === 'above_pace' ? 'amb' : '')
 
-export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
+/** The small chart of a budget card (D3, issue #171): the last periods'
+ * spending as bars, the amount available in each as a dotted line, red
+ * when over, the current period in violet. From the same history as the
+ * edit dialog. */
+function BudgetSpark({ id, period }: { id: string; period: string }) {
+  const n = sparkPeriods(period)
+  const items = (useBudgetHistory(n > 0 ? id : undefined).data ?? []).slice(-n)
+  if (n === 0 || items.length < 2) return null
+  const top = Math.max(1, ...items.map((s) => Math.max(s.available, s.spent)))
+  const h = (v: number) => `${Math.max(4, Math.round((Math.max(0, v) / top) * 100))}%`
+  return (
+    <div className="bud-spark" aria-hidden>
+      <small>{ui.budget.spark[period]}</small>
+      <div className="bud-spark-bars">
+        {items.map((s) => (
+          <div key={s.from} className="m" title={`${s.from}: ${formatCents(s.spent)} / ${formatCents(s.available)}`}>
+            <span className="avl" style={{ bottom: h(s.available) }} />
+            <span className={`sp ${s.left < 0 ? 'over' : s.status !== 'closed' ? 'now' : ''}`} style={{ height: h(s.spent) }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** A budget as a card (D3, issue #171): name, period and carry; the
+ * amount spent of the available one with the small chart; the bar with
+ * the recurring payments to come and today's mark; the caption and what
+ * is left. Compact on the overview: no chart, no edit button. */
+export function BudgetRow({ s, b, categories, onOpen, onEdit, compact }: {
   s: BudgetStatus
   b: Budget
   categories: Category[]
   onOpen: () => void
   onEdit?: () => void
+  compact?: boolean
 }) {
   const c = categories.find((x) => x.id === b.category_id)
   const bar = budgetBar(s)
   const t = tone(s)
   const next = nextDue(s.due, today())
+  const from = s.carry_in !== 0 ? carrySource(b.period, s.from) : null
   const caption = () => {
     const pct = s.available > 0 ? Math.round((s.spent / s.available) * 100) : null
     const head = pct === null ? ui.budget.status[s.status] : `${pct}% · ${ui.budget.status[s.status]}`
@@ -42,7 +73,8 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
     return head
   }
   return (
-    <div className={`bud-row ${b.archived ? 'archived' : ''}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div className={`bud-row ${t} ${b.archived ? 'archived' : ''} ${compact ? 'compact' : ''}`} role="button" tabIndex={0} onClick={onOpen}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <div className="bud-name">
         {c && <Tinted color={categoryColor(c, categories)} icon={c.icon} />}
         <div>
@@ -52,12 +84,24 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
             {s.carry_in !== 0 && (
               <span className={`tag ${s.carry_in > 0 ? 'carry-in' : 'carry-out'}`}>
                 <RotateCcw />
-                <span className="num">{formatCents(s.carry_in, { sign: true })}</span>
+                <span className="num">{from && !compact ? ui.budget.carryFrom(formatCents(s.carry_in, { sign: true }), from) : formatCents(s.carry_in, { sign: true })}</span>
               </span>
             )}
             {b.archived && <span className="tag">{ui.budget.archived}</span>}
           </div>
         </div>
+        {onEdit && (
+          <button type="button" className="icon-btn bud-edit" aria-label={ui.budget.edit} title={ui.budget.edit}
+            onClick={(e) => { e.stopPropagation(); onEdit() }}>
+            <Pencil />
+          </button>
+        )}
+      </div>
+      <div className="bud-mid">
+        <div className="bud-am">
+          <b className="num">{formatCents(s.spent)}</b> <span>{ui.budget.of} {formatCents(s.available)}</span>
+        </div>
+        {!compact && <BudgetSpark id={b.id} period={b.period} />}
       </div>
       <div className="bud-bar">
         <div className="track">
@@ -66,12 +110,9 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
           {bar.soon > 0 && <span className="soon" style={{ left: `${bar.fill}%`, width: `${bar.soon}%` }} />}
           {bar.today !== null && <span className="today" style={{ left: `${bar.today}%` }} />}
         </div>
-        <div className={`cap ${t}`}>{caption()}</div>
       </div>
-      <div className="bud-am">
-        <div className="num">
-          <b>{formatCents(s.spent)}</b> {ui.budget.of} {formatCents(s.available)}
-        </div>
+      <div className="bud-ft">
+        <div className={`cap ${t}`}>{caption()}</div>
         <div className="r">
           {s.left < 0 ? (
             <>{ui.budget.overBy} <span className="num down">{formatCents(-s.left)}</span></>
@@ -82,12 +123,6 @@ export function BudgetRow({ s, b, categories, onOpen, onEdit }: {
           )}
         </div>
       </div>
-      {onEdit && (
-        <button type="button" className="icon-btn bud-edit" aria-label={ui.budget.edit} title={ui.budget.edit}
-          onClick={(e) => { e.stopPropagation(); onEdit() }}>
-          <Pencil />
-        </button>
-      )}
     </div>
   )
 }
@@ -189,6 +224,15 @@ export function BudgetPage() {
               <h2>{ui.budget.byCategory}</h2>
               {isCurrent && <small className="d-only">{ui.budget.todayHint}</small>}
             </div>
+            {items.length > 0 && (
+              <div className="bud-legend d-only" aria-hidden>
+                <span><i className="sp" />{ui.budget.legend.spent}</span>
+                <span><i className="soon" />{ui.budget.legend.upcoming}</span>
+                <span><i className="over" />{ui.budget.legend.over}</span>
+                {isCurrent && <span><i className="today" />{ui.budget.legend.today}</span>}
+                <span><i className="avl" />{ui.budget.legend.available}</span>
+              </div>
+            )}
             {reportQ.isError && <LoadError error={reportQ.error} />}
             {reportQ.isSuccess && items.length === 0 && (
               <div className="bud-empty">
@@ -196,10 +240,14 @@ export function BudgetPage() {
                 <span>{ui.budget.emptyHint}</span>
               </div>
             )}
-            {items.map((s) => {
-              const b = budgets.find((x) => x.id === s.budget_id)!
-              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b, s)} onEdit={() => setDialog({ budget: b })} />
-            })}
+            {items.length > 0 && (
+              <div className="bud-grid">
+                {items.map((s) => {
+                  const b = budgets.find((x) => x.id === s.budget_id)!
+                  return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b, s)} onEdit={() => setDialog({ budget: b })} />
+                })}
+              </div>
+            )}
             {others.upcoming.length > 0 && (
               <div className="bud-others">
                 <div className="bud-sub">{ui.budget.later}</div>
@@ -247,23 +295,21 @@ export function OverviewBudgetsCard({ month }: { month: string }) {
         </h2>
         <Link to="/budget" className="link">{ui.budget.all}</Link>
       </div>
-      <div className="ov-bud">
-        <div className="ov-bud-counts">
-          <div><i className="dot" />{ui.budget.onTrack}<b>{items.length - over - above}</b></div>
-          <div><i className="dot amb" />{ui.budget.abovePace}<b>{above}</b></div>
-          <div><i className="dot red" />{ui.budget.overMany}<b className={over > 0 ? 'down' : ''}>{over}</b></div>
-        </div>
-        <div className="ov-bud-rows">
-          {worry.length === 0 ? (
-            <div className="ov-bud-ok">{ui.budget.allOnTrack(items.length)}</div>
-          ) : (
-            worry.map((s) => {
-              const b = budgets.find((x) => x.id === s.budget_id)!
-              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={open} />
-            })
-          )}
-        </div>
+      <div className="ov-bud-counts">
+        <span><i className="dot" />{ui.budget.onTrack}<b>{items.length - over - above}</b></span>
+        <span><i className="dot amb" />{ui.budget.abovePace}<b>{above}</b></span>
+        <span><i className="dot red" />{ui.budget.overMany}<b className={over > 0 ? 'down' : ''}>{over}</b></span>
       </div>
+      {worry.length === 0 ? (
+        <div className="ov-bud-ok">{ui.budget.allOnTrack(items.length)}</div>
+      ) : (
+        <div className="bud-grid ov">
+          {worry.map((s) => {
+            const b = budgets.find((x) => x.id === s.budget_id)!
+            return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={open} compact />
+          })}
+        </div>
+      )}
     </div>
   )
 }

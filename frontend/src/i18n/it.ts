@@ -713,6 +713,8 @@ export const it = {
     resetCarry: 'Azzera il riporto',
     per: { month: 'al mese', quarter: 'al trimestre', year: 'all’anno' } as Record<string, string>,
     lastPeriods: { month: 'negli ultimi 6 mesi', quarter: 'negli ultimi 4 trimestri', year: 'negli ultimi 2 anni' } as Record<string, string>,
+    spark: { month: 'ultimi 6 mesi', quarter: 'ultimi 4 trimestri', year: 'ultimi 2 anni' } as Record<string, string>,
+    legend: { spent: 'speso', upcoming: 'ricorrenze in arrivo', over: 'oltre il budget', today: 'oggi', available: 'disponibile nei periodi passati' },
     average: (amount: string, per: string) => `In media ${amount} € ${per}`,
     range: (from: string, to: string) => `da ${from} a ${to} · al netto dei rimborsi`,
     use: (amount: string) => `Usa ${amount}`,

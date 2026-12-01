@@ -112,3 +112,24 @@ export function movementsOf(
   if (period === 'year') return { period: { kind: 'year', value: from.slice(0, 4) } }
   return { from, to }
 }
+
+/** How many periods the small chart of a budget card shows (D3, issue
+ * #171): six months, four quarters, two years; none for custom dates. */
+export function sparkPeriods(period: string): number {
+  return period === 'month' ? 6 : period === 'quarter' ? 4 : period === 'year' ? 2 : 0
+}
+
+/** The period before the one starting on from, as the carry tag names it:
+ * "nov", "lug–set", "2025"; null for custom dates. */
+export function carrySource(period: string, from: string): string | null {
+  switch (period) {
+    case 'month':
+      return shortMonth(addMonths(from, -1))
+    case 'quarter':
+      return `${shortMonth(addMonths(from, -3))}–${shortMonth(addMonths(from, -1))}`
+    case 'year':
+      return String(Number(from.slice(0, 4)) - 1)
+    default:
+      return null
+  }
+}

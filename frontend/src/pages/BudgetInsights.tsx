@@ -50,14 +50,14 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
   return (
     <div className="bud-hist-box">
       <div className="bud-hist-leg">
-        <span><i className="av" />{ui.budget.histAvailable}</span>
+        <span><i className="avl" />{ui.budget.histAvailable}</span>
         <span><i className="sp" />{ui.budget.histSpent}</span>
         <span><i className="sp over" />{ui.budget.histOver}</span>
       </div>
       <div className="bud-hist-bars">
         {items.map((s) => (
           <div key={s.from} className="m" title={`${s.from}: ${formatCents(s.spent)} / ${formatCents(s.available)}`}>
-            <span className="av" style={{ height: pct(s.available) }} />
+            <span className="avl" style={{ height: pct(s.available) }} />
             <span className={`sp ${s.left < 0 ? 'over' : ''} ${s.status !== 'closed' ? 'now' : ''}`} style={{ height: pct(s.spent) }} />
           </div>
         ))}
