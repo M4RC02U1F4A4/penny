@@ -251,17 +251,17 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
     title = t.merchant_name || t.description || ui.tx.uncategorised
     subtitle = t.merchant_name ? t.description || t.note : t.note
     pill = cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.pickCategory}</span>
-    where = accountName(accounts, t.account_id)
+    where = t.account_id ? accountName(accounts, t.account_id) : ui.tx.noAccount
     amount = <Money cents={t.amount} sign={t.amount > 0} tone="income" />
   }
   return (
-    <button type="button" className={`tx ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
+    <button type="button" className={`tx ${selected ? 'selected' : ''} ${t.draft ? 'is-draft' : ''}`} onClick={onOpen} aria-current={selected}>
       {icon}
       <span className="tx-main">
         <b>
           <span className="tx-title">{title}</span>
           {t.capital_flow && <span className="tag capital">{t.amount < 0 ? ui.tx.capitalOut : ui.tx.capitalIn}</span>}
-          {t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
+          {t.draft ? <span className="tag draft">{ui.tx.draft}</span> : t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
         </b>
         {subtitle && <small className="d-only">{subtitle}</small>}
         <small className="m-only">{tr ? subtitle : [cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
@@ -271,6 +271,24 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
       <span className="tx-amt strong">{amount}</span>
     </button>
   )
+}
+
+/** The movements by day, newest first, each day with the money that left
+ * or entered the accounts: a transfer moves money between them (unless the
+ * list is one account's), its fee leaves them, a draft moves nothing
+ * (issue #166). */
+export function groupDays(items: Transaction[], account: string) {
+  const out: { date: string; items: Transaction[]; total: number }[] = []
+  for (const t of items) {
+    let d = out[out.length - 1]
+    if (!d || d.date !== t.date) {
+      d = { date: t.date, items: [], total: 0 }
+      out.push(d)
+    }
+    d.items.push(t)
+    if (!t.draft && (!t.transfer_id || account || t.leg === 'fee')) d.total += t.amount
+  }
+  return out
 }
 
 export function TransactionsPage() {
@@ -295,6 +313,8 @@ export function TransactionsPage() {
   const [kind, setKind] = useState('')
   const q = params.get('q') ?? ''
   const review = params.get('review') === '1'
+  // Drafts only, or everything (issue #166).
+  const [state, setState] = useState('')
   const merchant = params.get('merchant') ?? ''
   const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
   // A quarter or custom budget opens its own dates (?from=&to=, issue #142);
@@ -306,7 +326,7 @@ export function TransactionsPage() {
   const range = merchant || opened ? {} : (ownRange ?? periodRange(period))
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
-  const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined }
+  const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined, draft: state === 'draft' || undefined }
   const query = useTransactions(filter)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
@@ -317,7 +337,7 @@ export function TransactionsPage() {
   const [chosen, setChosen] = useState<string[]>([])
   const events = (useEvents().data ?? []).filter((e) => e.state !== 'ended')
   const cashIds = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id))
-  const pickable = (t: Transaction) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && cashIds.has(t.account_id)
+  const pickable = (t: Transaction) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && !!t.account_id && cashIds.has(t.account_id)
   const open = (t: Transaction | null) => {
     if (!selecting) return panelOpen(t)
     if (t && pickable(t)) setChosen((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))
@@ -329,21 +349,7 @@ export function TransactionsPage() {
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const totals = query.data?.pages[0]?.totals
 
-  const days = useMemo(() => {
-    const out: { date: string; items: Transaction[]; total: number }[] = []
-    for (const t of items) {
-      let d = out[out.length - 1]
-      if (!d || d.date !== t.date) {
-        d = { date: t.date, items: [], total: 0 }
-        out.push(d)
-      }
-      d.items.push(t)
-      // Money that left or entered the accounts: a transfer moves money
-      // between them, its fee leaves them.
-      if (!t.transfer_id || account || t.leg === 'fee') d.total += t.amount
-    }
-    return out
-  }, [items, account])
+  const days = useMemo(() => groupDays(items, account), [items, account])
 
   const now = today()
   /** Sets one parameter of the URL ('' removes it), keeping the others. */
@@ -407,6 +413,7 @@ export function TransactionsPage() {
           onChange={setKind}
           options={[['', ui.tx.all], ['expense', ui.tx.kinds.expense], ['income', ui.tx.kinds.income], ['transfer', ui.tx.kinds.transfer]]}
         />
+        <Chip label={ui.tx.state} value={state} onChange={setState} options={[['', ui.tx.all], ['draft', ui.tx.drafts]]} />
         {ownRange && !merchant && !opened && (
           <button type="button" className="chip" onClick={() => dropRange(false)}>
             <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕

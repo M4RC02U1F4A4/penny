@@ -42,19 +42,21 @@ function amountText(cents: number): string {
 
 /** The active accounts; with all (archived included), also the archived one
  * already chosen, so editing on an archived account keeps it. */
-export function AccountSelect({ id, value, onChange, accounts, all, exclude }: {
+export function AccountSelect({ id, value, onChange, accounts, all, exclude, none }: {
   id: string
   value: string
   onChange: (v: string) => void
   accounts: Account[]
   all?: Account[]
   exclude?: string
+  /** The label of a choosable empty value (a draft's "no account"). */
+  none?: string
 }) {
   const kept = accounts.some((a) => a.id === value) ? undefined : all?.find((a) => a.id === value)
   return (
     <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="" disabled>
-        —
+      <option value="" disabled={!none}>
+        {none ?? '—'}
       </option>
       {(kept ? [...accounts, kept] : accounts)
         .filter((a) => a.id !== exclude)
@@ -90,6 +92,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const initialKind: Kind = tr ? 'transfer' : tx ? (tx.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
 
   const [kind, setKind] = useState<Kind>(initialKind)
+  // A draft (issue #166): only an income or an expense, not a split.
+  const [draft, setDraft] = useState(tx?.draft ?? false)
   const [account, setAccount] = useState(tr?.from_account_id ?? tx?.account_id ?? preset?.account ?? '')
   const [to, setTo] = useState(tr?.to_account_id ?? preset?.to ?? '')
   const [amount, setAmount] = useState(tr ? amountText(tr.amount) : sp ? amountText(sp.amount) : tx ? amountText(tx.amount) : '')
@@ -120,9 +124,14 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [error, setError] = useState<ApiError | null>(null)
   const [local, setLocal] = useState<Record<string, string>>({})
   // A new movement starts on the first account once the list arrives.
+  // Only once: a draft may then be left without one (issue #166), and a
+  // draft saved without one opens without.
+  const [autoAccount, setAutoAccount] = useState(!tx?.draft)
   useEffect(() => {
-    if (!account && accounts[0]) setAccount(accounts[0].id)
-  }, [account, accounts])
+    if (!autoAccount || !accounts[0]) return
+    if (!account) setAccount(accounts[0].id)
+    setAutoAccount(false)
+  }, [autoAccount, account, accounts])
 
   const save = useWrite(async () => {
     const cents = parseEuro(amount)
@@ -130,12 +139,13 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     const bad: Record<string, string> = {}
     if (cents === null || cents === 0) bad.amount = fieldText('invalid')
     if (feeCents === null || (feeCents ?? 0) < 0) bad.fee = fieldText('invalid')
-    if (!account) bad.account = fieldText('required')
+    const asDraft = draft && kind !== 'transfer'
+    if (!account && !asDraft) bad.account = fieldText('required')
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
     const feesCat = categories.find((c) => c.system_key === 'investment_fees')
-    const splitNow = kind === 'expense' && splitting
+    const splitNow = kind === 'expense' && splitting && !asDraft
     if (kind !== 'transfer' && !splitNow && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
-    const withCashback = kind === 'expense' && !splitNow && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
+    const withCashback = kind === 'expense' && !splitNow && !asDraft && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
     const bp = parsePercent(cashbackPct)
     if (withCashback && bp === null) bad.cashbackPct = fieldText('invalid')
     if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
@@ -159,7 +169,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       }
       return tr ? writes.updateTransfer({ id: tr.id, ...body }) : writes.createTransfer(body)
     }
-    if (kind === 'expense' && splitting) {
+    if (splitNow) {
       const r = splitParts(abs, parts)
       if (!r.ok) {
         setLocal({ split: ui.form.splitNotReady })
@@ -182,19 +192,20 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     const fees = categories.find((c) => c.system_key === 'investment_fees')
     const isCost = !invest && !!fees && category === fees.id
     const body = {
-      account_id: account,
+      account_id: account || null,
       date,
       amount: kind === 'expense' ? -abs : abs,
       description,
       category_id: category || null,
       note,
       needs_review: false,
+      draft: asDraft,
       capital_flow: invest && capital,
       fee_cost_account_id: isCost ? feeCost || null : null,
       cashback_bp: withCashback ? bp : null,
       cashback_account_id: withCashback ? cashbackTo : null,
       // Only an income or expense of a cash account, not a management cost, can be in an event (issue #136).
-      event_id: !invest && !isCost ? event || null : null,
+      event_id: account && !invest && !isCost ? event || null : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
     }
     return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
@@ -242,12 +253,13 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const investments = accounts.filter((a) => a.kind === 'investment')
   // Cashback (issue #110): on an expense of a cash account; the last
   // expense with a cashback of the same account gives its defaults.
-  const canCashback = kind === 'expense' && cashAccount && !tr
+  const isDraft = draft && kind !== 'transfer'
+  const canCashback = kind === 'expense' && cashAccount && !tr && !isDraft
   // A payment split into several expenses (issue #140): an expense of a
   // cash account; one already split stays a split.
   // Not a management cost, nor a movement with a cashback: the split could
   // not keep them.
-  const canSplit = kind === 'expense' && cashAccount && !tr && !isCost && !(tx && !sp && tx.cashback_bp != null)
+  const canSplit = kind === 'expense' && cashAccount && !tr && !isCost && !isDraft && !(tx && !sp && tx.cashback_bp != null)
   const paid = parseEuro(amount)
   const splitLeft = splitParts(paid !== null ? Math.abs(paid) : 0, parts).left
   const setPart = (i: number, change: Partial<PartDraft>) => setParts(parts.map((p, j) => (j === i ? { ...p, ...change } : p)))
@@ -299,10 +311,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 {ui.actions.delete}
               </button>
             ) : (
-              <span className="panel-hint">{kind === 'expense' ? ui.form.hintExpense : kind === 'income' ? ui.form.hintIncome : ''}</span>
+              <span className="panel-hint">{isDraft ? ui.form.hintDraft : kind === 'expense' ? ui.form.hintExpense : kind === 'income' ? ui.form.hintIncome : ''}</span>
             )}
             <button type="submit" className="btn dark" disabled={save.isPending}>
-              {editing ? ui.actions.saveChanges : kind === 'transfer' ? ui.actions.save : ui.form.saveTransaction}
+              {isDraft ? ui.form.saveDraft : editing ? ui.actions.saveChanges : kind === 'transfer' ? ui.actions.save : ui.form.saveTransaction}
             </button>
           </>
         }
@@ -318,6 +330,15 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 </button>
               ))}
           </div>
+        )}
+        {kind !== 'transfer' && !sp && (
+          <label className="toggle-row draft-row">
+            <input type="checkbox" role="switch" className="switch" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
+            <span>
+              <b>{ui.form.draft}</b>
+              <small className="muted">{ui.form.draftHelp}</small>
+            </span>
+          </label>
         )}
         {general && <div className="form-error">{general}</div>}
 
@@ -371,8 +392,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 placeholder="0,00 €" autoFocus={!editing} />
             </Field>
             <div className="row2">
-              <Field label={ui.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
-                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={sp ? accounts.filter((a) => a.kind === 'cash') : accounts} all={allAccounts} />
+              <Field label={isDraft ? ui.form.accountOptional : ui.form.account} htmlFor="tp-account" error={fieldErr('account_id') ?? local.account}>
+                <AccountSelect id="tp-account" value={account} onChange={setAccount} accounts={sp ? accounts.filter((a) => a.kind === 'cash') : accounts} all={allAccounts}
+                  none={isDraft ? ui.tx.noAccount : undefined} />
               </Field>
               <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />

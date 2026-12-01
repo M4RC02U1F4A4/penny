@@ -137,7 +137,7 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
   const now = today()
   const cash = useMemo(() => new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id)), [accounts])
   const items = (query.data?.pages.flatMap((p) => p.items) ?? []).filter(
-    (t) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && cash.has(t.account_id) && t.event_id !== event.id,
+    (t) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && !!t.account_id && cash.has(t.account_id) && t.event_id !== event.id,
   )
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (

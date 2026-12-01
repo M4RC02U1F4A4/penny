@@ -306,7 +306,10 @@ function LatestCard() {
                 <Tinted color={cat ? categoryColor(cat, categories) : '#94a3b8'} icon={cat?.icon ?? 'tag'} />
               )}
               <div className="m">
-                <b>{transactionTitle(t, accounts)}</b>
+                <b>
+                  {transactionTitle(t, accounts)}
+                  {t.draft && <span className="tag draft">{ui.tx.draft}</span>}
+                </b>
                 <small>
                   {relativeDay(t.date, now)} · {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised}
                 </small>

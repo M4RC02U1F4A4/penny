@@ -25,3 +25,10 @@ describe('spot check of an account (issue #157)', () => {
     expect(lastMonth('2026-01-15')).toEqual({ from: '2025-12-01', to: '2025-12-31' })
   })
 })
+
+describe('a spot check leaves drafts out (issue #166)', () => {
+  it('has no row for a draft: it is not on the statement', () => {
+    const rows = checkRows([tx('a', '2026-11-29', -2140), tx('d', '2026-11-29', -3800, { draft: true })])
+    expect(rows.map((r) => r.key)).toEqual(['a'])
+  })
+})

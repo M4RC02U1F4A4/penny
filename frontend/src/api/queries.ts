@@ -106,6 +106,7 @@ export interface TransactionFilter {
   from?: string
   to?: string
   needs_review?: boolean
+  draft?: boolean
   kind?: string
   q?: string
   cashback?: boolean

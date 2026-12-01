@@ -9,6 +9,7 @@ interface Movement {
   amount: number
   split_id?: string | null
   split?: { amount: number } | null
+  draft?: boolean
 }
 
 export interface CheckRow<T extends Movement> {
@@ -20,11 +21,13 @@ export interface CheckRow<T extends Movement> {
 }
 
 /** One row per line of the bank statement: a split is the whole payment
- * (the account moves once), anything else is itself. Order is kept. */
+ * (the account moves once), a draft is none (it moves nothing, issue #166),
+ * anything else is itself. Order is kept. */
 export function checkRows<T extends Movement>(items: T[]): CheckRow<T>[] {
   const out: CheckRow<T>[] = []
   const seen = new Set<string>()
   for (const t of items) {
+    if (t.draft) continue
     if (t.split_id) {
       if (seen.has(t.split_id)) continue
       seen.add(t.split_id)

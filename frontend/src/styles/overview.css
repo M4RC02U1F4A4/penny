@@ -52,4 +52,5 @@ button.row { cursor: pointer; }
 .row:first-child { border-top: 0; padding-top: 0; }
 .row .m { flex: 1; min-width: 0; }
 .row .m b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m b .tag { margin-left: 6px; vertical-align: 1px; }
 .row .m small { color: var(--s); font-size: 12px; }

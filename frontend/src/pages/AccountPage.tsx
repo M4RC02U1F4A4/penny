@@ -119,7 +119,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
       ? t.description || t.note
       : t.note
   return (
-    <button type="button" className={`tx acc-tx ${t.cashback_of && nested ? 'fee nested' : ''}`} onClick={onOpen}>
+    <button type="button" className={`tx acc-tx ${t.cashback_of && nested ? 'fee nested' : ''} ${t.draft ? 'is-draft' : ''}`} onClick={onOpen}>
       {cat ? (
         <Tinted color={categoryColor(cat, categories)} icon={cat.icon} />
       ) : (
@@ -131,7 +131,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
         <b>
           <span className="tx-title">{title}</span>
           {t.capital_flow && <span className="tag capital">{t.amount < 0 ? ui.tx.capitalOut : ui.tx.capitalIn}</span>}
-          {t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
+          {t.draft ? <span className="tag draft">{ui.tx.draft}</span> : t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
         </b>
         {sub && <small>{sub}</small>}
       </span>
@@ -228,7 +228,8 @@ export function AccountPage() {
     let d = days[days.length - 1]
     if (!d || d.date !== l.t.date) days.push((d = { date: l.t.date, lines: [], total: 0 }))
     d.lines.push(l)
-    d.total += l.t.amount
+    // A draft moves nothing (issue #166).
+    if (!l.t.draft) d.total += l.t.amount
   }
   const seriesCount = series.filter((s) => [s.account_id, s.to_account_id].includes(account.id)).length
   const value = change.past ? atEnd : account.balance

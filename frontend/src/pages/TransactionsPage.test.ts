@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from '../api/types'
-import { withFeesUnderTransfers } from './TransactionsPage'
+import { groupDays, withFeesUnderTransfers } from './TransactionsPage'
 
 const tx = (id: string, transfer_id: string | null = null, leg: string | null = null) => ({ id, transfer_id, leg }) as unknown as Transaction
 
@@ -37,5 +37,14 @@ describe('a split under a filter (issue #147)', () => {
   it('heads every part with the whole payment', () => {
     const head = withFeesUnderTransfers([part('p3', -600), part('p2', -1800), part('p1', -6240)])[0]!
     expect(head.shown).toEqual({ count: 3, amount: -8640 })
+  })
+})
+
+describe('drafts in a day (issue #166)', () => {
+  const row = (id: string, amount: number, draft: boolean) =>
+    ({ id, date: '2026-12-01', amount, draft, transfer_id: null, leg: null }) as unknown as Transaction
+  it('lists a draft but leaves it out of the day total', () => {
+    const days = groupDays([row('a', -420, true), row('b', -1000, false)], '')
+    expect(days.map((d) => [d.date, d.items.map((t) => t.id), d.total])).toEqual([['2026-12-01', ['a', 'b'], -1000]])
   })
 })
