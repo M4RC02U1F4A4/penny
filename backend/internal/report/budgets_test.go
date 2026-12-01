@@ -1,0 +1,200 @@
+package report
+
+import (
+	"testing"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+)
+
+func monthly(category, start string, carry bool, amounts ...BudgetAmount) BudgetDef {
+	if len(amounts) == 0 {
+		amounts = []BudgetAmount{{From: d(start), Amount: 40000}}
+	}
+	return BudgetDef{ID: "b-" + category, CategoryID: category, Period: BudgetMonth, Start: d(start), Carry: carry, Amounts: amounts}
+}
+
+// one returns the status of the only budget, failing when there is not
+// exactly one.
+func one(t *testing.T, got []BudgetStatus) BudgetStatus {
+	t.Helper()
+	if len(got) != 1 {
+		t.Fatalf("got %d statuses, want 1: %+v", len(got), got)
+	}
+	return got[0]
+}
+
+func TestBudgetSpentNetOfRefundsWithSubcategories(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-30", -9000, "spesa") // November: another period
+	b.tx("corrente", "2026-12-03", -10000, "spesa")
+	b.tx("carta", "2026-12-05", -5000, "ristoranti")
+	b.tx("carta", "2026-12-06", 1000, "ristoranti") // a refund lowers spent
+	b.tx("corrente", "2026-12-07", -2000, "cibo")
+	b.tx("corrente", "2026-12-08", -999, "abbonamenti")
+	b.tx("titoli", "2026-12-09", -3000, "cibo") // investment account: not an expense
+	s := one(t, Budgets(b.Data, []BudgetDef{monthly("cibo", "2026-12-01", false)}, nil, d("2026-12-01"), d("2026-12-18")))
+	if s.Spent != 16000 || s.Available != 40000 || s.Left != 24000 || s.From != d("2026-12-01") || s.To != d("2026-12-31") {
+		t.Errorf("got %+v", s)
+	}
+}
+
+func TestBudgetSubcategoryBudgetIsIndependent(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-12-03", -10000, "spesa")
+	b.tx("carta", "2026-12-05", -5000, "ristoranti")
+	got := Budgets(b.Data, []BudgetDef{monthly("cibo", "2026-12-01", false), monthly("spesa", "2026-12-01", false)}, nil, d("2026-12-01"), d("2026-12-18"))
+	if len(got) != 2 || got[0].Spent != 15000 || got[1].Spent != 10000 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// carryBook spends 340 € in October and 490 € in November on Cibo.
+func carryBook() *book {
+	b := newBook()
+	b.tx("corrente", "2026-10-10", -34000, "spesa")
+	b.tx("corrente", "2026-11-10", -49000, "spesa")
+	return b
+}
+
+func TestBudgetCarriesBothWays(t *testing.T) {
+	b := carryBook()
+	def := monthly("cibo", "2026-10-01", true)
+	nov := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-11-01"), d("2026-12-18")))
+	if nov.CarryIn != 6000 || nov.Available != 46000 || nov.Status != BudgetClosed {
+		t.Errorf("November: %+v", nov)
+	}
+	dec := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-12-01"), d("2026-12-18")))
+	if dec.CarryIn != -3000 || dec.Available != 37000 {
+		t.Errorf("December: %+v", dec)
+	}
+}
+
+func TestBudgetWithoutCarry(t *testing.T) {
+	dec := one(t, Budgets(carryBook().Data, []BudgetDef{monthly("cibo", "2026-10-01", false)}, nil, d("2026-12-01"), d("2026-12-18")))
+	if dec.CarryIn != 0 || dec.Available != 40000 {
+		t.Errorf("got %+v", dec)
+	}
+}
+
+func TestBudgetCarryFollowsAnEditedPastTransaction(t *testing.T) {
+	b := carryBook()
+	b.Transactions[0].Amount = -24000 // October corrected: 160 € left instead of 60
+	dec := one(t, Budgets(b.Data, []BudgetDef{monthly("cibo", "2026-10-01", true)}, nil, d("2026-12-01"), d("2026-12-18")))
+	if dec.CarryIn != 7000 {
+		t.Errorf("got %+v", dec)
+	}
+}
+
+func TestBudgetAmountHistoryAndReset(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-10-10", -30000, "spesa")
+	def := monthly("cibo", "2026-10-01", true,
+		BudgetAmount{From: d("2026-10-01"), Amount: 40000},
+		BudgetAmount{From: d("2026-11-01"), Amount: 50000},
+		BudgetAmount{From: d("2026-12-01"), Amount: 50000, ResetCarry: true})
+	nov := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-11-01"), d("2026-12-18")))
+	if nov.Amount != 50000 || nov.CarryIn != 10000 || nov.Available != 60000 {
+		t.Errorf("November: %+v", nov)
+	}
+	dec := one(t, Budgets(b.Data, []BudgetDef{def}, nil, d("2026-12-01"), d("2026-12-18")))
+	if dec.Amount != 50000 || dec.CarryIn != 0 {
+		t.Errorf("December: %+v", dec)
+	}
+}
+
+func TestBudgetQuarterYearAndStart(t *testing.T) {
+	b := newBook()
+	q := BudgetDef{ID: "q", CategoryID: "cibo", Period: BudgetQuarter, Start: d("2026-10-01"), Amounts: []BudgetAmount{{From: d("2026-10-01"), Amount: 60000}}}
+	y := BudgetDef{ID: "y", CategoryID: "abbonamenti", Period: BudgetYear, Start: d("2026-01-01"), Amounts: []BudgetAmount{{From: d("2026-01-01"), Amount: 60000}}}
+	got := Budgets(b.Data, []BudgetDef{q, y}, nil, d("2026-11-01"), d("2026-12-18"))
+	if len(got) != 2 || got[0].From != d("2026-10-01") || got[0].To != d("2026-12-31") || got[1].From != d("2026-01-01") || got[1].To != d("2026-12-31") {
+		t.Errorf("got %+v", got)
+	}
+	if got := Budgets(b.Data, []BudgetDef{q}, nil, d("2026-09-01"), d("2026-12-18")); len(got) != 0 {
+		t.Errorf("before its start: %+v", got)
+	}
+}
+
+func TestBudgetCustomOverlap(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-20", -10000, "cibo")
+	b.tx("corrente", "2026-12-12", -7000, "cibo") // after its end
+	end := d("2026-12-10")
+	c := BudgetDef{ID: "c", CategoryID: "cibo", Period: BudgetCustom, Start: d("2026-11-15"), End: &end, Amounts: []BudgetAmount{{From: d("2026-11-15"), Amount: 50000}}}
+	s := one(t, Budgets(b.Data, []BudgetDef{c}, nil, d("2026-12-01"), d("2026-12-18")))
+	if s.From != d("2026-11-15") || s.To != end || s.Spent != 10000 || s.Status != BudgetClosed {
+		t.Errorf("got %+v", s)
+	}
+	if got := Budgets(b.Data, []BudgetDef{c}, nil, d("2026-10-01"), d("2026-12-18")); len(got) != 0 {
+		t.Errorf("October: %+v", got)
+	}
+}
+
+func TestBudgetArchivedStopsBeforeItsPeriod(t *testing.T) {
+	b := newBook()
+	on := d("2026-12-05")
+	def := monthly("cibo", "2026-10-01", true)
+	def.ArchivedOn = &on
+	if got := Budgets(b.Data, []BudgetDef{def}, nil, d("2026-12-01"), d("2026-12-18")); len(got) != 0 {
+		t.Errorf("December: %+v", got)
+	}
+	if got := Budgets(b.Data, []BudgetDef{def}, nil, d("2026-11-01"), d("2026-12-18")); len(got) != 1 {
+		t.Errorf("November: %+v", got)
+	}
+}
+
+func TestBudgetFuturePeriodIsNotShown(t *testing.T) {
+	if got := Budgets(newBook().Data, []BudgetDef{monthly("cibo", "2026-10-01", true)}, nil, d("2027-01-01"), d("2026-12-18")); len(got) != 0 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestBudgetPace(t *testing.T) {
+	for _, c := range []struct {
+		spent  int64
+		status string
+	}{{20000, BudgetOnTrack}, {30000, BudgetAbovePace}, {45000, BudgetOver}} {
+		b := newBook()
+		b.tx("corrente", "2026-12-03", -c.spent, "spesa")
+		s := one(t, Budgets(b.Data, []BudgetDef{monthly("cibo", "2026-12-01", false)}, nil, d("2026-12-01"), d("2026-12-18")))
+		if s.Status != c.status || s.ElapsedBP == nil || *s.ElapsedBP != 5806 {
+			t.Errorf("spent %d: %+v", c.spent, s)
+		}
+	}
+}
+
+// A subscription paid early in the month is not extrapolated, and one due
+// later counts as upcoming.
+func TestBudgetPaceDoesNotExtrapolateRecurring(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-12-02", -4598, "abbonamenti")
+	b.Transactions[0].Recurring = true
+	due := []Due{
+		{SeriesID: "musica", CategoryID: "abbonamenti", Description: "Musica", Date: d("2026-12-22"), Amount: -1299},
+		{SeriesID: "cinema", CategoryID: "abbonamenti", Description: "Cinema", Date: d("2027-01-05"), Amount: -999}, // next period
+		{SeriesID: "spesa", CategoryID: "spesa", Description: "Spesa", Date: d("2026-12-20"), Amount: -5000},        // other category
+	}
+	def := monthly("abbonamenti", "2026-12-01", false, BudgetAmount{From: d("2026-12-01"), Amount: 6000})
+	s := one(t, Budgets(b.Data, []BudgetDef{def}, due, d("2026-12-01"), d("2026-12-18")))
+	if s.Spent != 4598 || s.Upcoming != 1299 || len(s.Due) != 1 || s.Projected == nil || *s.Projected != 5897 || s.Status != BudgetOnTrack {
+		t.Errorf("got %+v", s)
+	}
+}
+
+func TestBudgetPeriodOf(t *testing.T) {
+	for _, c := range []struct {
+		kind, date, from, to string
+	}{
+		{BudgetMonth, "2026-02-14", "2026-02-01", "2026-02-28"},
+		{BudgetQuarter, "2026-05-14", "2026-04-01", "2026-06-30"},
+		{BudgetQuarter, "2026-12-31", "2026-10-01", "2026-12-31"},
+		{BudgetYear, "2026-07-01", "2026-01-01", "2026-12-31"},
+	} {
+		if p := periodOf(c.kind, d(c.date)); p != (Period{d(c.from), d(c.to)}) {
+			t.Errorf("%s %s: %v", c.kind, c.date, p)
+		}
+	}
+	if !IsPeriodStart(BudgetQuarter, d("2026-10-01")) || IsPeriodStart(BudgetQuarter, d("2026-11-01")) || !IsPeriodStart(BudgetMonth, civil.MustParse("2026-11-01")) {
+		t.Error("IsPeriodStart")
+	}
+}

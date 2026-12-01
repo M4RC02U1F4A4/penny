@@ -40,6 +40,9 @@ type Txn struct {
 	// FeeCostAccount makes a transaction of a cash account the management
 	// cost of that investment, like the fee of a transfer with it.
 	FeeCostAccount *string
+	// Recurring marks a transaction posted by an occurrence of a series:
+	// a budget's pace does not extrapolate it (issue #135).
+	Recurring bool
 }
 
 // Transfer is what reports need of a transfer.
