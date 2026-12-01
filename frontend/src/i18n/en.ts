@@ -256,6 +256,7 @@ export const en: Dict = {
     thisYear: 'This year, to date',
     onAverage: (year: number) => `on the average capital of ${year}`,
     byYear: 'Return by year',
+    valueOverTime: 'Value over time',
     euroGained: '€ gained',
     detail: 'Breakdown by year',
     formula: 'Gain = value at year end − value at year start − net paid in',

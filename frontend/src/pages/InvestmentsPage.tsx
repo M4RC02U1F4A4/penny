@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Scale } from 'lucide-react'
-import { useAccounts, useInvestments } from '../api/queries'
+import { useAccounts, useInvestments, useNetWorth } from '../api/queries'
+import type { Account } from '../api/types'
+import { LineChart } from '../components/charts/LineChart'
+import { axisLabels } from '../components/ChartRange'
 import { BarChart } from '../components/charts/BarChart'
 import { LoadError } from '../components/LoadError'
 import { ui } from '../i18n'
@@ -9,6 +12,33 @@ import { formatBP, formatCents } from '../lib/money'
 import { Page, useTransactionPanel } from './panels'
 import { ValuationDialog } from './ValuationDialog'
 import '../styles/investments.css'
+
+/** The value over time on the dark block (issue #172): one account's
+ * value with its valuations marked, or the invested part of the net worth
+ * for every account, from the first year of returns to today. */
+function ValueOverTime({ account, from, to }: { account?: Account; from: string; to: string }) {
+  const q = useNetWorth({ from, to }, account?.id)
+  const points = (q.data ?? []).map((p) => (account ? p : { ...p, value: p.investment }))
+  const last = account?.last_valuation_date
+  return (
+    <div className="card nw hero inv-time">
+      <div className="nw-hd">
+        <div className="lbl">{ui.investments.valueOverTime}</div>
+        {account && (
+          <span className="legend">
+            <i /> {ui.accountPage.valuationLegend}
+          </span>
+        )}
+      </div>
+      {q.isError ? (
+        <LoadError error={q.error} />
+      ) : (
+        <LineChart points={points} labels={axisLabels(from, to)} axis={{ from, to }} height={170} color="#ffffff" areaColor="#cfc8ff"
+          marks={account ? (last ? [last] : []) : undefined} />
+      )}
+    </div>
+  )
+}
 
 export function InvestmentsPage() {
   const accountsQ = useAccounts(true)
@@ -111,6 +141,7 @@ export function InvestmentsPage() {
                   </div>
                 </div>
               </div>
+              {first && <ValueOverTime account={current !== 'all' ? account : undefined} from={first.from} to={todayDate} />}
               <div className="inv-grid">
                 <div className="card">
                   <div className="card-hd">

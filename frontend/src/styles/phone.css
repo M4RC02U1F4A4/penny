@@ -123,7 +123,8 @@
 }
 
 @media (max-width: 760px) {
-  .tx.fee.nested::before { left: 33px; }
+  .tx.fee.nested, .tx.part.nested { padding-left: 60px; }
+  .tx.fee.nested::before, .tx.part.nested::before { left: 33px; top: -10px; width: 22px; height: 40px; }
 
   /* Tables that do not fit a phone (issue #132) become rows, never a card
      to scroll sideways. */

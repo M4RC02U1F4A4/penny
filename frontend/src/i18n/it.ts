@@ -258,6 +258,7 @@ export const it = {
     thisYear: "Quest'anno, a oggi",
     onAverage: (year: number) => `sul capitale medio del ${year}`,
     byYear: 'Rendimento per anno',
+    valueOverTime: 'Valore nel tempo',
     euroGained: '€ guadagnati',
     detail: 'Dettaglio per anno',
     formula: 'Guadagno = valore a fine anno − valore a inizio anno − versato netto',

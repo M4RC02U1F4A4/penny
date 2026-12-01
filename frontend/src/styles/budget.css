@@ -1,9 +1,9 @@
 /* Budget (frame 36, variant A; phone frame 39), issue #135. */
 /* The month: round arrows around a dark pill (D3, issue #171). */
 .bud-month { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
-.bud-month .icon-btn { width: 38px; height: 38px; background: var(--container); color: var(--p); }
+.bud-month .icon-btn { width: 34px; height: 34px; background: var(--container); color: var(--p); }
 .bud-month .icon-btn:disabled { opacity: 0.35; cursor: default; }
-.bud-month > span { display: inline-flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 999px; background: var(--p); color: var(--on-dark); font-size: 13.5px; }
+.bud-month > span { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 999px; background: var(--p); color: var(--on-dark); font-size: 13.5px; }
 .bud-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .bud-wrap.with-events { grid-template-columns: minmax(0, 1fr) 340px; }
 .bud-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -11,7 +11,7 @@
 /* Four tiles: the period on ink, on track on lilac, above the pace on
    white, over on pink. */
 .card.bud-strip { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 12px; padding: 0; background: transparent; border-radius: 0; }
-.bud-strip > div { padding: 16px 18px; border-radius: 22px; background: var(--container); min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.bud-strip > div { padding: 12px 15px; border-radius: 18px; background: var(--container); min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .bud-strip > div:nth-child(1) { background: var(--hero); color: var(--hero-p); }
 .bud-strip > div:nth-child(2) { background: var(--lav); color: #15151c; }
 .bud-strip > div:nth-child(4) { background: var(--over-bg); }
@@ -19,9 +19,9 @@
 .bud-strip > div:nth-child(1) .l { color: var(--hero-s); }
 .bud-strip > div:nth-child(2) .l { color: var(--lav-ink); }
 .bud-strip > div:nth-child(4) .l { color: var(--red); }
-.bud-strip .v { font-family: var(--font-display); font-size: 30px; font-weight: 800; letter-spacing: -0.035em; margin-top: 4px; white-space: nowrap; }
+.bud-strip .v { font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: -0.035em; margin-top: 4px; white-space: nowrap; }
 .bud-strip .v small { font-family: var(--font); font-size: 13px; font-weight: 500; color: var(--hero-s); letter-spacing: 0; }
-.bud-strip .v.small { font-size: 22px; margin-top: 0; white-space: normal; line-height: 1.15; }
+.bud-strip .v.small { font-size: 18px; margin-top: 0; white-space: normal; line-height: 1.15; }
 .bud-strip > div:nth-child(3) .v { color: var(--amber); }
 .bud-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: #15151c; display: block; }
 .bud-strip .dot.amb { background: var(--amber); }
@@ -30,23 +30,23 @@
 .month-bar i { display: block; height: 100%; background: var(--lav); border-radius: 99px; }
 
 .bud-list { padding: 0; overflow: hidden; }
-.bud-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 20px 20px 8px; }
+.bud-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 18px 6px; }
 .bud-hd small { font-size: 12.5px; font-weight: 500; color: var(--s); text-align: right; }
 .bud-empty { padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 4px; color: var(--s); font-size: 13px; }
 .bud-empty b { color: var(--p); font-weight: 600; font-size: 14px; }
 
 /* A budget as a card (D3, issue #171): on the page colour inside the
    white card, pink when over, the bar amber above the pace. */
-.bud-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; }
-.bud-row { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 22px; background: var(--surface); cursor: pointer; min-width: 0; }
+.bud-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 16px 16px; }
+.bud-row { display: flex; flex-direction: column; gap: 8px; padding: 13px 15px; border-radius: 18px; background: var(--surface); cursor: pointer; min-width: 0; }
 .bud-row:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); }
 .bud-row.red { background: var(--over-bg); }
 .bud-row.archived { opacity: 0.6; }
 .bud-name { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.bud-name > .ic { width: 40px; height: 40px; border-radius: 12px; }
-.bud-name > .ic svg { width: 18px; height: 18px; }
+.bud-name > .ic { width: 34px; height: 34px; border-radius: 10px; }
+.bud-name > .ic svg { width: 16px; height: 16px; }
 .bud-name > div { min-width: 0; flex: 1; }
-.bud-name b { font-weight: 700; font-size: 15px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bud-name b { font-weight: 700; font-size: 14px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bud-tags { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .bud-tags .tag { display: inline-flex; align-items: center; gap: 4px; background: var(--container); }
 .bud-tags .tag svg { width: 11px; height: 11px; }
@@ -54,13 +54,13 @@
 .bud-tags .tag.carry-out { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: color-mix(in srgb, var(--red) 75%, var(--ink)); }
 .tag.carry-in { background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 75%, var(--ink)); }
 .tag.carry-out { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: color-mix(in srgb, var(--red) 75%, var(--ink)); }
-.bud-edit { width: 36px; height: 36px; background: var(--container); color: var(--p); flex: none; }
+.bud-edit { width: 32px; height: 32px; background: var(--container); color: var(--p); flex: none; }
 .bud-edit:hover { background: var(--container); color: var(--violet); }
 .bud-mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .bud-am { font-size: 13.5px; color: var(--s); font-weight: 500; white-space: nowrap; }
-.bud-am b { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.035em; color: var(--p); }
+.bud-am b { font-family: var(--font-display); font-size: 23px; font-weight: 800; letter-spacing: -0.035em; color: var(--p); }
 .bud-row.red .bud-am b { color: var(--red); }
-.bud-row.compact .bud-am b { font-size: 22px; }
+.bud-row.compact .bud-am b { font-size: 19px; }
 /* The small chart: bars of the last periods, the available amount dotted. */
 .bud-spark { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 .bud-spark small { font-size: 11px; color: var(--s); font-weight: 600; }
@@ -166,7 +166,7 @@
 .ev-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .ev-stats div { background: var(--surface); border-radius: 18px; padding: 12px 14px; }
 .ev-stats small { font-size: 12px; font-weight: 600; color: var(--s); }
-.ev-stats b { display: block; font-size: 22px; font-weight: 800; margin-top: 2px; font-family: var(--font-display); letter-spacing: -0.03em; }
+.ev-stats b { display: block; font-size: 19px; font-weight: 800; margin-top: 2px; font-family: var(--font-display); letter-spacing: -0.03em; }
 .ev-cats { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .ev-cats div { display: grid; grid-template-columns: 14px 1fr auto 44px; gap: 8px; align-items: center; }
 .ev-cats div .num:last-child { text-align: right; }
@@ -247,7 +247,7 @@
 .bud-hist-tbl .h { border-top: 0; color: var(--t); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* The legend of the budget cards (D3). */
-.bud-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 20px 14px; font-size: 12px; font-weight: 600; color: var(--s); }
+.bud-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 18px 12px; font-size: 12px; font-weight: 600; color: var(--s); }
 .bud-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .bud-legend i { display: block; width: 18px; height: 8px; border-radius: 99px; }
 .bud-legend i.sp { background: var(--violet); }
@@ -255,4 +255,4 @@
 .bud-legend i.over { background: repeating-linear-gradient(135deg, var(--red) 0 3px, color-mix(in srgb, var(--red) 35%, var(--container)) 3px 6px); }
 .bud-legend i.today { width: 2px; height: 12px; border-radius: 1px; background: var(--p); }
 .bud-legend i.avl { height: 0; border-top: 2px dotted var(--p); border-radius: 0; }
-.ev-title > .icon-btn { width: 38px; height: 38px; background: var(--container); color: var(--p); flex: none; }
+.ev-title > .icon-btn { width: 34px; height: 34px; background: var(--container); color: var(--p); flex: none; }

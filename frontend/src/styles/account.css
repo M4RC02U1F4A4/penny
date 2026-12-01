@@ -1,8 +1,8 @@
 .acc-title { display: inline-flex; align-items: center; gap: 14px; }
 .acc-title-t { display: flex; flex-direction: column; line-height: 1.05; }
-.acc-title-t small { font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--s); margin-top: 4px; }
-.ic.sq.big-ic { width: 52px; height: 52px; border-radius: 16px; background: var(--c); color: #fff; }
-.ic.sq.big-ic svg { width: 24px; height: 24px; }
+.acc-title-t small { font-family: var(--font); font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--s); margin-top: 4px; }
+.ic.sq.big-ic { width: 42px; height: 42px; border-radius: 13px; background: var(--c); color: #fff; }
+.ic.sq.big-ic svg { width: 20px; height: 20px; }
 .acc-details h2 { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 /* The investment's valuations on the dark block: amber dots. */
 .hero .legend { color: var(--hero-s); }

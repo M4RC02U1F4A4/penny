@@ -1,13 +1,13 @@
-.ov-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
-.ov-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+.ov-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
 /* The net worth on the dark block (D3, issue #171). */
-.hero { background: var(--hero); color: var(--hero-p); border-radius: 28px; }
+.hero { background: var(--hero); color: var(--hero-p); border-radius: 24px; }
 .hero .lbl { color: var(--hero-s); }
-.nw { padding: 24px 26px 16px; }
+.nw { padding: 18px 20px 12px; }
 .nw-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.nw .big { font-size: 54px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin: 10px 0 12px; }
+.nw .big { font-size: 42px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin: 8px 0 10px; }
 .nw-delta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.nw-tag { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--lav); color: #15151c; font-weight: 700; font-size: 12.5px; }
+.nw-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--lav); color: #15151c; font-weight: 700; font-size: 12px; }
 .nw-tag.neg { background: #ffc9bd; }
 .hero .chart-range .btn { background: rgba(255, 255, 255, 0.1); color: var(--hero-p); }
 .hero .chart-range .btn:hover { background: rgba(255, 255, 255, 0.16); }
@@ -21,10 +21,10 @@
 .linechart-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 10.5px; font-weight: 600; color: var(--t); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .linechart-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--t); font-size: 11px; font-weight: 600; margin-top: 4px; }
 /* The month: three tiles. */
-.month { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 10px; }
-.mtile { border-radius: 22px; padding: 14px 18px; background: var(--container); display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+.month { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 8px; }
+.mtile { border-radius: 18px; padding: 11px 15px; background: var(--container); display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
 .mtile-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--s); }
-.mtile .v { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -0.03em; color: var(--p); white-space: nowrap; }
+.mtile .v { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.03em; color: var(--p); white-space: nowrap; }
 .mtile .track { height: 6px; margin-top: 0; background: var(--inset); }
 .mtile .track i { background: var(--violet); }
 .mtile .vs { display: block; font-size: 12px; font-weight: 500; color: var(--s); }
@@ -46,12 +46,12 @@
 .pct { font-size: 14px; color: var(--s); font-weight: 600; }
 .small { font-size: 12px; margin-top: 4px; }
 /* Issue #128: the period's expenses, a ring and a table. */
-.exp-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 34px; align-items: center; }
+.exp-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: center; }
 .donut { position: relative; display: grid; place-items: center; margin: 0 auto; }
 .donut svg { display: block; }
 .donut-in { position: absolute; text-align: center; }
 .donut-in small { display: block; color: var(--s); font-size: 12px; font-weight: 600; }
-.donut-in .big { display: block; font-size: 27px; font-weight: 800; margin: 2px 0; }
+.donut-in .big { display: block; font-size: 22px; font-weight: 800; margin: 2px 0; }
 .exp-table { width: 100%; border-collapse: collapse; }
 .exp-table th { font-size: 11px; font-weight: 700; color: var(--t); text-transform: uppercase; letter-spacing: 0.05em; text-align: right; padding: 0 10px 8px; white-space: nowrap; }
 .exp-table th:first-child { text-align: left; padding-left: 0; }
@@ -72,15 +72,15 @@
 .exp-table .refund svg { width: 11px; height: 11px; }
 .list { display: flex; flex-direction: column; }
 .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); font-size: 13px; background: transparent; text-align: left; width: 100%; cursor: default; }
-.row > .ic { width: 36px; height: 36px; border-radius: 12px; }
-.row > .ic svg { width: 17px; height: 17px; }
-.row .money, .row > .num { font-family: var(--font-display); font-weight: 700; font-size: 15px; min-width: 84px; text-align: right; }
+.row > .ic { width: 30px; height: 30px; border-radius: 9px; }
+.row > .ic svg { width: 15px; height: 15px; }
+.row .money, .row > .num { font-family: var(--font-display); font-weight: 700; font-size: 14px; min-width: 76px; text-align: right; }
 .row .tag { background: var(--surface); }
 .row .tag.todo { background: var(--lav); color: #15151c; }
 button.row { cursor: pointer; }
 .row:first-child { border-top: 0; padding-top: 0; }
 .row .m { flex: 1; min-width: 0; }
-.row .m b { display: block; font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m b { display: block; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .m b .tag { margin-left: 6px; vertical-align: 1px; }
 .row .m small { color: var(--s); font-size: 12px; }
 /* Expenses in ink and income in green, like the D3 lists. */

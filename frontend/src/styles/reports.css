@@ -1,7 +1,7 @@
 .rep-tabs { display: flex; align-items: center; justify-content: space-between; }
 .rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.rep-cards .card { border-radius: 22px; padding: 16px 18px; }
-.rep-cards .big { font-size: 26px; font-weight: 800; }
+.rep-cards .card { border-radius: 18px; padding: 13px 15px; }
+.rep-cards .big { font-size: 21px; font-weight: 800; }
 /* Income on lilac, what was invested on ink (D3). */
 .rep-cards:not(.three) > .card:nth-child(1) { background: var(--lav); }
 .rep-cards:not(.three) > .card:nth-child(1) .lbl { color: var(--lav-ink); }

@@ -1,6 +1,6 @@
 .inv-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.inv-cards .card { border-radius: 22px; padding: 16px 18px; }
-.inv-cards .big { font-size: 26px; font-weight: 800; }
+.inv-cards .card { border-radius: 18px; padding: 13px 15px; }
+.inv-cards .big { font-size: 21px; font-weight: 800; }
 /* The value on ink, as the net worth (D3). */
 .inv-cards > .card:first-child { background: var(--hero); color: var(--hero-p); }
 .inv-cards > .card:first-child .lbl, .inv-cards > .card:first-child .muted { color: var(--hero-s); }
@@ -9,7 +9,12 @@
 .card.fees .big { color: var(--amber); }
 .card.fees .small { color: var(--s); }
 .fees-ink { color: var(--amber); }
-.inv-grid { display: grid; grid-template-columns: 1fr 1.7fr; gap: 14px; align-items: start; }
+.inv-grid { display: grid; grid-template-columns: 1fr 1.7fr; gap: 12px; align-items: stretch; }
+/* The value over time fills the width (issue #172); the yearly chart
+   grows to the height of the table beside it. */
+.inv-time .linechart { margin-top: 8px; }
+.inv-grid > .card { display: flex; flex-direction: column; }
+.inv-grid > .card .barchart { flex: 1; }
 .barchart .axis { font-size: 11px; fill: var(--t); }
 .barchart .bar-value { font-size: 12px; font-weight: 700; fill: var(--p); }
 .barchart .bar-label { font-size: 12px; fill: var(--s); }

@@ -250,6 +250,7 @@ export const de: Dict = {
     thisYear: 'Dieses Jahr, bis heute',
     onAverage: (year: number) => `auf das durchschnittliche Kapital ${year}`,
     byYear: 'Rendite pro Jahr',
+    valueOverTime: 'Wert im Zeitverlauf',
     euroGained: '€ Gewinn',
     detail: 'Details pro Jahr',
     formula: 'Gewinn = Wert am Jahresende − Wert am Jahresanfang − netto eingezahlt',
