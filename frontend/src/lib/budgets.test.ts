@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, budgetsDeletedWith, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
+import { budgetBar, budgetsDeletedWith, movementsOf, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -93,5 +93,16 @@ describe('budgets deleted with a category (issue #143)', () => {
     expect(budgetsDeletedWith('svago', budgets, categories)).toBe(2)
     expect(budgetsDeletedWith('cinema', budgets, categories)).toBe(1)
     expect(budgetsDeletedWith('casa', [], categories)).toBe(0)
+  })
+})
+
+describe('the movements of a budget row (issue #142)', () => {
+  it('opens a month or a year as the shared period', () => {
+    expect(movementsOf('month', '2026-11-01', '2026-11-30')).toEqual({ period: { kind: 'month', value: '2026-11' } })
+    expect(movementsOf('year', '2026-01-01', '2026-12-31')).toEqual({ period: { kind: 'year', value: '2026' } })
+  })
+  it('opens a quarter or custom dates as a range of their own', () => {
+    expect(movementsOf('quarter', '2026-10-01', '2026-12-31')).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+    expect(movementsOf('custom', '2026-11-15', '2027-01-10')).toEqual({ from: '2026-11-15', to: '2027-01-10' })
   })
 })

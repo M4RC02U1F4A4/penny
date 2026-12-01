@@ -100,3 +100,16 @@ export function budgetsDeletedWith(
   const gone = new Set([categoryId, ...categories.filter((c) => c.parent_id === categoryId).map((c) => c.id)])
   return budgets.filter((b) => gone.has(b.category_id)).length
 }
+
+/** What a budget row opens in Movimenti (issue #142): a month or a year is
+ * the period shared with Panoramica, a quarter or custom dates a range of
+ * their own. from and to are the row's period. */
+export function movementsOf(
+  period: BudgetPeriod,
+  from: string,
+  to: string,
+): { period: { kind: 'month' | 'year'; value: string } } | { from: string; to: string } {
+  if (period === 'month') return { period: { kind: 'month', value: from.slice(0, 7) } }
+  if (period === 'year') return { period: { kind: 'year', value: from.slice(0, 4) } }
+  return { from, to }
+}

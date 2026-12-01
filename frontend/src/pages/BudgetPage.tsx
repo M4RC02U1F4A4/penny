@@ -7,7 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { usePeriod } from '../components/period'
 import { it } from '../i18n/it'
-import { budgetBar, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
+import { budgetBar, movementsOf, needsAttention, nextDue, otherBudgets, periodTag, type BudgetPeriod } from '../lib/budgets'
 import { MONTHS, addMonths, daysInMonth, formatDayMonth, parse, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { BudgetDialog, periodName } from './BudgetDialog'
@@ -127,9 +127,14 @@ export function BudgetPage() {
   const days = daysInMonth(parse(first).y, parse(first).m)
   const day = parse(now).d
 
-  const openMovements = (b: Budget) => {
-    setPeriod(b.period === 'year' ? { kind: 'year', value: month.slice(0, 4) } : { kind: 'month', value: month })
-    navigate(`/movimenti?category=${b.category_id}`)
+  // The row's own period: a quarter or custom dates open as a range of
+  // their own (issue #142).
+  const openMovements = (b: Budget, s: BudgetStatus) => {
+    const to = movementsOf(b.period as BudgetPeriod, s.from, s.to)
+    if ('period' in to) {
+      setPeriod(to.period)
+      navigate(`/movimenti?category=${b.category_id}`)
+    } else navigate(`/movimenti?category=${b.category_id}&from=${to.from}&to=${to.to}`)
   }
 
   return (
@@ -187,7 +192,7 @@ export function BudgetPage() {
             )}
             {items.map((s) => {
               const b = budgets.find((x) => x.id === s.budget_id)!
-              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b)} onEdit={() => setDialog({ budget: b })} />
+              return <BudgetRow key={s.budget_id} s={s} b={b} categories={categories} onOpen={() => openMovements(b, s)} onEdit={() => setDialog({ budget: b })} />
             })}
             {others.upcoming.length > 0 && (
               <div className="bud-others">

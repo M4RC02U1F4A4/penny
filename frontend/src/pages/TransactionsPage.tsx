@@ -10,7 +10,7 @@ import { PeriodPicker, periodRange, usePeriod } from '../components/period'
 import { SearchBox } from '../components/Shell'
 import { it } from '../i18n/it'
 import { accountName } from '../lib/accounts'
-import { formatDayHeading, today } from '../lib/dates'
+import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
 import { usePopover } from '../lib/usePopover'
@@ -297,8 +297,13 @@ export function TransactionsPage() {
   const review = params.get('review') === '1'
   const merchant = params.get('merchant') ?? ''
   const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
+  // A quarter or custom budget opens its own dates (?from=&to=, issue #142);
+  // picking a period drops them.
+  const from = params.get('from') ?? ''
+  const to = params.get('to') ?? ''
+  const ownRange = from && to ? { from, to } : null
   // A merchant or account opened from its page shows its whole history.
-  const range = merchant || opened ? {} : periodRange(period)
+  const range = merchant || opened ? {} : (ownRange ?? periodRange(period))
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
   const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined }
@@ -349,6 +354,16 @@ export function TransactionsPage() {
     setParams(next, { replace })
   }
   const setQ = (v: string) => setParam('q', v)
+  const dropRange = (replace = true) => {
+    const next = new URLSearchParams(params)
+    next.delete('from')
+    next.delete('to')
+    setParams(next, { replace })
+  }
+  const pickPeriod = (p: Parameters<typeof setPeriod>[0]) => {
+    if (ownRange) dropRange()
+    setPeriod(p)
+  }
 
   return (
     <Page
@@ -357,7 +372,7 @@ export function TransactionsPage() {
       actions={
         <>
           <SearchBox placeholder={it.actions.searchTransactions} value={q} onChange={setQ} />
-          <PeriodPicker value={period} onChange={setPeriod} />
+          <PeriodPicker value={period} onChange={pickPeriod} />
           <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
             {it.actions.newTransaction}
@@ -388,6 +403,11 @@ export function TransactionsPage() {
           onChange={setKind}
           options={[['', it.tx.all], ['expense', it.tx.kinds.expense], ['income', it.tx.kinds.income], ['transfer', it.tx.kinds.transfer]]}
         />
+        {ownRange && !merchant && !opened && (
+          <button type="button" className="chip" onClick={() => dropRange(false)}>
+            <span className="muted">{it.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
+          </button>
+        )}
         {merchant && (
           <button type="button" className="chip" onClick={() => setParam('merchant', '', false)}>
             <span className="muted">{it.form.merchant}:</span> {merchantName} ✕
