@@ -56,6 +56,9 @@ export default defineConfig(({ mode }) => {
           // Workbox matches pathname and search, hence the `?` in the tail.
           navigateFallbackAllowlist: [/^\/(\?|$)/, new RegExp(`^/(${APP_ROUTES.join('|')})(/|\\?|$)`)],
           cleanupOutdatedCaches: true,
+          // Shows push notifications and opens the page a tap asks for
+          // (issue #156): public/push-sw.js.
+          importScripts: ['push-sw.js'],
           // Pinned, so that no later caching rule can ever reach the API.
           runtimeCaching: [
             {

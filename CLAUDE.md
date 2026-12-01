@@ -81,6 +81,10 @@ their code.
 - **Budgets**: per category (monthly, quarterly, yearly or over chosen
   dates) with carry-over, and per event (expenses of any category added by
   hand). Design: `docs/superpowers/specs/2026-12-01-budget-design.md`.
+- **Notifications**: Web Push sent by the server itself (packages `push`
+  and `notify`, no outside script): one per recurring payment waiting to
+  be confirmed, one when a budget goes over its amount or above its pace;
+  never an amount in them, and only to the browsers' push services.
 - **Languages**: the interface in Italian, English, French, Spanish and
   German, chosen per user (`users.language`, the browser's until then);
   dates, amounts and the system categories' names follow it.

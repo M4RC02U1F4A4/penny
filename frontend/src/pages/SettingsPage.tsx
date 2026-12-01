@@ -1,8 +1,8 @@
-import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
-import { Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, Upload, User as UserIcon, Users } from 'lucide-react'
-import { ApiError, api, get, patch, post } from '../api/client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bell, Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, Upload, User as UserIcon, Users } from 'lucide-react'
+import { ApiError, api, del, get, patch, post } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
 import { useConfirm } from '../components/Confirm'
@@ -13,11 +13,12 @@ import { LANGUAGES, dictionary, errorText, fieldText, formErrorText, formatSampl
 import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { showError } from '../lib/notice'
+import { currentSubscription, deviceLabel, disablePush, enablePush, pushSupported } from '../lib/push'
 import { loadTheme, saveTheme, type Theme } from '../lib/theme'
 import { Page } from './panels'
 import '../styles/settings.css'
 
-type Section = 'profile' | 'users' | 'api' | 'data' | 'appearance'
+type Section = 'profile' | 'users' | 'api' | 'data' | 'appearance' | 'notifications'
 
 function ago(stamp: string | null | undefined): string | null {
   if (!stamp) return null
@@ -702,6 +703,115 @@ function LanguageCard() {
   )
 }
 
+/* Notifiche (frame 50, issue #156): this device on or off, the others
+   that receive them, and the kinds the account wants. */
+
+type Device = { id: string; endpoint: string; label: string; created_at: string }
+
+function NotificationsSection({ me }: { me: User }) {
+  const qc = useQueryClient()
+  const devices = useQuery({ queryKey: ['push', 'subscriptions'], queryFn: () => get<{ items: Device[] }>('/push/subscriptions').then((r) => r.items) })
+  const [here, setHere] = useState<string | null | undefined>(undefined)
+  const [state, setState] = useState<'idle' | 'busy' | 'denied' | 'unsupported' | 'failed'>(pushSupported() ? 'idle' : 'unsupported')
+  useEffect(() => {
+    void currentSubscription().then((s) => setHere(s?.endpoint ?? null))
+  }, [])
+  const list = devices.data ?? []
+  const mine = list.find((d) => d.endpoint === here)
+  const refresh = async () => {
+    setHere((await currentSubscription())?.endpoint ?? null)
+    await qc.invalidateQueries({ queryKey: ['push', 'subscriptions'] })
+  }
+  const enable = async () => {
+    setState('busy')
+    try {
+      const [browser, os] = deviceLabel(navigator.userAgent)
+      const r = await enablePush(ui.settings.notifDevice(browser, os), language)
+      setState(r === 'ok' ? 'idle' : r)
+    } catch {
+      setState('failed')
+    }
+    await refresh()
+  }
+  const disable = async (d?: Device) => {
+    setState('busy')
+    try {
+      if (!d || d.endpoint === here) await disablePush(d?.id ?? mine?.id)
+      else await del(`/push/subscriptions/${d.id}`)
+      setState('idle')
+    } catch {
+      setState('failed')
+    }
+    await refresh()
+  }
+  const toggle = async (kind: 'due' | 'over' | 'pace', on: boolean) => {
+    qc.setQueryData(['me'], await patch<User>('/me', { notifications: { [kind]: on } }))
+  }
+  const since = (d: Device) => ui.settings.notifSince(formatDayMonth(d.created_at.slice(0, 10), Number(today().slice(0, 4))), d.label)
+  const kinds = [
+    ['due', ui.settings.notifDue, ui.settings.notifDueHelp],
+    ['over', ui.settings.notifOver, ui.settings.notifOverHelp],
+    ['pace', ui.settings.notifPace, ui.settings.notifPaceHelp],
+  ] as const
+  return (
+    <Card title={ui.settings.notifTitle} help={ui.settings.notifHelp} footer={<span className="faint small">{ui.settings.notifNote}</span>}>
+      <div className="set-body">
+        {mine ? (
+          <div className="notif-dev">
+            <span className="dot on" />
+            <div>
+              <b>{ui.settings.notifThisDevice}</b>
+              <small>{ui.settings.notifActive(mine.label)}</small>
+            </div>
+            <button type="button" className="btn" disabled={state === 'busy'} onClick={() => void disable(mine)}>
+              {ui.settings.notifDisable}
+            </button>
+          </div>
+        ) : state === 'unsupported' ? (
+          <p className="faint small">{ui.settings.notifUnsupported}</p>
+        ) : (
+          <div className="notif-dev">
+            <span className="dot" />
+            <div>
+              <b>{ui.settings.notifThisDevice}</b>
+              {state === 'denied' && <small className="field-error">{ui.settings.notifDenied}</small>}
+              {state === 'failed' && <small className="field-error">{ui.settings.notifFailed}</small>}
+            </div>
+            <button type="button" className="btn dark" disabled={state === 'busy' || here === undefined} onClick={() => void enable()}>
+              {ui.settings.notifEnable}
+            </button>
+          </div>
+        )}
+        {list
+          .filter((d) => d.endpoint !== here)
+          .map((d) => (
+            <div key={d.id} className="notif-dev">
+              <span className="dot on" />
+              <div>
+                <b>{d.label || ui.settings.notifThisDevice}</b>
+                <small>{since(d)}</small>
+              </div>
+              <button type="button" className="btn" disabled={state === 'busy'} onClick={() => void disable(d)}>
+                {ui.settings.notifRemove}
+              </button>
+            </div>
+          ))}
+      </div>
+      <div className="set-body notif-kinds">
+        {kinds.map(([kind, title, help]) => (
+          <label key={kind} className="notif-kind">
+            <span>
+              <b>{title}</b>
+              <small>{help}</small>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={me.notifications[kind]} onChange={(e) => void toggle(kind, e.target.checked)} />
+          </label>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   const me = useMe().data
   const admin = me?.role === 'admin'
@@ -722,6 +832,7 @@ export function SettingsPage() {
           {item('api', <KeyRound />, ui.settings.api)}
           {item('data', <Download />, ui.settings.importExport)}
           {item('appearance', <SunMoon />, ui.settings.appearance)}
+          {item('notifications', <Bell />, ui.settings.notifNav)}
           <p className="faint">{ui.settings.dataNote}</p>
         </nav>
         <div className="set-content">
@@ -734,6 +845,7 @@ export function SettingsPage() {
           )}
           {section === 'api' && <ApiCard />}
           {section === 'data' && <DataSection />}
+          {me && section === 'notifications' && <NotificationsSection me={me} />}
           {section === 'appearance' && (
             <>
               <AppearanceSection />

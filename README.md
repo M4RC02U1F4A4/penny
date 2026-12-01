@@ -17,6 +17,12 @@ the product: anything the web interface does, a script with a token can do.
 - The interface in Italian, English, French, Spanish or German, chosen by
   each user and saved on the account (the browser's language until then);
   dates and amounts follow it.
+- Push notifications on the phone or computer, never with an amount: a
+  recurring payment waiting to be confirmed, a budget over its amount or
+  above its pace. The server sends them itself (Web Push, its VAPID key
+  made on first start and kept in the database), so it needs outbound
+  HTTPS to the browsers' push services (Google, Mozilla, Apple,
+  Microsoft).
 - Installable on a phone (PWA): no zoom, new releases applied by themselves
   when nothing is open, amounts blurred while the app is in the background.
   The service worker keeps only the app itself, never the API's answers:
