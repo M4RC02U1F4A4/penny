@@ -1872,6 +1872,7 @@ components:
             - event_not_allowed
             - split_part_read_only
             - split_not_cash
+            - split_replaces_invalid
         detail: { type: string }
         errors:
           type: array
@@ -2307,7 +2308,7 @@ components:
         amount: { type: integer, description: "negative: every part is an expense" }
     Split:
       type: object
-      required: [id, account_id, date, description, merchant_id, merchant_name, note, event_id, amount, parts, part_ids, created_at, updated_at]
+      required: [id, account_id, date, description, merchant_id, merchant_name, note, event_id, external_id, amount, parts, part_ids, created_at, updated_at]
       properties:
         id: { type: string }
         account_id: { type: string, description: "a cash account (split_not_cash otherwise)" }
@@ -2317,6 +2318,7 @@ components:
         merchant_name: { type: [string, "null"] }
         note: { type: string }
         event_id: { type: [string, "null"], description: "the event of every part" }
+        external_id: { type: [string, "null"], description: "an importer's id, unique with those of the transactions: importing a split payment again finds it (duplicate_external_id)" }
         amount: { type: integer, description: "the sum of the parts: what left the account" }
         parts: { type: array, items: { $ref: "#/components/schemas/SplitPart" } }
         part_ids: { type: array, items: { type: string }, description: "the transactions of the parts, read-only on their own (split_part_read_only)" }
@@ -2333,7 +2335,9 @@ components:
         merchant: { type: string }
         note: { type: string }
         event_id: { type: [string, "null"] }
+        external_id: { type: [string, "null"] }
         parts: { type: array, items: { $ref: "#/components/schemas/SplitPart" }, minItems: 2, maxItems: 50 }
+        replaces: { type: string, description: "on create, a plain expense the split takes the place of, in one step: its external id and recurring occurrence move to the split (split_replaces_invalid for a transfer leg, a cashback or an expense with one, a management cost, a part)" }
     OccurrenceOverride:
       type: object
       properties:
@@ -2508,6 +2512,7 @@ components:
               merchant_key: { type: [string, "null"] }
               note: { type: string }
               event_key: { type: [string, "null"] }
+              external_id: { type: string, description: "left out when null" }
               parts:
                 type: array
                 items:

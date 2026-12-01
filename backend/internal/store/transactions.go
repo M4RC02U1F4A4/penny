@@ -193,9 +193,26 @@ func checkMerchant(ctx context.Context, q querier, userID, id string) error {
 
 func duplicateExternal(err error, table string) error {
 	if isUnique(err, table+".external_id") {
-		return conflict("duplicate_external_id", "this external_id was already imported")
+		return errDuplicateExternal()
 	}
 	return err
+}
+
+func errDuplicateExternal() error {
+	return conflict("duplicate_external_id", "this external_id was already imported")
+}
+
+// externalOfSplit is the first part of the split that holds an external
+// id, or "": a payment split after its import keeps the id on the split,
+// and importing it again must still find it (issue #140).
+func externalOfSplit(ctx context.Context, q querier, userID, externalID string) (string, error) {
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT t.id FROM splits s JOIN transactions t ON t.split_id = s.id
+		WHERE s.user_id = $1 AND s.external_id = $2 ORDER BY t.split_position LIMIT 1`, userID, externalID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
 }
 
 // insertTransaction checks the references of in against the user and
@@ -234,6 +251,13 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	if in.EventID != nil {
 		if err := checkEvent(ctx, tx, userID, *in.EventID, in.AccountID, in.FeeCostAccountID, in.CategoryID); err != nil {
 			return "", err
+		}
+	}
+	if in.ExternalID != nil {
+		if id, err := externalOfSplit(ctx, tx, userID, *in.ExternalID); err != nil {
+			return "", err
+		} else if id != "" {
+			return "", errDuplicateExternal()
 		}
 	}
 	merchant := in.MerchantID
@@ -315,6 +339,12 @@ func (s *Store) CreateTransactions(ctx context.Context, userID string, in []Tran
 				}
 				if !errors.Is(err, sql.ErrNoRows) {
 					return err
+				}
+				if id, err := externalOfSplit(ctx, tx, userID, *line.ExternalID); err != nil {
+					return err
+				} else if id != "" {
+					out = append(out, BatchResult{Line: i, Status: "duplicate", ID: id})
+					continue
 				}
 			}
 			id, err := s.insertTransaction(ctx, tx, userID, line)
@@ -465,6 +495,13 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		}
 		if p.ExternalSet {
 			cur.ExternalID = p.ExternalID
+			if cur.ExternalID != nil {
+				if id, err := externalOfSplit(ctx, tx, userID, *cur.ExternalID); err != nil {
+					return err
+				} else if id != "" {
+					return errDuplicateExternal()
+				}
+			}
 		}
 		if p.CapitalFlow != nil {
 			cur.CapitalFlow = *p.CapitalFlow

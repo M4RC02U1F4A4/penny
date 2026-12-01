@@ -278,7 +278,8 @@ func BudgetSuggestion(d Data, categoryID, period string, today civil.Date) *Sugg
 		s.Min, s.Max = min(s.Min, p.Spent), max(s.Max, p.Spent)
 	}
 	s.Average = divRound(sum, int64(n))
-	s.Suggested = max(0, divRound(s.Average, 1000)*1000)
+	// Rounded once, from the exact average, to 10 €.
+	s.Suggested = max(0, divRound(sum, int64(n)*1000)*1000)
 	return s
 }
 

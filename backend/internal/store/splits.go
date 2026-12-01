@@ -9,10 +9,11 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
 )
 
 // MaxSplitParts bounds the parts of one split.
-const MaxSplitParts = 50
+const MaxSplitParts = limits.SplitParts
 
 // SplitPart is one expense of a split, negative.
 type SplitPart struct {
@@ -33,6 +34,7 @@ type Split struct {
 	MerchantName *string     `json:"merchant_name"`
 	Note         string      `json:"note"`
 	EventID      *string     `json:"event_id"`
+	ExternalID   *string     `json:"external_id"`
 	Amount       int64       `json:"amount"`
 	Parts        []SplitPart `json:"parts"`
 	PartIDs      []string    `json:"part_ids"`
@@ -49,24 +51,28 @@ type SplitInput struct {
 	MerchantName *string
 	Note         string
 	EventID      *string
+	ExternalID   *string
 	Parts        []SplitPart
+	// Replaces is a movement the split takes the place of, in the same
+	// step: its external id and recurring occurrence move to the split.
+	Replaces string
 }
 
 func errSplitPartReadOnly() error {
 	return conflict("split_part_read_only", "a part of a split changes only through its split")
 }
 
-const splitSelect = `SELECT s.id, s.account_id, s.date, s.description, s.merchant_id, m.name, s.note, s.event_id, s.created_at, s.updated_at
+const splitSelect = `SELECT s.id, s.account_id, s.date, s.description, s.merchant_id, m.name, s.note, s.event_id, s.external_id, s.created_at, s.updated_at
 	FROM splits s LEFT JOIN merchants m ON m.id = s.merchant_id`
 
 func scanSplit(row interface{ Scan(...any) error }) (Split, error) {
 	var sp Split
-	var mer, merName, ev sql.NullString
-	err := row.Scan(&sp.ID, &sp.AccountID, &sp.Date, &sp.Description, &mer, &merName, &sp.Note, &ev, &sp.CreatedAt, &sp.UpdatedAt)
+	var mer, merName, ev, ext sql.NullString
+	err := row.Scan(&sp.ID, &sp.AccountID, &sp.Date, &sp.Description, &mer, &merName, &sp.Note, &ev, &ext, &sp.CreatedAt, &sp.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Split{}, ErrNotFound
 	}
-	sp.MerchantID, sp.MerchantName, sp.EventID = strPtr(mer), strPtr(merName), strPtr(ev)
+	sp.MerchantID, sp.MerchantName, sp.EventID, sp.ExternalID = strPtr(mer), strPtr(merName), strPtr(ev), strPtr(ext)
 	return sp, err
 }
 
@@ -85,7 +91,7 @@ func withParts(ctx context.Context, q querier, userID string, ss []Split) error 
 		ph = append(ph, fmt.Sprintf("$%d", len(args)))
 	}
 	rows, err := q.QueryContext(ctx, `SELECT split_id, id, category_id, amount FROM transactions WHERE user_id = $1 AND split_id IN (`+
-		strings.Join(ph, ", ")+`) ORDER BY created_at, rowid`, args...)
+		strings.Join(ph, ", ")+`) ORDER BY split_position`, args...)
 	if err != nil {
 		return err
 	}
@@ -160,6 +166,44 @@ func attachSplits(ctx context.Context, q querier, userID string, items []Transac
 // writeSplit checks a split and writes it with its parts, replacing the
 // parts of an existing one.
 func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, in SplitInput, create bool) error {
+	var occurrence *string
+	if in.Replaces != "" {
+		old, err := getTransaction(ctx, tx, userID, in.Replaces)
+		if err != nil {
+			return err
+		}
+		if old.TransferID != nil || old.CashbackOf != nil || old.SplitID != nil || old.CashbackBP != nil || old.FeeCostAccountID != nil || old.Amount >= 0 {
+			return invalid("replaces", "split_replaces_invalid", "only a plain expense, without cashback and not a management cost, can become a split")
+		}
+		if in.ExternalID == nil {
+			in.ExternalID = old.ExternalID
+		}
+		var occ string
+		err = tx.QueryRowContext(ctx, `SELECT id FROM occurrences WHERE user_id = $1 AND transaction_id = $2`, userID, old.ID).Scan(&occ)
+		switch {
+		case err == nil:
+			occurrence = &occ
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+		for _, q := range []string{
+			`UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`,
+			`DELETE FROM transactions WHERE user_id = $1 AND id = $2`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, userID, old.ID); err != nil {
+				return err
+			}
+		}
+	}
+	if in.ExternalID != nil {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND external_id = $2`, userID, *in.ExternalID).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return errDuplicateExternal()
+		}
+	}
 	a, err := getAccount(ctx, tx, userID, in.AccountID)
 	if err != nil {
 		return err
@@ -198,23 +242,31 @@ func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, i
 	}
 	now := s.stamp()
 	if create {
-		_, err = tx.ExecContext(ctx, `INSERT INTO splits (id, user_id, account_id, date, description, merchant_id, note, event_id, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, userID, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO splits (id, user_id, account_id, date, description, merchant_id, note, event_id, external_id, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`, id, userID, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID, in.ExternalID, now)
 	} else {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND split_id = $2`, userID, id); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE splits SET account_id = $1, date = $2, description = $3, merchant_id = $4, note = $5, event_id = $6,
-			updated_at = $7 WHERE id = $8 AND user_id = $9`, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID, now, id, userID)
+			external_id = $7, updated_at = $8 WHERE id = $9 AND user_id = $10`, in.AccountID, in.Date, in.Description, merchant, in.Note, in.EventID,
+			in.ExternalID, now, id, userID)
 	}
 	if err != nil {
-		return err
+		return duplicateExternal(err, "splits")
 	}
-	for _, p := range in.Parts {
+	for i, p := range in.Parts {
+		pid := NewID()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
-			event_id, split_id, needs_review, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, $11, $11)`,
-			NewID(), userID, in.AccountID, in.Date, p.Amount, in.Description, p.CategoryID, merchant, in.EventID, id, now); err != nil {
+			note, event_id, split_id, split_position, needs_review, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0, $13, $13)`,
+			pid, userID, in.AccountID, in.Date, p.Amount, in.Description, p.CategoryID, merchant, in.Note, in.EventID, id, i, now); err != nil {
 			return err
+		}
+		if i == 0 && occurrence != nil {
+			// The recurring payment the split replaced stays posted, on its first part.
+			if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = $1 WHERE user_id = $2 AND id = $3`, pid, userID, *occurrence); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

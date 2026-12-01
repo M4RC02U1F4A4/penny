@@ -21,7 +21,10 @@ type splitBody struct {
 	Merchant    *string            `json:"merchant"`
 	Note        *string            `json:"note"`
 	EventID     optional[string]   `json:"event_id"`
+	ExternalID  optional[string]   `json:"external_id"`
 	Parts       *[]store.SplitPart `json:"parts"`
+	// Replaces, on create only, is the movement the split takes the place of.
+	Replaces *string `json:"replaces"`
 }
 
 func (b splitBody) apply(in store.SplitInput) (store.SplitInput, error) {
@@ -53,6 +56,10 @@ func (b splitBody) apply(in store.SplitInput) (store.SplitInput, error) {
 	}
 	if b.EventID.Set {
 		in.EventID = b.EventID.Value
+	}
+	if b.ExternalID.Set {
+		in.ExternalID = b.ExternalID.Value
+		fs = append(fs, checkExternalID(in.ExternalID)...)
 	}
 	if b.Parts != nil {
 		in.Parts = append([]store.SplitPart{}, *b.Parts...)
@@ -88,6 +95,9 @@ func (a *api) createSplit(w http.ResponseWriter, r *http.Request, c *Caller) err
 	if err != nil {
 		return err
 	}
+	if b.Replaces != nil {
+		in.Replaces = *b.Replaces
+	}
 	sp, err := a.store.CreateSplit(r.Context(), c.UserID(), in)
 	if err != nil {
 		return err
@@ -111,8 +121,11 @@ func (a *api) patchSplit(w http.ResponseWriter, r *http.Request, c *Caller) erro
 		return err
 	}
 	sp, err := a.store.UpdateSplit(r.Context(), c.UserID(), r.PathValue("id"), func(cur store.Split) (store.SplitInput, error) {
+		if b.Replaces != nil {
+			return store.SplitInput{}, invalid(field("replaces", "not_allowed"))
+		}
 		return b.apply(store.SplitInput{AccountID: cur.AccountID, Date: cur.Date, Description: cur.Description, MerchantID: cur.MerchantID,
-			Note: cur.Note, EventID: cur.EventID, Parts: cur.Parts})
+			Note: cur.Note, EventID: cur.EventID, ExternalID: cur.ExternalID, Parts: cur.Parts})
 	})
 	if err != nil {
 		return err

@@ -109,3 +109,40 @@ func TestSplitsRoundTrip(t *testing.T) {
 		t.Fatalf("round trip differs:\n%s\n%s", x, y)
 	}
 }
+
+// Turning a movement into a split happens in one step on the server: the
+// split takes its external id and its recurring occurrence (final review,
+// findings 1 and 2).
+func TestSplitReplacesTransaction(t *testing.T) {
+	ts, alice, card, cats := splitWorld(t)
+	old := alice.transaction(map[string]any{"account_id": card.ID, "date": "2026-11-28", "amount": -8040, "external_id": "bank-1", "category_id": cats["spesa"]})
+	parts := []map[string]any{{"category_id": cats["spesa"], "amount": -6240}, {"category_id": cats["casa"], "amount": -1800}}
+	sp := alice.split(map[string]any{"replaces": old.ID, "account_id": card.ID, "date": "2026-11-28", "parts": parts})
+	if sp.ExternalID == nil || *sp.ExternalID != "bank-1" {
+		t.Fatalf("split %+v", sp)
+	}
+	alice.wantProblem(http.MethodGet, "/transactions/"+old.ID, nil, http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": card.ID, "date": "2026-11-28", "amount": -8040, "external_id": "bank-1"},
+		http.StatusConflict, "duplicate_external_id")
+	// A recurring payment keeps its occurrence, now on the first part.
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": card.ID, "amount": -5800, "description": "Abbonamento", "start_date": "2026-11-30"})
+	posted := alice.list("account=" + card.ID + "&q=Abbonamento").Items[0]
+	sp2 := alice.split(map[string]any{"replaces": posted.ID, "account_id": card.ID, "date": "2026-11-30", "parts": []map[string]any{{"category_id": cats["svago"], "amount": -5000}, {"category_id": cats["casa"], "amount": -800}}})
+	if n := ts.count(`SELECT COUNT(*) FROM occurrences WHERE series_id = $1 AND transaction_id = $2`, s.ID, sp2.PartIDs[0]); n != 1 {
+		t.Fatalf("occurrence not moved")
+	}
+}
+
+func TestSplitReplacesOnlyAPlainExpense(t *testing.T) {
+	_, alice, card, cats := splitWorld(t)
+	cash := alice.account("Conto corrente", "cash", "current", 0)
+	inv := alice.account("Fondo pensione", "investment", "pension", 0)
+	parts := []map[string]any{{"category_id": cats["spesa"], "amount": -50}, {"category_id": cats["casa"], "amount": -50}}
+	withCashback := alice.transaction(map[string]any{"account_id": card.ID, "date": "2026-11-28", "amount": -100, "cashback_bp": 100, "cashback_account_id": cash.ID})
+	cost := alice.transaction(map[string]any{"account_id": cash.ID, "date": "2026-11-28", "amount": -100, "fee_cost_account_id": inv.ID})
+	part := alice.split(map[string]any{"account_id": card.ID, "date": "2026-11-28", "parts": parts}).PartIDs[0]
+	for _, id := range []string{withCashback.ID, cost.ID, part} {
+		alice.wantProblem(http.MethodPost, "/splits", map[string]any{"replaces": id, "account_id": card.ID, "date": "2026-11-28", "parts": parts},
+			http.StatusUnprocessableEntity, "split_replaces_invalid")
+	}
+}

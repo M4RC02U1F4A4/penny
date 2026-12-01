@@ -123,6 +123,7 @@ type Split struct {
 	Note        string      `json:"note"`
 	EventKey    *string     `json:"event_key"`
 	Parts       []SplitPart `json:"parts"`
+	ExternalID  *string     `json:"external_id,omitempty"`
 }
 
 type SplitPart struct {
@@ -401,7 +402,7 @@ func Validate(d Document) []Problem {
 		ref(accounts, &k, "splits[%d].account_key", i)
 		ref(merchants, sp.MerchantKey, "splits[%d].merchant_key", i)
 		ref(events, sp.EventKey, "splits[%d].event_key", i)
-		if len(sp.Parts) < 2 || len(sp.Parts) > 50 {
+		if len(sp.Parts) < 2 || len(sp.Parts) > limits.SplitParts {
 			bad("splits[%d].parts", "invalid", i)
 		}
 		for _, p := range sp.Parts {
@@ -412,6 +413,7 @@ func Validate(d Document) []Problem {
 		}
 		text("splits", i, "description", sp.Description, limits.DescriptionLength)
 		text("splits", i, "note", sp.Note, limits.NoteLength)
+		external("splits", i, sp.ExternalID)
 	}
 	for i, t := range d.Transactions {
 		k := t.AccountKey

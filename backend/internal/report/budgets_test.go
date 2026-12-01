@@ -250,3 +250,14 @@ func TestBudgetHistory(t *testing.T) {
 		t.Fatalf("last two %+v", h)
 	}
 }
+
+// The suggestion rounds once, from the exact average (final review).
+func TestBudgetSuggestionRoundsOnce(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2024-06-10", -4499, "spesa")
+	b.tx("corrente", "2025-06-10", -4500, "spesa")
+	s := BudgetSuggestion(b.Data, "cibo", BudgetYear, d("2026-06-18"))
+	if s == nil || s.Suggested != 4000 {
+		t.Fatalf("got %+v", s)
+	}
+}

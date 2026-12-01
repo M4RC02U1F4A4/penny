@@ -162,7 +162,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				parts = append(parts, exportdoc.SplitPart{CategoryKey: categories.of(p.CategoryID), Amount: p.Amount})
 			}
 			doc.Splits = append(doc.Splits, exportdoc.Split{AccountKey: accounts.must(sp.AccountID), Date: sp.Date, Description: sp.Description,
-				MerchantKey: merchants.of(sp.MerchantID), Note: sp.Note, EventKey: events.of(sp.EventID), Parts: parts})
+				MerchantKey: merchants.of(sp.MerchantID), Note: sp.Note, EventKey: events.of(sp.EventID), Parts: parts, ExternalID: sp.ExternalID})
 		}
 
 		bs, err := listBudgets(ctx, tx, userID, true)
@@ -411,7 +411,7 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 		for i, sp := range doc.Splits {
 			// The checks of POST /splits.
 			in := SplitInput{AccountID: get("a", sp.AccountKey), Date: sp.Date, Description: sp.Description, MerchantID: opt("m", sp.MerchantKey),
-				Note: sp.Note, EventID: opt("e", sp.EventKey)}
+				Note: sp.Note, EventID: opt("e", sp.EventKey), ExternalID: sp.ExternalID}
 			for _, p := range sp.Parts {
 				in.Parts = append(in.Parts, SplitPart{CategoryID: opt("c", p.CategoryKey), Amount: p.Amount})
 			}
