@@ -43,6 +43,9 @@ export interface ListRow {
   /** The row that stands for a whole split (issue #140), its parts nested
    * under it. */
   splitHead?: boolean
+  /** On a split's head, the parts in the list and their sum: a filter can
+   * leave some out (issue #147). */
+  shown?: { count: number; amount: number }
 }
 
 export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
@@ -55,10 +58,10 @@ export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
     if (t.split_id) {
       if (headed.has(t.split_id)) continue
       headed.add(t.split_id)
-      out.push({ t, nested: false, splitHead: true })
       // The parts in the order they were entered, not newest first.
       const order = t.split?.part_ids ?? []
       const parts = items.filter((p) => p.split_id === t.split_id)
+      out.push({ t, nested: false, splitHead: true, shown: { count: parts.length, amount: parts.reduce((n, p) => n + p.amount, 0) } })
       parts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
       for (const p of parts) out.push({ t: p, nested: true })
       continue
@@ -113,13 +116,14 @@ function FeeRow({ t, accounts, categories, selected, onOpen, nested }: {
 
 /** A split payment (issue #140): one row for the whole payment, with its
  * parts nested under it; either opens the split. */
-function SplitRow({ t, accounts, categories, selected, onOpen, part }: {
+function SplitRow({ t, accounts, categories, selected, onOpen, part, shown }: {
   t: Transaction
   accounts: Account[]
   categories: Category[]
   selected: boolean
   onOpen: () => void
   part: boolean
+  shown?: ListRow['shown']
 }) {
   const cat = categories.find((c) => c.id === t.category_id)
   const sp = t.split
@@ -147,7 +151,16 @@ function SplitRow({ t, accounts, categories, selected, onOpen, part }: {
       </span>
       <span className="tx-cat"><span className="pill plain">{it.tx.splitCategories(new Set(sp?.parts.map((p) => p.category_id)).size)}</span></span>
       <span className="tx-acc muted">{accountName(accounts, t.account_id)}</span>
-      <span className="tx-amt strong"><Money cents={sp?.amount ?? t.amount} tone="income" /></span>
+      <span className="tx-amt strong">
+        {sp && shown && shown.count < n ? (
+          <>
+            <Money cents={shown.amount} tone="income" />
+            <small className="tx-amt-of">{it.tx.splitOf(formatCents(Math.abs(sp.amount)))}</small>
+          </>
+        ) : (
+          <Money cents={sp?.amount ?? t.amount} tone="income" />
+        )}
+      </span>
     </button>
   )
 }
@@ -405,7 +418,7 @@ export function TransactionsPage() {
               <span>{d.date === now ? `${it.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
-            {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead }) =>
+            {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead, shown }) =>
               t.split_id ? (
                 <SplitRow
                   key={(splitHead ? 'head-' : '') + t.id}
@@ -415,6 +428,7 @@ export function TransactionsPage() {
                   selected={!selecting && openId === t.split_id}
                   onOpen={() => open(t)}
                   part={nested}
+                  shown={shown}
                 />
               ) : t.cashback_of ? (
                 <CashbackRow

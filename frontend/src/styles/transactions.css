@@ -25,6 +25,8 @@
 .tx-transfer svg { width: 14px; height: 14px; color: var(--s); }
 .tx-acc { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-amt { text-align: right; }
+/* A split under a filter: the whole payment under the parts shown (issue #147). */
+.tx-amt-of { display: block; font-size: 12px; font-weight: 400; color: var(--s); }
 .more { margin: 8px auto; display: flex; }
 
 /* A transfer's fee, nested under its transfer (issue #16): the same size

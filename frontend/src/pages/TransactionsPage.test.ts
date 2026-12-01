@@ -25,3 +25,17 @@ describe('splits in a list (issue #140)', () => {
     ])
   })
 })
+
+describe('a split under a filter (issue #147)', () => {
+  const part = (id: string, amount: number) =>
+    ({ id, transfer_id: null, leg: null, split_id: 's', amount, split: { amount: -8640, part_ids: ['p1', 'p2', 'p3'] } }) as unknown as Transaction
+  it('heads only the parts in the list with their sum', () => {
+    const head = withFeesUnderTransfers([part('p2', -1800)])[0]!
+    expect(head.splitHead).toBe(true)
+    expect(head.shown).toEqual({ count: 1, amount: -1800 })
+  })
+  it('heads every part with the whole payment', () => {
+    const head = withFeesUnderTransfers([part('p3', -600), part('p2', -1800), part('p1', -6240)])[0]!
+    expect(head.shown).toEqual({ count: 3, amount: -8640 })
+  })
+})

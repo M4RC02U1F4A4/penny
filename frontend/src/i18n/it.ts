@@ -80,6 +80,7 @@ export const it = {
   tx: {
     split: 'Spesa divisa',
     splitInto: (n: number) => `diviso in ${n} spese`,
+    splitOf: (total: string) => `di ${total}`,
     splitCategories: (n: number) => (n === 1 ? '1 categoria' : `${n} categorie`),
     splitPart: 'parte di una spesa divisa',
     account: 'Conto',
