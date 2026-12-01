@@ -498,6 +498,10 @@ func Validate(d Document) []Problem {
 		ref(categories, &k, "budgets[%d].category_key", i)
 		switch b.Period {
 		case "month", "quarter", "year":
+			// A repeating budget has no end (issue #151).
+			if b.End != nil {
+				bad("budgets[%d].end", "invalid", i)
+			}
 		case "custom":
 			if b.End == nil || *b.End < b.Start || civil.DaysBetween(b.Start, *b.End) >= limits.BudgetCustomDays {
 				bad("budgets[%d].end", "invalid", i)

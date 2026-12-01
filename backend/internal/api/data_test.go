@@ -250,3 +250,17 @@ func TestImportIsAtomic(t *testing.T) {
 		t.Fatalf("%d rows written", n)
 	}
 }
+
+// A repeating budget has no end: an import that gives it one is refused,
+// since every later PATCH of it would fail (issue #151).
+func TestImportRefusesEndOnARepeatingBudget(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	doc := demoDoc(t)
+	doc["budgets"] = []any{map[string]any{"category_key": "spesa", "period": "month", "start": "2026-11-01", "end": "2026-12-31", "carry": false,
+		"amounts": []any{map[string]any{"from": "2026-11-01", "amount": 40000}}}}
+	p := alice.wantProblem(http.MethodPost, "/import", doc, http.StatusUnprocessableEntity, codeValidationFailed)
+	if len(p.Errors) != 1 || p.Errors[0].Field != "budgets[0].end" || p.Errors[0].Code != "invalid" {
+		t.Fatalf("%+v", p.Errors)
+	}
+}
