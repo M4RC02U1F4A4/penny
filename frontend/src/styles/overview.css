@@ -1,4 +1,4 @@
-.ov-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
 .ov-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
 /* The net worth on the dark block (D3, issue #171). */
 /* «Profondità» (issue #184): a glow of the accent colour in the top
@@ -27,20 +27,39 @@
 .linechart-y { position: relative; }
 .linechart-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 10.5px; font-weight: 600; color: var(--t); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .linechart-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--t); font-size: 11px; font-weight: 600; margin-top: 4px; }
+/* «Profondità» (issue #184): the line's last point with a halo, and the
+   split into Liquidità and Investimenti beside the headline. */
+.linechart-plot { position: relative; min-width: 0; }
+.linechart-end { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 6px color-mix(in srgb, var(--violet) 35%, transparent); pointer-events: none; }
+.nw-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.nw-split { width: 230px; }
+.nw-split-bar { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+.nw-split-bar i { display: block; background: linear-gradient(90deg, var(--lav), color-mix(in srgb, var(--lav) 80%, var(--violet))); }
+.nw-split-bar i + i { flex: 1; background: linear-gradient(90deg, color-mix(in srgb, var(--violet) 85%, white), var(--violet)); }
+.nw-split-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--hero-s); margin-top: 5px; }
+.nw-split-row b { margin-left: auto; color: var(--hero-p); font-weight: 600; }
+.nw-split-row .sw { width: 8px; height: 8px; border-radius: 3px; background: var(--lav); }
+.nw-split-row.inv .sw { background: var(--violet); }
 /* The month: three tiles. */
-.month { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 8px; }
-.mtile { border-radius: 18px; padding: 11px 15px; background: var(--container); display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
-.mtile-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--s); }
-.mtile .v { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.03em; color: var(--p); white-space: nowrap; }
+.month { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 12px; }
+/* Each tile: the label, the figure large under it, the comparison at the
+   foot and a small chart of the last six months in the corner (issue
+   #184). */
+.mtile { position: relative; overflow: hidden; border-radius: 22px; padding: 15px 18px; background: var(--container); box-shadow: var(--sh); display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.mtile-hd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--s); }
+.mtile .v { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.04em; color: var(--p); white-space: nowrap; }
+.mtile .spark { position: absolute; right: 16px; bottom: 14px; }
+.mtile .ring { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); color: var(--hero-p); }
+.mtile .vs { padding-right: 96px; }
 .mtile .track { height: 6px; margin-top: 0; background: var(--inset); }
 .mtile .track i { background: var(--violet); }
 .mtile .vs { display: block; font-size: 12px; font-weight: 500; color: var(--s); }
-.mtile.lav { background: var(--lav); }
+.mtile.lav { background: linear-gradient(140deg, color-mix(in srgb, var(--lav) 70%, white), var(--lav) 55%, color-mix(in srgb, var(--lav) 85%, var(--violet))); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 14px 30px -14px color-mix(in srgb, var(--violet) 55%, transparent); }
 .mtile.lav .mtile-hd, .mtile.lav .vs { color: var(--lav-ink); }
 .mtile.lav .v { color: #15151c; }
 .mtile.lav .track { background: rgba(21, 21, 28, 0.1); }
 .mtile.lav .track i { background: #15151c; }
-.mtile.ink { background: var(--hero); }
+.mtile.ink { background: linear-gradient(150deg, color-mix(in srgb, var(--hero) 85%, white), var(--hero)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 36px -18px rgba(21, 21, 28, 0.6); }
 .mtile.ink .mtile-hd, .mtile.ink .vs { color: var(--hero-s); }
 .mtile.ink .v { color: var(--hero-p); }
 /* A negative total is red, like every expense (issue #178). */

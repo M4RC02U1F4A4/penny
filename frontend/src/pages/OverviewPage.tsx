@@ -1,7 +1,7 @@
 import { type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
-import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useSeries, useSummary, useTransactions } from '../api/queries'
+import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useNetWorthFull, useSeries, useSummary, useSummaryMonths, useTransactions } from '../api/queries'
 import type { Account, Series, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
@@ -14,6 +14,8 @@ import { SearchBox } from '../components/Shell'
 import { Page, useCustomPanel } from './panels'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
+import { Ring, SparkBars, SparkLine } from '../components/charts/Spark'
+import { lastSixMonths, splitNetWorth } from '../lib/overview'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatLong, formatShortDay, relativeDay, today } from '../lib/dates'
@@ -38,6 +40,12 @@ function NetWorthCard() {
   const current = headline.data?.[0]?.value
   const delta = before === undefined || current === undefined ? 0 : current - before
   const bp = before ? Math.round((delta / Math.abs(before)) * 10000) : null
+  // Liquidità and Investimenti at the headline's date (issue #184).
+  const accounts = useAccounts(true).data ?? []
+  const values = useNetWorthFull({ from: change.at, to: change.at }).data?.accounts ?? []
+  const split = splitNetWorth(accounts, values)
+  const cash = Math.max(split.cash, 0)
+  const inv = Math.max(split.investments, 0)
   return (
     // The dark block of the D3 overview (issue #171).
     <div className="card nw hero">
@@ -57,12 +65,32 @@ function NetWorthCard() {
             </div>
           )}
         </div>
-        <ChartRangePicker value={range} onChange={setRange} now={now} first={first} />
+        <div className="nw-side">
+          <ChartRangePicker value={range} onChange={setRange} now={now} first={first} />
+          {inv > 0 && cash + inv > 0 && (
+            <div className="nw-split">
+              <div className="nw-split-bar" aria-hidden>
+                <i style={{ width: `${(cash / (cash + inv)) * 100}%` }} />
+                <i />
+              </div>
+              <div className="nw-split-row">
+                <span className="sw" />
+                {ui.nav.cash}
+                <b className="num">{formatCents(split.cash)}</b>
+              </div>
+              <div className="nw-split-row inv">
+                <span className="sw" />
+                {ui.nav.investmentsGroup}
+                <b className="num">{formatCents(split.investments)}</b>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       {chart.isError || headline.isError ? (
         <LoadError error={chart.error ?? headline.error} />
       ) : (
-        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="var(--lav)" />
+        <LineChart glow points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="var(--violet)" />
       )}
     </div>
   )
@@ -84,7 +112,8 @@ function MonthCard() {
   const q = useSummary(periodRange(period))
   const prev = useSummary(periodRange(before)).data
   const s = q.data
-  const max = Math.max(s?.income ?? 0, s?.expenses ?? 0, 1)
+  // The last six months, for the tiles' small charts (issue #184).
+  const months = useSummaryMonths(lastSixMonths(period, today())).data?.months ?? []
   if (q.isError)
     return (
       <div className="card month">
@@ -106,20 +135,16 @@ function MonthCard() {
           <span>{ui.overview.income}</span>
           <span className="v num">{formatMaybe(s?.income, { sign: true })}</span>
         </div>
-        <div className="track">
-          <i style={{ width: `${((s?.income ?? 0) / max) * 100}%` }} />
-        </div>
         {vs(s?.income, prev?.income)}
+        <SparkBars values={months.map((m) => m.summary.income)} color="var(--violet)" width={84} height={30} />
       </div>
       <div className="mtile">
         <div className="mtile-hd">
           <span>{ui.overview.expensesNet}</span>
           <span className={`v num ${s && s.expenses > 0 ? 'down' : ''}`}>{formatMaybe(s && -s.expenses)}</span>
         </div>
-        <div className="track">
-          <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%` }} />
-        </div>
         {vs(s?.expenses, prev?.expenses)}
+        <SparkLine values={months.map((m) => m.summary.expenses)} color="var(--red)" width={96} height={30} />
       </div>
       <div className="mtile ink aside">
         <div className="mtile-hd">
@@ -129,6 +154,7 @@ function MonthCard() {
         <span className="vs">
           {formatBP(s?.put_aside_bp).replace(',0%', '%')} {s && s.income > 0 ? ui.overview.ofIncome : ''}
         </span>
+        <Ring bp={s?.put_aside_bp ?? null} label={s?.put_aside_bp == null ? '—' : `${Math.round(Math.max(0, s.put_aside_bp) / 100)}%`} />
       </div>
     </div>
   )
