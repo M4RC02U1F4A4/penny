@@ -108,6 +108,8 @@
      chart goes under the comparison (issue #184). */
   .nw-side { align-items: flex-start; width: 100%; }
   .nw-split { width: 100%; }
+  /* The period menu opens to the right of its button (issue #192). */
+  .nw-side .chart-range-menu { right: auto; left: 0; }
   .mtile .vs { padding-right: 0; }
   .mtile .spark { position: static; margin-top: 8px; align-self: flex-end; }
   .month .mtile.aside .spark { position: absolute; margin: 0; }
