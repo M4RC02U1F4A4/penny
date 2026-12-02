@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { axisLabels, chartChange, chartWindow } from './ChartRange'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { axisLabels, chartChange, chartWindow, useChartRange } from './ChartRange'
 
 describe('chartWindow', () => {
   const now = '2026-11-30'
@@ -47,5 +48,16 @@ describe('chartChange', () => {
     expect(chartChange('y2024', now, first).base).toBeNull()
     expect(chartChange('m12', now, '2026-01-01').base).toBeNull()
     expect(chartChange('all', now, first).base).toBeNull()
+  })
+})
+
+describe('a chart range of its own (issue #174)', () => {
+  afterEach(() => localStorage.clear())
+  it('remembers the Patrimonio chart apart from the overview', () => {
+    const now = '2026-12-02'
+    const reports = renderHook(() => useChartRange(now, 'reports'))
+    act(() => reports.result.current[1]('m6'))
+    expect(renderHook(() => useChartRange(now, 'reports')).result.current[0]).toBe('m6')
+    expect(renderHook(() => useChartRange(now)).result.current[0]).toBe('y2026')
   })
 })

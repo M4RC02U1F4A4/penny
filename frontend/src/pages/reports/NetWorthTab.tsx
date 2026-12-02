@@ -1,7 +1,8 @@
 import { useEffect, type CSSProperties } from 'react'
 import { LoadError } from '../../components/LoadError'
 import { area, line } from 'd3-shape'
-import { useAccounts, useNetWorthFull, type Period } from '../../api/queries'
+import { useAccounts, useFirstOpening, useNetWorthFull, type Period } from '../../api/queries'
+import { ChartRangePicker, chartWindow, useChartRange } from '../../components/ChartRange'
 import type { Account, AccountValue, Point } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { ui } from '../../i18n'
@@ -147,8 +148,15 @@ export function netWorthCSV(points: Point[]): string {
   return toCSV([[ui.reports.csvDate, ui.reports.legendTotal, ui.reports.legendCash, ui.reports.legendInvestments], ...points.map((p) => [p.date, csvAmount(p.value), csvAmount(p.cash), csvAmount(p.investment)])])
 }
 
-export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; label: string; onCSV: (csv: (() => string) | null) => void; whole?: boolean }) {
+/** Patrimonio: the period is the chart's own range, the overview's picker
+ * (issue #174); the cards and the tables follow it. */
+export function NetWorthTab({ onCSV }: { onCSV: (csv: (() => string) | null) => void }) {
   const now = today()
+  const first = useFirstOpening()
+  const [range, setRange] = useChartRange(now, 'reports')
+  const win = chartWindow(range, now, first)
+  const period: Period = { from: win.from, to: win.to }
+  const whole = range === 'all'
   const to = period.to < now ? period.to : now
   const q = useNetWorthFull({ from: period.from, to })
   const data = q.data
@@ -164,8 +172,8 @@ export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; l
   const sampling = days <= 92 ? 'day' : days <= 731 ? 'week' : 'month'
   // The whole history (issue #161) starts from the first point, opening
   // balances included: the day before it everything is zero.
-  const first = data.items[0]
-  const startValue = whole ? (first?.value ?? 0) : data.accounts.reduce((s, a) => s + a.start, 0)
+  const firstPoint = data.items[0]
+  const startValue = whole ? (firstPoint?.value ?? 0) : data.accounts.reduce((s, a) => s + a.start, 0)
   const endValue = data.items[data.items.length - 1]?.value ?? 0
   const change = endValue - startValue
   const bp = startValue > 0 ? Math.round((change / startValue) * 10000) : null
@@ -180,7 +188,7 @@ export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; l
       </p>
       <div className="rep-cards three">
         <div className="card">
-          <div className="lbl">{whole && first ? ui.reports.nwFirst(formatLong(first.date)) : ui.reports.nwStart(startLabel)}</div>
+          <div className="lbl">{whole && firstPoint ? ui.reports.nwFirst(formatLong(firstPoint.date)) : ui.reports.nwStart(startLabel)}</div>
           <div className="big num">{formatCents(startValue, { currency: true })}</div>
         </div>
         <div className="card">
@@ -188,7 +196,13 @@ export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; l
           <div className="big num">{formatCents(endValue, { currency: true })}</div>
         </div>
         <div className="card">
-          <div className="lbl">{whole && first ? ui.reports.nwSince(formatLong(first.date)) : ui.reports.nwChange(label)}</div>
+          <div className="lbl">
+            {whole && firstPoint
+              ? ui.reports.nwSince(formatLong(firstPoint.date))
+              : range.startsWith('y')
+                ? ui.reports.nwChange(range.slice(1))
+                : ui.reports.nwSince(formatLong(period.from))}
+          </div>
           <div className={`big num ${change >= 0 ? 'up' : 'down'}`}>
             {formatCents(change, { sign: true, currency: true })} <span className="pct">{formatBP(bp, { sign: true })}</span>
           </div>
@@ -201,6 +215,7 @@ export function NetWorthTab({ period, label, onCSV, whole }: { period: Period; l
             <span><i style={{ background: 'var(--p)', height: 3 }} />{ui.reports.legendTotal}</span>
             <span><i style={{ background: 'color-mix(in srgb, #d97706 25%, transparent)' }} />{ui.reports.legendInvestments}</span>
             <span><i style={{ background: 'color-mix(in srgb, var(--blue) 25%, transparent)' }} />{ui.reports.legendCash}</span>
+            <ChartRangePicker value={range} onChange={setRange} now={now} first={first} />
           </span>
         </div>
         <NetWorthChart points={data.items} />

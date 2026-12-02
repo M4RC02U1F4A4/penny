@@ -147,7 +147,8 @@ export function ReportsPage() {
       title={ui.nav.reports}
       phone={{
         more: [{ label: ui.actions.exportCSV, onClick: exportCSV }],
-        period: <PeriodBar value={period} onChange={setPeriod} withAll />,
+        // Patrimonio has the chart's own range instead (issue #174).
+        period: tab === 'networth' ? undefined : <PeriodBar value={period} onChange={setPeriod} withAll />,
       }}
       actions={
         <>
@@ -155,7 +156,7 @@ export function ReportsPage() {
             <Download />
             {ui.actions.exportCSV}
           </button>
-          <PeriodPicker value={period} onChange={setPeriod} withAll />
+          {tab !== 'networth' && <PeriodPicker value={period} onChange={setPeriod} withAll />}
         </>
       }
     >
@@ -173,7 +174,7 @@ export function ReportsPage() {
         (cashflow.isError ? <LoadError error={cashflow.error} className="card" /> : data && <CashflowView data={data} categories={categories} label={label} />)}
       {tab === 'categories' && <CategoryTab period={range} onCSV={onCSV} />}
       {tab === 'monthly' && <MonthlyTab period={range} onCSV={onCSV} />}
-      {tab === 'networth' && <NetWorthTab period={range} label={label} onCSV={onCSV} whole={period.kind === 'all'} />}
+      {tab === 'networth' && <NetWorthTab onCSV={onCSV} />}
     </Page>
   )
 }

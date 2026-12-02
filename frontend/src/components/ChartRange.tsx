@@ -69,9 +69,9 @@ export function axisLabels(from: string, to: string): string[] {
   return [0, 1, 2, 3, 4].map((i) => (i === 0 || i === 4 ? shortMonth(at(i), true) : shortMonth(nearestMonthStart(at(i)))))
 }
 
-function load(now: string): ChartRange {
+function load(now: string, key: string): ChartRange {
   try {
-    const v = localStorage.getItem(KEY)
+    const v = localStorage.getItem(key)
     if (v && /^(d30|m6|m12|all|y\d{4})$/.test(v)) return v as ChartRange
   } catch {
     // no storage: the default
@@ -80,13 +80,15 @@ function load(now: string): ChartRange {
 }
 
 /** The chosen range, remembered in this browser; the first time, the
- * current year. */
-export function useChartRange(now: string): [ChartRange, (r: ChartRange) => void] {
-  const [r, setR] = useState<ChartRange>(() => load(now))
+ * current year. A chart with a name of its own (Resoconti › Patrimonio,
+ * issue #174) keeps its choice apart from the overview's. */
+export function useChartRange(now: string, name?: string): [ChartRange, (r: ChartRange) => void] {
+  const key = name ? `${KEY}-${name}` : KEY
+  const [r, setR] = useState<ChartRange>(() => load(now, key))
   const set = (v: ChartRange) => {
     setR(v)
     try {
-      localStorage.setItem(KEY, v)
+      localStorage.setItem(key, v)
     } catch {
       // not remembered, still applied
     }
