@@ -16,6 +16,7 @@ import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { SparkBars, SparkLine } from '../components/charts/Spark'
 import { byDay, lastSixMonths, splitNetWorth } from '../lib/overview'
+import { foldLateCashbacks } from '../lib/cashback'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
@@ -339,7 +340,7 @@ function LatestCard() {
       <div className="list">
         {/* Grouped by day, each with its total (issue #184); a transfer
             moves money between accounts and counts nothing. */}
-        {byDay(withFeesUnderTransfers(page?.items ?? []).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
+        {byDay(withFeesUnderTransfers(foldLateCashbacks(page?.items ?? [])).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
           <div className="day" key={day.date}>
             <div className="day-hd">
               <span>{relativeDay(day.date, now)}</span>

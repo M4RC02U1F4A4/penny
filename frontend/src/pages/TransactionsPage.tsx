@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, ListChecks, Plus, Receipt, X } from 'lucide-react'
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
@@ -11,6 +11,7 @@ import { PeriodBar, PeriodPicker, periodRange, usePeriod } from '../components/p
 import { SearchBox } from '../components/Shell'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
@@ -389,7 +390,24 @@ export function TransactionsPage() {
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const totals = query.data?.pages[0]?.totals
 
-  const days = useMemo(() => groupDays(items, account), [items, account])
+  // With no filter, a cashback credited on another day than its expense
+  // shows under the expense with its date, not on a day of its own (issue
+  // #186). A filter can leave the expense out, so then it stays on its day.
+  const plain = !account && !category && !kind && !search && !merchant && !review && !more.state && !more.event && !more.amountMin && !more.amountMax && !more.origin && !more.only
+  const days = useMemo(() => groupDays(plain ? foldLateCashbacks(items) : items, account), [items, account, plain])
+  const cashbackCat = categories.find((c) => c.system_key === 'cashback')
+  /** The row of an expense's late cashback, from the expense alone: the
+   * cashback itself may be in another month or page. */
+  const lateRow = (e: Transaction): Transaction | null => {
+    const c = plain ? lateCashback(e) : null
+    if (!c) return null
+    const dest = accounts.find((a) => a.id === c.accountId)
+    return {
+      ...e, id: e.cashback_transaction_id!, date: c.date, amount: c.amount, account_id: c.accountId, category_id: cashbackCat?.id ?? null,
+      capital_flow: dest?.kind === 'investment', cashback_of: e.id, merchant_id: null, merchant_name: null, description: ui.form.cashback,
+      cashback_bp: null, cashback_account_id: null, cashback_date: null, cashback_transaction_id: null, event_id: null, kind: 'income',
+    }
+  }
 
   const now = today()
   /** Sets one parameter of the URL ('' removes it), keeping the others. */
@@ -544,15 +562,20 @@ export function TransactionsPage() {
                   nested={nested}
                 />
               ) : (
-                <TxRow
-                  key={t.id}
-                  t={t}
-                  accounts={accounts}
-                  categories={categories}
-                  selected={selecting ? chosen.includes(t.id) : openId === (t.transfer_id ?? t.id)}
-                  onOpen={() => open(t)}
-                  asLeg={!!account}
-                />
+                <Fragment key={t.id}>
+                  <TxRow
+                    t={t}
+                    accounts={accounts}
+                    categories={categories}
+                    selected={selecting ? chosen.includes(t.id) : openId === (t.transfer_id ?? t.id)}
+                    onOpen={() => open(t)}
+                    asLeg={!!account}
+                  />
+                  {(() => {
+                    const late = lateRow(t)
+                    return late && <CashbackRow t={late} of={t} accounts={accounts} categories={categories} selected={openId === t.id} onOpen={() => open(t)} nested />
+                  })()}
+                </Fragment>
               ),
             )}
           </section>
