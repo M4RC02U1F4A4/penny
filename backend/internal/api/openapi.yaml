@@ -209,6 +209,48 @@ paths:
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
+  /me/avatar:
+    get:
+      tags: [session]
+      summary: The caller's own profile picture
+      description: JPEG, PNG or WebP as stored; cached privately for a long time, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [session]
+      summary: Set or replace the caller's profile picture
+      description: The image as base64 in JSON (browser writes must be JSON); JPEG, PNG or WebP by its content, at most 256 KB decoded (`too_long`). The web app sends a 256 px square.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: byte }
+            example: { image: "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=" }
+      responses:
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [session]
+      summary: Remove the caller's profile picture
+      responses:
+        "204": { description: Removed, or there was none }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /me/password:
     post:
       tags: [session]
@@ -2099,7 +2141,7 @@ components:
           malformed date in a query, a name empty or over 60 characters, a
           colour not #rrggbb, an icon not [a-z0-9-]{1,40}, an external id
           empty or over 200 bytes, a cursor this API did not give.
-        - too_long: a text over its limit (description 200, note 2000,
+        - too_long: a text over its limit, or a profile picture over 256 KB (description 200, note 2000,
           display name 60 characters; password 256).
         - too_short: a password under 10 characters.
         - zero: an amount of 0 where it must move money.
@@ -2147,6 +2189,7 @@ components:
         created_at: { type: string, format: date-time }
         last_login_at: { type: [string, "null"], format: date-time }
         language: { type: [string, "null"], enum: [it, en, fr, es, de, null], description: "the interface language the user chose; null for the browser's" }
+        avatar_at: { type: string, description: "only on /me, absent without a picture: when it last changed; GET /me/avatar?v= with it refreshes a cached copy" }
         notifications:
           type: object
           description: the kinds of push notification the user receives (issue #156)

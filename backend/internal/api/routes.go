@@ -9,6 +9,7 @@ func (a *api) registerRoutes() {
 		get    = http.MethodGet
 		post   = http.MethodPost
 		patch  = http.MethodPatch
+		put    = http.MethodPut
 		delete = http.MethodDelete
 	)
 
@@ -22,6 +23,9 @@ func (a *api) registerRoutes() {
 	a.handle(patch, "/me", Session, a.patchMe)
 	a.handle(delete, "/me", Session, a.deleteMe)
 	a.handle(post, "/me/password", Session, a.changePassword)
+	a.handle(get, "/me/avatar", Data, a.getAvatar)
+	a.handle(put, "/me/avatar", Session, a.putAvatar)
+	a.handle(delete, "/me/avatar", Session, a.deleteAvatar)
 
 	a.handle(get, "/push/key", Data, a.pushKey)
 	a.handle(get, "/push/subscriptions", Data, a.listPushSubscriptions)

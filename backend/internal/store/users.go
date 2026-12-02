@@ -29,7 +29,11 @@ type User struct {
 	Language *string `json:"language"`
 	// Notifications is what the user wants to be told (issue #156).
 	Notifications Notifications `json:"notifications"`
-	PasswordHash  string        `json:"-"`
+	// AvatarAt is when the profile picture last changed, absent without
+	// one (issue #183): GET /me/avatar?v= with it refreshes a cached copy.
+	// Only /me carries it: the administrator's list leaves it out.
+	AvatarAt     *string `json:"avatar_at,omitempty"`
+	PasswordHash string  `json:"-"`
 }
 
 // Notifications are the kinds of push notification a user receives: a
@@ -50,16 +54,17 @@ type NewUser struct {
 }
 
 // userColumns are read from the users table under the alias u.
-const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash, u.language, u.notify_due, u.notify_over, u.notify_pace`
+const userColumns = `u.id, u.username, u.display_name, u.email, u.role, u.disabled, u.created_at, u.last_login_at, u.password_hash, u.language, u.notify_due, u.notify_over, u.notify_pace,
+	(SELECT av.updated_at FROM avatars av WHERE av.user_id = u.id)`
 
 // scanUser reads userColumns, then into more the columns that follow them
 // in a join.
 func scanUser(row scanner, more ...any) (User, error) {
 	var u User
 	var disabled int
-	var last, lang sql.NullString
+	var last, lang, avatar sql.NullString
 	var due, over, pace int
-	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash, &lang, &due, &over, &pace}, more...)...)
+	err := row.Scan(append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &u.CreatedAt, &last, &u.PasswordHash, &lang, &due, &over, &pace, &avatar}, more...)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -69,6 +74,7 @@ func scanUser(row scanner, more ...any) (User, error) {
 	u.Disabled = disabled == 1
 	u.LastLoginAt = strPtr(last)
 	u.Language = strPtr(lang)
+	u.AvatarAt = strPtr(avatar)
 	u.Notifications = Notifications{Due: due == 1, Over: over == 1, Pace: pace == 1}
 	return u, nil
 }

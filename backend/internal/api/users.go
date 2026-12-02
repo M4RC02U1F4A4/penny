@@ -16,6 +16,9 @@ func (a *api) listUsers(w http.ResponseWriter, r *http.Request, _ *Caller) error
 	if err != nil {
 		return err
 	}
+	for i := range us {
+		us[i].AvatarAt = nil // someone's picture is theirs alone (issue #183)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": us})
 	return nil
 }
