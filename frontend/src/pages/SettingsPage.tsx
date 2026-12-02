@@ -289,7 +289,7 @@ function UserRow({ u, me }: { u: User; me: User }) {
     }
   }
   return (
-    <div className="set-row">
+    <div className="set-row stack">
       <div className="av" style={{ background: avatarColor(u.username) }}>
         {name.charAt(0).toUpperCase()}
       </div>
@@ -535,7 +535,7 @@ function ApiCard() {
       )}
       {tokensQ.isError && <LoadError error={tokensQ.error} />}
       {tokens.map((t) => (
-        <div className="set-row" key={t.id}>
+        <div className="set-row stack" key={t.id}>
           <KeyRound className="faint key" />
           <div className="set-main">
             <b>{t.name}</b>

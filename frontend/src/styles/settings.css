@@ -18,6 +18,17 @@
 .set-main small { display: block; font-size: 12px; color: var(--s); }
 .set-row select.btn { padding-right: 8px; }
 .set-row .av { width: 28px; height: 28px; }
+/* A user or a token on a phone (issue #191): the name and its details
+   across the row, the buttons, hint, tag and role on a line below, lined
+   up with the text. */
+@media (max-width: 760px) {
+  .set-row.stack { flex-wrap: wrap; row-gap: 10px; }
+  .set-row.stack .set-main { flex: 1 1 calc(100% - 44px); }
+  .set-row.stack .set-main small { overflow-wrap: anywhere; }
+  .set-row.stack .set-main + * { margin-left: 40px; }
+  .set-row.stack .key ~ .set-main + * { margin-left: 28px; }
+  .set-row.stack > .btn.ghost:last-child { margin-left: auto; }
+}
 .key { width: 16px; height: 16px; }
 code.hint { font-size: 12px; background: var(--inset); padding: 2px 6px; border-radius: 6px; }
 .set-form { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
