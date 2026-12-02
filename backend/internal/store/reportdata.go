@@ -37,14 +37,14 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 
 		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
-			var cat, tr, cost sql.NullString
+			var cat, tr, cost, merchant sql.NullString
 			var capital, recurring int
-			err := row.Scan(&t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost, &recurring)
+			err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost, &recurring, &merchant, &t.Description)
 			t.CategoryID, t.TransferID, t.CapitalFlow, t.FeeCostAccount = strPtr(cat), strPtr(tr), capital == 1, strPtr(cost)
-			t.Recurring = recurring == 1
+			t.Recurring, t.MerchantID = recurring == 1, strPtr(merchant)
 			return t, err
-		}, `SELECT account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id,
-			EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = transactions.id)
+		}, `SELECT id, account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id,
+			EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = transactions.id), merchant_id, description
 			FROM transactions WHERE user_id = $1 AND date <= $2 AND draft = 0`, userID, to)
 		if err != nil {
 			return err

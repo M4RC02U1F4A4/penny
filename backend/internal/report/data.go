@@ -28,12 +28,17 @@ type Category struct {
 
 // Txn is a transaction or a transfer leg ("out", "in", "fee").
 type Txn struct {
-	AccountID  string
-	Date       civil.Date
-	Amount     int64
-	CategoryID *string
-	TransferID *string
-	Leg        string
+	// ID, MerchantID and Description name a movement in the movements
+	// report (its largest one, its merchants).
+	ID          string
+	MerchantID  *string
+	Description string
+	AccountID   string
+	Date        civil.Date
+	Amount      int64
+	CategoryID  *string
+	TransferID  *string
+	Leg         string
 	// CapitalFlow is money paid into or taken out of an investment from
 	// outside Penny (see paidIn).
 	CapitalFlow bool

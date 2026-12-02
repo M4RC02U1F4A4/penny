@@ -1495,6 +1495,97 @@ paths:
                               net: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
+  /reports/movements:
+    get:
+      tags: [reports]
+      summary: Analysis of a period's expenses or income, by day, month, weekday, merchant, category and size
+      description: >-
+        The counted movements of the period that pass the filters, netted by
+        category leaf like every report: a leaf whose net is negative is an
+        expense, positive is income, and only the leaves of the asked kind
+        count. Amounts are positive cents. Totals net refunds, so a day,
+        merchant or category may go below zero; with no filter, total equals
+        the summary's expenses (or income). count, largest, median and sizes
+        look at single movements of that kind only.
+      parameters:
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: kind, in: query, schema: { type: string, enum: [expenses, income], default: expenses } }
+        - { name: account, in: query, schema: { type: string }, description: only this account's movements }
+        - { name: category, in: query, schema: { type: string }, description: this category and its subcategories }
+        - { name: merchant, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The analysis
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  kind: { type: string, enum: [expenses, income] }
+                  total: { type: integer }
+                  count: { type: integer, description: single movements of the kind, refunds excluded }
+                  active_days: { type: integer, description: days with at least one such movement }
+                  days:
+                    type: array
+                    description: every day of the period
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        total: { type: integer }
+                  months:
+                    type: array
+                    description: every month of the period, the first and last clipped to it
+                    items:
+                      type: object
+                      properties:
+                        start: { type: string, format: date }
+                        total: { type: integer }
+                  weekdays:
+                    type: array
+                    description: seven totals, Monday first
+                    items: { type: integer }
+                    minItems: 7
+                    maxItems: 7
+                  merchants:
+                    type: array
+                    description: largest first; merchant_id null gathers the movements without one
+                    items:
+                      type: object
+                      properties:
+                        merchant_id: { type: [string, "null"] }
+                        total: { type: integer }
+                        count: { type: integer }
+                  categories:
+                    type: array
+                    description: top categories, largest first; category_id null is the uncategorised
+                    items:
+                      type: object
+                      properties:
+                        category_id: { type: [string, "null"] }
+                        total: { type: integer }
+                  sizes:
+                    type: array
+                    description: movements up to 500, 2000, 5000, 10000, 30000 cents, then over (up_to null)
+                    items:
+                      type: object
+                      properties:
+                        up_to: { type: [integer, "null"] }
+                        count: { type: integer }
+                  largest:
+                    type: [object, "null"]
+                    properties:
+                      transaction_id: { type: string }
+                      date: { type: string, format: date }
+                      amount: { type: integer }
+                      merchant_id: { type: [string, "null"] }
+                      description: { type: string }
+                  median: { type: [integer, "null"], description: "the typical movement: half are at or under it" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Problem" }
   /reports/cashflow:
     get:
       tags: [reports]

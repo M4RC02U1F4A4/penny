@@ -78,6 +78,35 @@ func (a *api) reportCategories(w http.ResponseWriter, r *http.Request, c *Caller
 	return nil
 }
 
+// reportMovements is the analysis of a period's expenses or income, with
+// the list's filters (issue #180).
+func (a *api) reportMovements(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	p, err := a.period(r)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	f := report.MovementFilter{Kind: q.Get("kind"), Account: q.Get("account"), Category: q.Get("category"), Merchant: q.Get("merchant")}
+	switch f.Kind {
+	case "":
+		f.Kind = "expenses"
+	case "expenses", "income":
+	default:
+		return invalid(field("kind", "invalid"))
+	}
+	d, err := a.reportData(r, c, p.To)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, struct {
+		From civil.Date `json:"from"`
+		To   civil.Date `json:"to"`
+		Kind string     `json:"kind"`
+		report.MovementReport
+	}{p.From, p.To, f.Kind, report.Movements(d, p, f)})
+	return nil
+}
+
 func (a *api) reportCashflow(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	p, err := a.period(r)
 	if err != nil {

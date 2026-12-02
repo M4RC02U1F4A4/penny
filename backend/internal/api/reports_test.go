@@ -118,3 +118,49 @@ func TestReportsAreOwnDataOnly(t *testing.T) {
 	alice.wantProblem(http.MethodGet, "/reports/investments?account="+bobBroker.ID, nil, http.StatusNotFound, codeNotFound)
 	alice.wantProblem(http.MethodGet, "/reports/net-worth?account="+bobAcc.ID, nil, http.StatusNotFound, codeNotFound)
 }
+
+// The movements report (issue #180): the same total as the summary, its
+// filters, and nothing of another user's.
+func TestMovementsReport(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	carta := alice.account("Carta di credito", "cash", "credit_card", 0)
+	cibo := alice.category("Cibo", "")
+	spesa := alice.category("Spesa", cibo.ID)
+	stipendio := alice.category("Stipendio", "")
+	super := alice.merchant("Supermercato")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-04", "amount": -6258, "category_id": spesa.ID, "merchant_id": super.ID, "description": "Spesa settimanale"})
+	alice.transaction(map[string]any{"account_id": carta.ID, "date": "2026-11-17", "amount": -3500, "category_id": cibo.ID, "description": "Pizzeria Il Forno"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-18", "amount": 1000, "category_id": spesa.ID, "merchant_id": super.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-27", "amount": 286000, "category_id": stipendio.ID})
+
+	var sum struct{ Summary report.Summary }
+	alice.must(http.MethodGet, "/reports/summary?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &sum)
+	var r report.MovementReport
+	alice.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &r)
+	if r.Total != sum.Summary.Expenses || r.Count != 2 || len(r.Days) != 30 || r.Largest == nil || r.Largest.Description != "Spesa settimanale" ||
+		*r.Largest.MerchantID != super.ID {
+		t.Fatalf("expenses %+v, summary %+v", r, sum.Summary)
+	}
+	alice.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30&kind=income", nil, http.StatusOK, &r)
+	if r.Total != 286000 || r.Count != 1 {
+		t.Fatalf("income %+v", r)
+	}
+	alice.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30&account="+carta.ID, nil, http.StatusOK, &r)
+	if r.Total != 3500 {
+		t.Fatalf("account %+v", r)
+	}
+	alice.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30&merchant="+super.ID+"&category="+cibo.ID, nil, http.StatusOK, &r)
+	if r.Total != 5258 || len(r.Merchants) != 1 {
+		t.Fatalf("merchant and category %+v", r)
+	}
+	alice.wantProblem(http.MethodGet, "/reports/movements?kind=transfers", nil, http.StatusUnprocessableEntity, "validation_failed")
+	alice.wantProblem(http.MethodGet, "/reports/movements?from=2026-11-30&to=2026-11-01", nil, http.StatusUnprocessableEntity, "validation_failed")
+
+	bob := ts.register("bob")
+	bob.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30&account="+acc.ID, nil, http.StatusOK, &r)
+	if r.Total != 0 || r.Count != 0 || r.Largest != nil {
+		t.Fatalf("bob sees %+v", r)
+	}
+}
