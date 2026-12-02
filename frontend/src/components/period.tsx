@@ -5,50 +5,40 @@ import { ui } from '../i18n'
 import { addMonths, cap, endOfMonth, formatMonthYear, monthName, today } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
 
-/** A month ("2026-11"), a year ("2026"), or, in Resoconti only, the whole
- * history (issue #161; value ""). */
-export type PeriodValue = { kind: 'month' | 'year' | 'all'; value: string }
+/** A month ("2026-11") or a year ("2026"). */
+export type PeriodValue = { kind: 'month' | 'year'; value: string }
 
-/** The dates of a period; the whole history runs from first (the first
- * account's opening, a year ago until it is known) to today. */
-export function periodRange(p: PeriodValue, first?: string, now = today()): { from: string; to: string } {
-  if (p.kind === 'all') return { from: first ?? addMonths(now, -12), to: now }
+/** The dates of a period. */
+export function periodRange(p: PeriodValue): { from: string; to: string } {
   if (p.kind === 'year') return { from: `${p.value}-01-01`, to: `${p.value}-12-31` }
   return { from: `${p.value}-01`, to: endOfMonth(`${p.value}-01`) }
 }
 
-/** The period before p: the month before, or the year before; the whole
- * history has none, it is itself. */
+/** The period before p: the month before, or the year before. */
 export function previousPeriod(p: PeriodValue): PeriodValue {
-  if (p.kind === 'all') return p
   if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) - 1) }
   return { kind: 'month', value: addMonths(`${p.value}-01`, -1).slice(0, 7) }
 }
 
-/** The period after p: the month after, or the year after; the whole
- * history is itself. */
+/** The period after p: the month after, or the year after. */
 export function nextPeriod(p: PeriodValue): PeriodValue {
-  if (p.kind === 'all') return p
   if (p.kind === 'year') return { kind: 'year', value: String(Number(p.value) + 1) }
   return { kind: 'month', value: addMonths(`${p.value}-01`, 1).slice(0, 7) }
 }
 
 /** Which arrows of the period bar step (issue #165): never past the
- * current period, and not at all for the whole history. */
+ * current period. */
 export function canStep(p: PeriodValue, now = today()): { prev: boolean; next: boolean } {
-  if (p.kind === 'all') return { prev: false, next: false }
   const current = p.kind === 'year' ? now.slice(0, 4) : now.slice(0, 7)
   return { prev: true, next: p.value < current }
 }
 
 /** How a period reads inside a sentence: "novembre" or "2026". */
 export function periodWord(p: PeriodValue): string {
-  if (p.kind === 'all') return ui.chartRange.labels.all!.toLowerCase()
   return p.kind === 'year' ? p.value : monthName(Number(p.value.slice(5, 7)))
 }
 
 export function periodLabel(p: PeriodValue): string {
-  if (p.kind === 'all') return ui.chartRange.labels.all!
   if (p.kind === 'year') return p.value
   return cap(formatMonthYear(p.value))
 }
@@ -67,10 +57,9 @@ export function keepPick(p: PeriodValue, current: PeriodValue): PeriodValue | nu
   return p.kind === current.kind && p.value === current.value ? null : p
 }
 
-/** A saved pick as a period: "2026-10", "2026", or "all" where the whole
- * history may be picked; null for anything else. */
-export function loadPick(raw: string | null, withAll = false): PeriodValue | null {
-  if (raw === 'all') return withAll ? { kind: 'all', value: '' } : null
+/** A saved pick as a period: "2026-10" or "2026"; null for anything else,
+ * "all" included (Resoconti's «Tutto» until issue #177). */
+export function loadPick(raw: string | null): PeriodValue | null {
   if (raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) return { kind: 'month', value: raw }
   if (raw && /^\d{4}$/.test(raw)) return { kind: 'year', value: raw }
   return null
@@ -78,9 +67,9 @@ export function loadPick(raw: string | null, withAll = false): PeriodValue | nul
 
 const storageKey = (key: string) => `penny-period-${key}`
 
-function readPick(key: string, withAll: boolean): PeriodValue | null {
+function readPick(key: string): PeriodValue | null {
   try {
-    return loadPick(localStorage.getItem(storageKey(key)), withAll)
+    return loadPick(localStorage.getItem(storageKey(key)))
   } catch {
     return null // no storage: the current period
   }
@@ -89,12 +78,12 @@ function readPick(key: string, withAll: boolean): PeriodValue | null {
 /** A pick remembered in this browser (issue #167), so a reload or the app
  * reopened shows it again; the current period (null) is not saved, it
  * follows today. */
-function usePick(key: string, withAll: boolean): [PeriodValue | null, (p: PeriodValue | null) => void] {
-  const [chosen, setChosen] = useState<PeriodValue | null>(() => readPick(key, withAll))
+function usePick(key: string): [PeriodValue | null, (p: PeriodValue | null) => void] {
+  const [chosen, setChosen] = useState<PeriodValue | null>(() => readPick(key))
   const set = (p: PeriodValue | null) => {
     setChosen(p)
     try {
-      if (p) localStorage.setItem(storageKey(key), p.kind === 'all' ? 'all' : p.value)
+      if (p) localStorage.setItem(storageKey(key), p.value)
       else localStorage.removeItem(storageKey(key))
     } catch {
       // not remembered, still applied
@@ -105,8 +94,8 @@ function usePick(key: string, withAll: boolean): [PeriodValue | null, (p: Period
 
 /** A period of a page of its own, the current one by default, remembered
  * under key. */
-export function usePeriodState(current: () => PeriodValue, key: string, withAll = false): [PeriodValue, (p: PeriodValue) => void] {
-  const [chosen, setChosen] = usePick(key, withAll)
+export function usePeriodState(current: () => PeriodValue, key: string): [PeriodValue, (p: PeriodValue) => void] {
+  const [chosen, setChosen] = usePick(key)
   return [followToday(chosen, current()), (p) => setChosen(keepPick(p, current()))]
 }
 
@@ -115,7 +104,7 @@ const Ctx = createContext<{ chosen: PeriodValue | null; setChosen: (p: PeriodVal
 /** The period shared by Panoramica and Movimenti: the current month by
  * default, remembered like the others. */
 export function PeriodProvider({ children }: { children: ReactNode }) {
-  const [chosen, setChosen] = usePick('main', false)
+  const [chosen, setChosen] = usePick('main')
   return <Ctx.Provider value={{ chosen, setChosen }}>{children}</Ctx.Provider>
 }
 
@@ -128,7 +117,7 @@ export function usePeriod() {
 
 /** The "Novembre 2026" button: months of this and last year, and every year
  * from the first account's on. */
-export function PeriodPicker({ value, onChange, withAll, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean; monthsOnly?: boolean }) {
+export function PeriodPicker({ value, onChange, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean }) {
   const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
@@ -162,12 +151,6 @@ export function PeriodPicker({ value, onChange, withAll, monthsOnly }: { value: 
               </button>
             ))}
           </div>}
-          {withAll && (
-            <button type="button" role="menuitem" className="picker-all" aria-current={value.kind === 'all'} onClick={() => pick({ kind: 'all', value: '' })}>
-              {ui.chartRange.labels.all}
-              <small>{ui.chartRange.allHint}</small>
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -176,14 +159,14 @@ export function PeriodPicker({ value, onChange, withAll, monthsOnly }: { value: 
 
 /** The period bar of a phone header (frame T1, issue #165): the arrows step
  * to the period before or after, the middle opens the period menu. */
-export function PeriodBar({ value, onChange, withAll, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; withAll?: boolean; monthsOnly?: boolean }) {
+export function PeriodBar({ value, onChange, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean }) {
   const step = canStep(value)
   return (
     <div className="mh-period">
       <button type="button" className="mh-arr" aria-label={ui.actions.prevPeriod} disabled={!step.prev} onClick={() => onChange(previousPeriod(value))}>
         <ChevronLeft />
       </button>
-      <PeriodPicker value={value} onChange={onChange} withAll={withAll} monthsOnly={monthsOnly} />
+      <PeriodPicker value={value} onChange={onChange} monthsOnly={monthsOnly} />
       <button type="button" className="mh-arr" aria-label={ui.actions.nextPeriod} disabled={!step.next} onClick={() => onChange(nextPeriod(value))}>
         <ChevronRight />
       </button>

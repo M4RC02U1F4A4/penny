@@ -100,9 +100,6 @@
 .picker-col + .picker-col { border-left: 1px solid var(--line); padding-left: 6px; min-width: 70px; }
 .picker-col button { border: 0; background: transparent; text-align: left; padding: 7px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 500; }
 /* "Tutto" (issue #161): the whole history, a column of its own. */
-.picker-all { align-self: flex-start; border: 0; border-left: 1px solid var(--line); background: transparent; text-align: left; padding: 6px 10px; cursor: pointer; white-space: nowrap; font: inherit; color: inherit; }
-.picker-all small { display: block; font-size: 11px; color: var(--t); }
-.picker-all[aria-current='true'] { font-weight: 600; }
 .picker-col button:hover { background: var(--inset); }
 .picker-col button[aria-current='true'] { background: var(--p); color: var(--on-dark); font-weight: 600; }
 

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Download } from 'lucide-react'
-import { useCashflow, useCategories, useFirstOpening } from '../api/queries'
+import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
 import { PeriodPicker, currentYear, periodLabel, periodRange, usePeriodState, PeriodBar } from '../components/period'
@@ -131,9 +131,8 @@ export function ReportsPage() {
   // cleared when it changes or goes, so the button never saves another's.
   const [csv, setCSV] = useState<(() => string) | null>(null)
   const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
-  const [period, setPeriod] = usePeriodState(currentYear, 'reports', true)
-  // "Tutto" (issue #161) runs from the first account's opening.
-  const range = periodRange(period, useFirstOpening())
+  const [period, setPeriod] = usePeriodState(currentYear, 'reports')
+  const range = periodRange(period)
   const cashflow = useCashflow(range)
   const data = cashflow.data
   const categories = useCategories().data ?? []
@@ -148,7 +147,7 @@ export function ReportsPage() {
       phone={{
         more: [{ label: ui.actions.exportCSV, onClick: exportCSV }],
         // Patrimonio has the chart's own range instead (issue #174).
-        period: tab === 'networth' ? undefined : <PeriodBar value={period} onChange={setPeriod} withAll />,
+        period: tab === 'networth' ? undefined : <PeriodBar value={period} onChange={setPeriod} />,
       }}
       actions={
         <>
@@ -156,7 +155,7 @@ export function ReportsPage() {
             <Download />
             {ui.actions.exportCSV}
           </button>
-          {tab !== 'networth' && <PeriodPicker value={period} onChange={setPeriod} withAll />}
+          {tab !== 'networth' && <PeriodPicker value={period} onChange={setPeriod} />}
         </>
       }
     >
