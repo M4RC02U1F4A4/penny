@@ -11,6 +11,7 @@ import { savePrivate, usePrivate } from '../lib/privacy'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { LoadError } from './LoadError'
+import { Avatar } from './Avatar'
 
 const AVATAR_COLORS = ['#1570ef', '#db2777', '#059669', '#7c3aed', '#d97706', '#0d9488']
 
@@ -106,9 +107,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
           <div className="me">
             {/* The profile opens Impostazioni (issue #168). */}
             <NavLink to="/impostazioni" className="me-link" aria-label={ui.nav.settings} title={ui.nav.settings}>
-              <div className="av" style={{ background: avatarColor(me.username) }}>
-                {name.charAt(0).toUpperCase()}
-              </div>
+              <Avatar me={me} />
               <div className="me-text">
                 <b>{name}</b>
                 <small>{me.email || me.username}</small>

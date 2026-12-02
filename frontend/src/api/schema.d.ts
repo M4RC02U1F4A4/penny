@@ -346,6 +346,107 @@ export interface paths {
         };
         trace?: never;
     };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own profile picture
+         * @description JPEG, PNG or WebP as stored; cached privately for a long time, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The picture */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        /**
+         * Set or replace the caller's profile picture
+         * @description The image as base64 in JSON (browser writes must be JSON); JPEG, PNG or WebP by its content, at most 256 KB decoded (`too_long`). The web app sends a 256 px square.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "image": "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA="
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: byte */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Stored */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        post?: never;
+        /** Remove the caller's profile picture */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -3836,7 +3937,7 @@ export interface components {
          *       malformed date in a query, a name empty or over 60 characters, a
          *       colour not #rrggbb, an icon not [a-z0-9-]{1,40}, an external id
          *       empty or over 200 bytes, a cursor this API did not give.
-         *     - too_long: a text over its limit (description 200, note 2000,
+         *     - too_long: a text over its limit, or a profile picture over 256 KB (description 200, note 2000,
          *       display name 60 characters; password 256).
          *     - too_short: a password under 10 characters.
          *     - zero: an amount of 0 where it must move money.
@@ -3874,6 +3975,8 @@ export interface components {
              * @enum {string|null}
              */
             language: "it" | "en" | "fr" | "es" | "de" | null;
+            /** @description only on /me, absent without a picture: when it last changed; GET /me/avatar?v= with it refreshes a cached copy */
+            avatar_at?: string;
             /** @description the kinds of push notification the user receives (issue */
             notifications: {
                 /** @description a payment of a series waiting to be confirmed; on by default */

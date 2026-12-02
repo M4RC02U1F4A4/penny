@@ -11,7 +11,7 @@ import { showError } from '../lib/notice'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { LoadError } from './LoadError'
-import { avatarColor } from './Shell'
+import { Avatar } from './Avatar'
 
 export function useLogout() {
   const qc = useQueryClient()
@@ -168,9 +168,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
           {row('/impostazioni', <SlidersHorizontal />, ui.nav.settings)}
           {me && (
             <div className="sheet-row">
-              <div className="av" style={{ background: avatarColor(me.username) }}>
-                {name.charAt(0).toUpperCase()}
-              </div>
+              <Avatar me={me} />
               <span className="sheet-label">
                 <b>{name}</b>
                 <small className="muted">{me.email || me.username}</small>

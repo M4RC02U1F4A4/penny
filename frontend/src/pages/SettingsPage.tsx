@@ -18,6 +18,8 @@ import { ACCENTS, loadAccent, saveAccent, type Accent } from '../lib/accent'
 import { loadTheme, saveTheme, type Theme } from '../lib/theme'
 import { Page } from './panels'
 import '../styles/settings.css'
+import { Avatar } from '../components/Avatar'
+import { AvatarDialog } from './AvatarDialog'
 
 type Section = 'profile' | 'users' | 'api' | 'data' | 'appearance' | 'notifications'
 
@@ -67,6 +69,13 @@ function ProfileSection({ me }: { me: User }) {
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [delPw, setDelPw] = useState('')
   const [delErr, setDelErr] = useState<string | null>(null)
+  // A picture picked opens the dialog that centres it (issue #183).
+  const [picked, setPicked] = useState<File | null>(null)
+  const removeAvatar = async () => {
+    if (!(await ask({ title: ui.confirm.avatar, body: ui.confirm.avatarBody, action: ui.settings.avatarRemove }))) return
+    await del('/me/avatar')
+    await qc.invalidateQueries({ queryKey: ['me'] })
+  }
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault()
     setProfileErr(null)
@@ -120,6 +129,24 @@ function ProfileSection({ me }: { me: User }) {
             </>
           }
         >
+          <div className="set-body avatar-row">
+            <Avatar me={me} className="big" />
+            <div>
+              <div className="btns">
+                <label className="btn dark">
+                  {me.avatar_at ? ui.settings.avatarChange : ui.settings.avatarAdd}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { setPicked(e.target.files?.[0] ?? null); e.target.value = '' }} />
+                </label>
+                {me.avatar_at && (
+                  <button type="button" className="link-btn danger-text" onClick={() => void removeAvatar()}>
+                    {ui.settings.avatarRemove}
+                  </button>
+                )}
+              </div>
+              <span className="faint small">{ui.settings.avatarNote}</span>
+            </div>
+          </div>
+          {picked && <AvatarDialog file={picked} onClose={() => setPicked(null)} />}
           <div className="set-body grid2">
             <div className="field">
               <label htmlFor="p-name">{ui.settings.displayName}</label>
