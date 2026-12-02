@@ -112,6 +112,11 @@ export interface TransactionFilter {
   q?: string
   cashback?: boolean
   event?: string
+  /** Cents, on the amount without sign (issue #181). */
+  amount_min?: number
+  amount_max?: number
+  origin?: '' | 'recurring' | 'manual'
+  only?: '' | 'cashback' | 'refunds'
 }
 
 /** A filtered list of movements, by pages; enabled false sends nothing. */
@@ -158,6 +163,10 @@ export interface MovementFilter {
   account?: string
   category?: string
   merchant?: string
+  event?: string
+  amount_min?: number
+  amount_max?: number
+  origin?: '' | 'recurring' | 'manual'
 }
 export const useMovementReport = (p: Period, f: MovementFilter, enabled = true) =>
   useQuery({

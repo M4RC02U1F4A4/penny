@@ -1,0 +1,59 @@
+/* Filter chips with their own menus (canvas frame 58, issue #181). */
+.fmenu { position: relative; }
+.fchip { padding: 0; gap: 0; overflow: hidden; }
+.fchip > button, .fchip > .fchip-open { display: inline-flex; align-items: center; gap: 4px; height: 100%; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0 12px; white-space: nowrap; }
+.fchip-open b { font-weight: 700; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.fchip-open svg { width: 14px; height: 14px; opacity: 0.6; }
+.fchip[data-open] { box-shadow: 0 0 0 2px var(--p); }
+.fchip.set { background: var(--p); color: var(--on-dark); }
+.fchip.set .muted { color: inherit; opacity: 0.7; }
+.fchip.set .fchip-open { padding-right: 4px; }
+.fchip-x { padding: 0 10px 0 4px !important; }
+.fchip-x svg { width: 13px; height: 13px; }
+.fchip-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lav); color: #15151c; font-size: 11px; font-weight: 700; }
+
+.fmenu-scrim { display: none; }
+.fmenu-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 270px; background: var(--container); border-radius: 16px; box-shadow: var(--sh-pop); padding: 8px; }
+.fmenu-title { display: none; }
+.fmenu-search { display: flex; align-items: center; gap: 8px; height: 36px; border-radius: 10px; background: var(--inset); padding: 0 10px; margin-bottom: 6px; color: var(--t); }
+.fmenu-search svg { width: 15px; height: 15px; flex: none; }
+.fmenu-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--p); outline: none; }
+.fmenu-list { max-height: 330px; overflow-y: auto; }
+.fmenu-list hr { border: 0; height: 1px; background: var(--line); margin: 5px 4px; }
+.fmenu-row button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--p); text-align: left; cursor: pointer; }
+.fmenu-row button:hover { background: color-mix(in srgb, var(--inset) 60%, transparent); }
+.fmenu-row button[aria-checked='true'] { background: var(--inset); font-weight: 700; }
+.fmenu-row button.sub { padding-left: 30px; color: var(--s); }
+.fmenu-tick { width: 14px; display: inline-flex; flex: none; }
+.fmenu-tick svg { width: 14px; height: 14px; }
+.fmenu-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.fmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmenu-label mark { background: color-mix(in srgb, var(--lav) 70%, transparent); color: inherit; border-radius: 3px; }
+.fmenu-n { font-size: 11.5px; font-weight: 600; color: var(--t); }
+.fmenu-none { padding: 10px 8px; font-size: 12.5px; color: var(--s); }
+
+/* Altri filtri. */
+.more-pop { width: 420px; padding: 14px 16px 16px; left: auto; right: 0; }
+/* Inside the panel the event menu shows only its value. */
+.more-f .fchip-open .muted { display: none; }
+.more-pop > .fmenu-title { display: block; font-family: var(--font-display); font-size: 16px; margin-bottom: 4px; }
+.more-f { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.more-f .label { font-size: 11.5px; font-weight: 700; color: var(--s); }
+.more-f .fmenu .fchip { height: 36px; border-radius: 10px; background: var(--inset); width: 100%; }
+.more-f .fmenu .fchip.set { background: var(--p); }
+.more-f .fmenu { display: flex; }
+.more-f .fmenu .fchip-open { flex: 1; }
+.more-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.more-amt { display: flex; align-items: center; gap: 6px; height: 36px; }
+.more-amt input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--p); outline: none; }
+.more-act { display: flex; justify-content: space-between; margin-top: 16px; }
+
+@media (max-width: 760px) {
+  /* On a phone the menu rises from the bottom, over a scrim. */
+  .fmenu-scrim { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(13, 13, 18, 0.38); }
+  .fmenu-pop { position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 61; width: auto; border-radius: 24px 24px 0 0; padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)); max-height: 80vh; overflow-y: auto; }
+  .fmenu-title { display: block; font-family: var(--font-display); font-size: 17px; margin: 0 4px 10px; }
+  .fmenu-list { max-height: 50vh; }
+  .fmenu-row button { padding: 10px 8px; font-size: 14px; }
+  .more-pop { width: auto; left: 0; right: 0; }
+}

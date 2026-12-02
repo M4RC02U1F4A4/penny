@@ -1692,6 +1692,7 @@ export interface paths {
                     account?: string;
                     /** @description a category id (its subcategories included) or none (uncategorised transactions and cash-to-cash fees) */
                     category?: string;
+                    /** @description a merchant id; none: the transactions without one */
                     merchant?: string;
                     from?: string;
                     to?: string;
@@ -1702,6 +1703,14 @@ export interface paths {
                     event?: string;
                     /** @description true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not */
                     cashback?: boolean;
+                    /** @description cents; the amount without its sign is at least this */
+                    amount_min?: number;
+                    /** @description cents; the amount without its sign is at most this */
+                    amount_max?: number;
+                    /** @description posted by a recurring series, or by hand */
+                    origin?: "recurring" | "manual";
+                    /** @description cashback: linked to an expense or in the Cashback system category; refunds: an income in a category that also has expenses, not a cashback */
+                    only?: "cashback" | "refunds";
                     kind?: "expense" | "income" | "transfer";
                     /** @description text in description, merchant or note */
                     q?: string;
@@ -3242,7 +3251,14 @@ export interface paths {
                     account?: string;
                     /** @description this category and its subcategories; none: the uncategorised */
                     category?: string;
+                    /** @description a merchant id; none: the movements without one */
                     merchant?: string;
+                    event?: string;
+                    /** @description cents, on the amount without its sign */
+                    amount_min?: number;
+                    /** @description cents, on the amount without its sign */
+                    amount_max?: number;
+                    origin?: "recurring" | "manual";
                 };
                 header?: never;
                 path?: never;

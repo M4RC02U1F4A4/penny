@@ -4,6 +4,7 @@ import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, ListCheck
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
 import type { Account, BudgetEvent, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
+import { FilterMenu, type MenuOption } from '../components/FilterMenu'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { PeriodBar, PeriodPicker, periodRange, usePeriod } from '../components/period'
@@ -16,6 +17,7 @@ import { useDebounced } from '../lib/useDebounced'
 import { usePopover } from '../lib/usePopover'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import { percentText } from './TransactionPanel'
+import { MoreChips, MoreFilters, amountCents, noMore, type More } from './movements/MoreFilters'
 import { AnalysisView } from './movements/AnalysisView'
 import { CompareView } from './movements/CompareView'
 import '../styles/transactions.css'
@@ -31,19 +33,18 @@ function AccCell({ accounts, id, children }: { accounts: Account[]; id: string |
   )
 }
 
-function Chip({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return (
-    <label className="chip">
-      <span className="muted">{label}:</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
+/** The category menu: all, uncategorised, then each top category with
+ * its subcategories under it (issue #181). */
+function categoryOptions(categories: Category[]): MenuOption[] {
+  const out: MenuOption[] = [
+    { value: '', label: ui.tx.allF, pinned: true },
+    { value: 'none', label: ui.tx.uncategorised, pinned: true },
+  ]
+  for (const top of categories.filter((c) => !c.parent_id)) {
+    out.push({ value: top.id, label: top.name, color: categoryColor(top, categories) })
+    for (const c of categories.filter((x) => x.parent_id === top.id)) out.push({ value: c.id, label: c.name, parent: top.id })
+  }
+  return out
 }
 
 
@@ -326,26 +327,44 @@ export function TransactionsPage() {
   const [kind, setKind] = useState('')
   const q = params.get('q') ?? ''
   const review = params.get('review') === '1'
-  // Drafts only, or everything (issue #166).
-  const [state, setState] = useState('')
-  const merchant = params.get('merchant') ?? ''
-  const merchantName = useMerchants().data?.find((m) => m.id === merchant)?.name
+  // Altri filtri (issue #181): Stato's «Da rivedere» is the ?review=1 the
+  // sidebar opens, its «Bozze» (issue #166) and the rest live here.
+  const [more, setMore] = useState<More>(noMore)
+  const moreValue: More = { ...more, state: review ? 'review' : more.state }
+  const changeMore = (m: More) => {
+    if ((m.state === 'review') !== review) setParam('review', m.state === 'review' ? '1' : '')
+    setMore({ ...m, state: m.state === 'review' ? '' : m.state })
+  }
+  // A merchant opened from its page (?merchant=) shows its whole history;
+  // one picked with the chip follows the period, like an account.
+  const openedMerchant = params.get('merchant') ?? ''
+  const [pickedMerchant, setPickedMerchant] = useState('')
+  const merchant = openedMerchant || pickedMerchant
+  const setMerchant = (v: string) => {
+    if (openedMerchant) setParam('merchant', '')
+    setPickedMerchant(v)
+  }
+  const merchants = useMerchants().data ?? []
   // A quarter or custom budget opens its own dates (?from=&to=, issue #142);
   // picking a period drops them.
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
   const ownRange = from && to ? { from, to } : null
   // A merchant or account opened from its page shows its whole history.
-  const range = merchant || opened ? {} : (ownRange ?? periodRange(period))
+  const range = openedMerchant || opened ? {} : (ownRange ?? periodRange(period))
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
-  const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined, draft: state === 'draft' || undefined }
+  const amounts = { amount_min: amountCents(more.amountMin), amount_max: amountCents(more.amountMax) }
+  const filter: TransactionFilter = {
+    ...range, account, category, kind, q: search, merchant, needs_review: review || undefined, draft: more.state === 'draft' || undefined,
+    event: more.event, ...amounts, origin: more.origin, only: more.only,
+  }
   // Lista, Analisi or Confronta (issue #180), in the address so Back
   // returns to it.
   const view = params.get('view') === 'analysis' ? 'analysis' : params.get('view') === 'compare' ? 'compare' : ''
   const query = useTransactions(filter, 50, view === '')
   const analysisRange = ownRange ?? periodRange(period)
-  const analysisFilter = { kind: kind === 'income' ? ('income' as const) : ('expenses' as const), account, category, merchant }
+  const analysisFilter = { kind: kind === 'income' ? ('income' as const) : ('expenses' as const), account, category, merchant, event: more.event, ...amounts, origin: more.origin }
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const panelOpen = useTransactionPanel()
@@ -353,7 +372,8 @@ export function TransactionsPage() {
   // Several movements picked to put in an event at once (issue #136).
   const [selecting, setSelecting] = useState(false)
   const [chosen, setChosen] = useState<string[]>([])
-  const events = (useEvents().data ?? []).filter((e) => e.state !== 'ended')
+  const allEvents = useEvents().data ?? []
+  const events = allEvents.filter((e) => e.state !== 'ended')
   const cashIds = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id))
   const pickable = (t: Transaction) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && !!t.account_id && cashIds.has(t.account_id)
   const open = (t: Transaction | null) => {
@@ -416,42 +436,47 @@ export function TransactionsPage() {
             </button>
           ))}
         </div>
-        <Chip
+        <FilterMenu
           label={ui.tx.account}
           value={account}
           onChange={setAccount}
-          options={[['', ui.tx.all], ...accounts.map((a): [string, string] => [a.id, a.name])]}
+          placeholder={accounts.length > 6 ? ui.filters.searchAccount : undefined}
+          options={[{ value: '', label: ui.tx.all, pinned: true }, ...accounts.map((a) => ({ value: a.id, label: a.name, color: a.color }))]}
         />
-        <Chip
+        <FilterMenu
           label={ui.tx.category}
           value={category}
           onChange={setCategory}
-          options={[
-            ['', ui.tx.allF],
-            ['none', ui.tx.uncategorised],
-            ...categories.map((c): [string, string] => [c.id, (c.parent_id ? '· ' : '') + c.name]),
-          ]}
+          placeholder={ui.filters.searchCategory}
+          options={categoryOptions(categories)}
         />
-        <Chip
+        <FilterMenu
           label={ui.tx.kind}
           value={kind}
           onChange={setKind}
-          options={[['', ui.tx.all], ['expense', ui.tx.kinds.expense], ['income', ui.tx.kinds.income], ['transfer', ui.tx.kinds.transfer]]}
+          options={[
+            { value: '', label: ui.tx.all, pinned: true },
+            { value: 'expense', label: ui.tx.kinds.expense },
+            { value: 'income', label: ui.tx.kinds.income },
+            { value: 'transfer', label: ui.tx.kinds.transfer },
+          ]}
         />
-        {view === '' && <Chip label={ui.tx.state} value={state} onChange={setState} options={[['', ui.tx.all], ['draft', ui.tx.drafts]]} />}
-        {ownRange && !merchant && !opened && (
+        <FilterMenu
+          label={ui.filters.merchant}
+          value={merchant}
+          onChange={setMerchant}
+          placeholder={ui.filters.searchMerchant}
+          options={[
+            { value: '', label: ui.filters.allMerchants, pinned: true },
+            { value: 'none', label: ui.filters.noMerchant, pinned: true },
+            ...[...merchants].sort((x, y) => y.transaction_count - x.transaction_count || x.name.localeCompare(y.name)).map((m) => ({ value: m.id, label: m.name, count: m.transaction_count })),
+          ]}
+        />
+        <MoreFilters value={moreValue} onChange={changeMore} events={allEvents} listOnly={view === ''} />
+        <MoreChips value={moreValue} onChange={changeMore} events={allEvents} listOnly={view === ''} />
+        {ownRange && !openedMerchant && !opened && (
           <button type="button" className="chip" onClick={() => dropRange(false)}>
             <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
-          </button>
-        )}
-        {merchant && (
-          <button type="button" className="chip" onClick={() => setParam('merchant', '', false)}>
-            <span className="muted">{ui.form.merchant}:</span> {merchantName} ✕
-          </button>
-        )}
-        {review && (
-          <button type="button" className="chip" onClick={() => setParam('review', '', false)}>
-            <span className="tag review">{ui.tx.toReview}</span> ✕
           </button>
         )}
         {view === '' && events.length > 0 && !selecting && (
