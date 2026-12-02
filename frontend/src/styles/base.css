@@ -159,6 +159,9 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 .cashback-box .input { background: var(--container); }
 .pct-input { display: flex; align-items: center; gap: 8px; }
 .pct-input .input { flex: 1; min-width: 0; }
+/* The day the cashback comes in, with a × to empty it (issue #186). */
+.cashback-date { display: flex; align-items: center; gap: 6px; }
+.cashback-date .input, .cashback-box input.input[type='date'] { flex: 1; min-width: 0; background: var(--container); }
 .cashback-result { font-size: 12px; color: var(--s); line-height: 1.8; }
 .cashback-result .tag { margin-left: 6px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

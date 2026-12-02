@@ -3911,7 +3911,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -4120,7 +4120,12 @@ export interface components {
             cashback_bp: number | null;
             /** @description the account the cashback of this expense goes to */
             cashback_account_id: string | null;
-            /** @description the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment */
+            /**
+             * Format: date
+             * @description the day the cashback of this expense comes in; null when it is the expense's own
+             */
+            cashback_date: string | null;
+            /** @description the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), the expense's date or cashback_date, category Cashback, on cashback_account_id, a capital flow when that is an investment */
             cashback_transaction_id: string | null;
             /** @description on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense */
             cashback_of: string | null;
@@ -4167,6 +4172,11 @@ export interface components {
             cashback_bp?: number | null;
             /** @description the account the cashback goes to: any account of the user, the same one included */
             cashback_account_id?: string | null;
+            /**
+             * Format: date
+             * @description the day the cashback comes in, when the bank credits it later than the expense: its transaction takes this date. Not before the expense's date, on either side of a change (cashback_before_expense). Null: the expense's date; it goes when the cashback is taken off
+             */
+            cashback_date?: string | null;
             /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out */
             event_id?: string | null;
         };
@@ -4915,6 +4925,7 @@ export interface components {
                  *       "fee_cost_account_id": null,
                  *       "cashback_bp": null,
                  *       "cashback_account_id": null,
+                 *       "cashback_date": null,
                  *       "cashback_transaction_id": null,
                  *       "cashback_of": null,
                  *       "transfer_id": null,

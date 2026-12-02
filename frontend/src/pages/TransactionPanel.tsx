@@ -11,7 +11,7 @@ import { categoryFromMerchant } from '../lib/merchants'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
-import { formatLong, today } from '../lib/dates'
+import { formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { splitParts, type PartDraft } from '../lib/splits'
 
@@ -113,6 +113,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
   const [cashbackPct, setCashbackPct] = useState(tx?.cashback_bp != null ? percentText(tx.cashback_bp) : '')
   const [cashbackTo, setCashbackTo] = useState(tx?.cashback_account_id ?? '')
+  // The day the cashback comes in, empty for the expense's own (issue #186).
+  const [cashbackDate, setCashbackDate] = useState(tx?.cashback_date ?? '')
   const [event, setEvent] = useState(sp ? sp.event_id ?? '' : tx?.event_id ?? '')
   const [splitting, setSplitting] = useState(!!sp)
   const [parts, setParts] = useState<PartDraft[]>(
@@ -149,6 +151,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     const bp = parsePercent(cashbackPct)
     if (withCashback && bp === null) bad.cashbackPct = fieldText('invalid')
     if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
+    if (withCashback && cashbackDate && date && cashbackDate < date) bad.cashbackDate = fieldText('cashback_before_expense')
     if (!date) bad.date = fieldText('required')
     setLocal(bad)
     if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
@@ -204,6 +207,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       fee_cost_account_id: isCost ? feeCost || null : null,
       cashback_bp: withCashback ? bp : null,
       cashback_account_id: withCashback ? cashbackTo : null,
+      cashback_date: withCashback && cashbackDate ? cashbackDate : null,
       // Only an income or expense of a cash account, not a management cost, can be in an event (issue #136).
       event_id: account && !invest && !isCost ? event || null : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
@@ -277,7 +281,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'event_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'cashback_date', 'event_id', 'description', 'note']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? ui.form.transfer : editing ? ui.form.editTransaction : ui.form.newTransaction
@@ -488,9 +492,20 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                           <AccountSelect id="tp-cbto" value={cashbackTo} onChange={setCashbackTo} accounts={accounts} all={allAccounts} />
                         </Field>
                       </div>
-                      {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (
+                      <Field label={ui.form.cashbackDate} htmlFor="tp-cbdate" error={fieldErr('cashback_date') ?? local.cashbackDate}>
+                        <span className="cashback-date">
+                          <input id="tp-cbdate" type="date" className="input" value={cashbackDate} min={date || undefined} onChange={(e) => setCashbackDate(e.target.value)} />
+                          {cashbackDate && (
+                            <button type="button" className="icon-btn" aria-label={ui.form.cashbackDateClear} onClick={() => setCashbackDate('')}>
+                              <X />
+                            </button>
+                          )}
+                        </span>
+                        <small className="muted field-help">{ui.form.cashbackDateHelp}</small>
+                      </Field>
+                      {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (cashbackDate || date) && (
                         <p className="cashback-result">
-                          {ui.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {ui.form.cashbackOn(cashbackDest.name)}
+                          {ui.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {ui.form.cashbackOnDay(cashbackDest.name, formatDayMonth(cashbackDate || date))}
                           {cashbackDest.kind === 'investment' && <span className="tag capital">{ui.tx.capitalIn}</span>}
                         </p>
                       )}

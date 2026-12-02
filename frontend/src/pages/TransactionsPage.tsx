@@ -193,6 +193,8 @@ function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: 
   const cat = categories.find((c) => c.id === t.category_id)
   const where = accountName(accounts, t.account_id)
   const share = of?.cashback_bp != null ? ui.tx.cashbackShare(percentText(of.cashback_bp)) : ui.tx.cashbackOfExpense
+  // Credited later than its expense (issue #186): say when.
+  const later = of && t.date !== of.date ? ui.tx.creditedOn(formatDayMonth(t.date, Number(of.date.slice(0, 4)))) : null
   return (
     <button type="button" className={`tx fee ${nested ? 'nested' : ''} ${selected ? 'selected' : ''}`} onClick={onOpen} aria-current={selected}>
       {cat ? (
@@ -207,8 +209,8 @@ function CashbackRow({ t, of, accounts, categories, selected, onOpen, nested }: 
           <span className="tx-title">{ui.form.cashback}</span>
           {t.capital_flow && <span className="tag capital">{ui.tx.capitalIn}</span>}
         </b>
-        <small className="d-only">{[share, where].join(' · ')}</small>
-        <small className="m-only">{[cat?.name ?? ui.form.cashback, where].join(' · ')}</small>
+        <small className="d-only">{[share, later, where].filter(Boolean).join(' · ')}</small>
+        <small className="m-only">{[later ?? cat?.name ?? ui.form.cashback, where].join(' · ')}</small>
       </span>
       <span className="tx-cat">{cat && <CategoryPill category={cat} all={categories} />}</span>
       <AccCell accounts={accounts} id={t.account_id}>{where}</AccCell>
