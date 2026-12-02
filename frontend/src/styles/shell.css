@@ -2,13 +2,16 @@
 /* The sidebar is a dark block with rounded corners, off the window's edges
    (D3, issue #171). */
 .sidebar {
-  width: 232px; flex: none; display: flex; flex-direction: column;
+  width: 284px; flex: none; display: flex; flex-direction: column;
   margin: 12px 0 12px 12px; border-radius: 24px; padding: 16px 10px 10px; gap: 1px;
   background: var(--side); color: var(--side-s); overflow: hidden;
 }
 /* Only the accounts scroll: the sections above and the profile at the
    foot always stay in view (issue #172). */
 .sidebar > * { flex-shrink: 0; }
+/* Wide on a desktop window (issue #179), narrower on a small one so the
+   page keeps its room. */
+@media (max-width: 1100px) { .sidebar { width: 232px; } }
 .sidebar .accounts { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 .sidebar .accounts::-webkit-scrollbar { width: 6px; }
 .sidebar .accounts::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 3px; }
