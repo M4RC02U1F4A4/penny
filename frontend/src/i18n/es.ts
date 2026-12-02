@@ -113,6 +113,10 @@ export const es: Dict = {
     toConfirm: 'por confirmar',
     transfer: 'transferencia',
     nothingYet: 'Todavía nada en este periodo.',
+    spent: 'Gastado',
+    refundedTotal: 'Reembolsado',
+    net: 'Neto',
+    col6Months: '6 meses',
   },
   chartRange: {
     labels: { d30: 'Últimos 30 días', m6: 'Últimos 6 meses', m12: 'Últimos 12 meses', all: 'Todo' } as Record<string, string>,

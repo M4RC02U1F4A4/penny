@@ -103,6 +103,18 @@
   .nw-hd .seg { order: 3; width: 100%; display: flex; }
   .nw-hd .seg button { flex: 1; }
   .exp-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* The split under the headline, full width; in the tiles the small
+     chart goes under the comparison (issue #184). */
+  .nw-side { align-items: flex-start; width: 100%; }
+  .nw-split { width: 100%; }
+  .mtile .vs { padding-right: 0; }
+  .mtile .spark { position: static; margin-top: 8px; align-self: flex-end; }
+  /* The ring and its sums side by side (issue #184). */
+  .exp-side { flex-direction: row; align-items: center; }
+  .exp-side .donut, .exp-side .donut svg { width: 140px !important; height: 140px !important; margin: 0; flex: none; }
+  .exp-side .donut-in .big { font-size: 17px; }
+  .exp-side .donut-in small { font-size: 10.5px; }
+  .exp-sum { flex: 1; min-width: 0; }
   .exp-table td, .exp-table th { padding-left: 6px; padding-right: 6px; }
 
   .tx-filters { gap: 6px; }

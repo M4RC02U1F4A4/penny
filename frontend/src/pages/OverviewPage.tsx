@@ -9,16 +9,16 @@ import { Money } from '../components/Money'
 import { OverviewBudgetsCard } from './BudgetPage'
 import { PeriodBar, periodLabel, PeriodPicker, periodRange, periodWord, previousPeriod, usePeriod } from '../components/period'
 import { Donut } from '../components/charts/Donut'
-import { change, expenseGroups, type ExpenseGroup } from '../lib/expenses'
+import { change, expenseGroups, monthlySpent, type ExpenseGroup } from '../lib/expenses'
 import { SearchBox } from '../components/Shell'
 import { Page, useCustomPanel } from './panels'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { Ring, SparkBars, SparkLine } from '../components/charts/Spark'
-import { lastSixMonths, splitNetWorth } from '../lib/overview'
+import { byDay, lastSixMonths, splitNetWorth } from '../lib/overview'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
-import { formatLong, formatShortDay, relativeDay, today } from '../lib/dates'
+import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
 import { withFeesUnderTransfers } from './TransactionsPage'
@@ -170,6 +170,11 @@ function ExpensesCard() {
   const prevReport = useCategoryReport(periodRange(before))
   const categories = useCategories().data ?? []
   const { groups, total, count } = expenseGroups(report.data ?? [], prevReport.data ?? [], categories)
+  // Each group's last six months, for its small line (issue #184).
+  const six = lastSixMonths(period, today())
+  const starts = [0, 1, 2, 3, 4, 5].map((i) => addMonths(six.from, i))
+  const trend = useCategoryReport(six, 'month').data ?? []
+  const refunded = groups.reduce((s, g) => s + g.refunded, 0)
   const navigate = useNavigate()
   // A category opens Movimenti filtered on it, in this period (issue #130).
   const open = (g: ExpenseGroup) => g.id !== 'others' && navigate(`/movimenti?category=${g.id ?? 'none'}`)
@@ -187,16 +192,24 @@ function ExpensesCard() {
         !report.isLoading && <div className="empty">{ui.overview.nothingYet}</div>
       ) : (
         <div className="exp-body">
-          <Donut slices={groups.map((g) => ({ key: g.id ?? 'none', value: g.value, color: color(g) }))}>
-            <small>{ui.overview.totalExpenses}</small>
-            <b className="big num">{formatCents(total, { currency: true })}</b>
-            <small>{ui.overview.categoriesCount(count)}</small>
-          </Donut>
+          <div className="exp-side">
+            <Donut slices={groups.map((g) => ({ key: g.id ?? 'none', value: g.value, color: color(g) }))}>
+              <small>{ui.overview.totalExpenses}</small>
+              <b className="big num">{formatCents(total, { currency: true })}</b>
+              <small>{ui.overview.categoriesCount(count)}</small>
+            </Donut>
+            <div className="exp-sum">
+              <div>{ui.overview.spent}<b className="num">{formatCents(total + refunded)}</b></div>
+              <div>{ui.overview.refundedTotal}<b className={`num ${refunded > 0 ? 'up' : ''}`}>{formatCents(refunded, { sign: refunded > 0 })}</b></div>
+              <div className="net">{ui.overview.net}<b className="num">{formatCents(total)}</b></div>
+            </div>
+          </div>
           <table className="exp-table">
             <thead>
               <tr>
                 <th>{ui.overview.colCategory}</th>
                 <th>{ui.overview.colAmount}</th>
+                <th className="d-only">{ui.overview.col6Months}</th>
                 <th className="d-only">{ui.overview.colShare}</th>
                 <th className="d-only" aria-hidden />
                 <th>{ui.overview.colVs(periodWord(before))}</th>
@@ -220,14 +233,19 @@ function ExpensesCard() {
                     )}
                     {formatCents(g.value)}
                   </td>
+                  <td className="d-only exp-trend">
+                    <SparkLine values={monthlySpent(trend, g.members, starts)} color={color(g)} width={84} height={22} area={false} />
+                  </td>
                   <td className="num muted d-only">{g.share.toLocaleString(ui.format.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</td>
                   <td className="d-only">
                     <span className="share-bar">
                       <i style={{ width: `${g.share}%`, background: color(g) }} />
                     </span>
                   </td>
-                  <td className={`num ${g.change === null || g.change === 0 ? 'muted' : g.change < 0 ? 'up' : 'down'}`}>
-                    {g.change === null ? ui.overview.newThisPeriod : changeText(g.change)}
+                  <td>
+                    <span className={`delta num ${g.change === null || g.change === 0 ? '' : g.change < 0 ? 'up' : 'down'}`}>
+                      {g.change === null ? ui.overview.newThisPeriod : changeText(g.change)}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -275,17 +293,15 @@ function RecurringCard() {
           const color = s.kind === 'transfer' ? accounts.find((a) => a.id === s.to_account_id)?.color ?? '#64748b' : cat ? categoryColor(cat, categories) : '#64748b'
           return (
             <button type="button" className="row" key={s.id + date} onClick={() => edit(s.id)}>
-              {s.kind === 'transfer' ? (
-                <span className="ic" style={{ '--c': color } as CSSProperties}>
-                  <ArrowLeftRight />
-                </span>
-              ) : (
-                <Tinted color={color} icon={cat?.icon ?? 'repeat'} />
-              )}
+              {/* The due date as a calendar leaf (issue #184). */}
+              <span className="leaf" style={{ '--c': color } as CSSProperties} aria-hidden>
+                <span>{ui.dates.monthsShort[Number(date.slice(5, 7)) - 1]}</span>
+                <b>{Number(date.slice(8, 10))}</b>
+              </span>
               <div className="m">
                 <b>{seriesTitle(s, accounts)}</b>
                 <small>
-                  {formatShortDay(date)} · {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
+                  {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
                 </small>
               </div>
               <span className={`tag ${pending ? 'todo' : ''}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
@@ -321,7 +337,15 @@ function LatestCard() {
       </div>
       {latest.isError ? <LoadError error={latest.error} /> : page?.items.length === 0 && <div className="empty">{ui.overview.nothingYet}</div>}
       <div className="list">
-        {withFeesUnderTransfers(page?.items ?? []).map(({ t }) => {
+        {/* Grouped by day, each with its total (issue #184); a transfer
+            moves money between accounts and counts nothing. */}
+        {byDay(withFeesUnderTransfers(page?.items ?? []).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
+          <div className="day" key={day.date}>
+            <div className="day-hd">
+              <span>{relativeDay(day.date, now)}</span>
+              <span className="num">{formatCents(day.total, { sign: day.total > 0 })}</span>
+            </div>
+        {day.items.map(({ t }) => {
           const cat = categories.find((c) => c.id === t.category_id)
           // A transfer's fee is a movement of its own, in its category.
           const tr = t.leg === 'fee' ? null : t.transfer
@@ -341,13 +365,15 @@ function LatestCard() {
                   {t.draft && <span className="tag draft">{ui.tx.draft}</span>}
                 </b>
                 <small>
-                  {relativeDay(t.date, now)} · {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised}
+                  {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised} · {accountName(accounts, t.account_id)}
                 </small>
               </div>
               <Money cents={tr ? tr.amount : t.amount} sign={!tr && t.amount > 0} tone={tr ? 'plain' : 'income'} className="strong" />
             </button>
           )
         })}
+          </div>
+        ))}
       </div>
     </div>
   )

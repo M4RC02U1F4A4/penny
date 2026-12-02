@@ -121,6 +121,10 @@ export const it = {
     toConfirm: 'da confermare',
     transfer: 'trasferimento',
     nothingYet: 'Ancora niente in questo periodo.',
+    spent: 'Speso',
+    refundedTotal: 'Rimborsato',
+    net: 'Netto',
+    col6Months: '6 mesi',
   },
   chartRange: {
     labels: { d30: 'Ultimi 30 giorni', m6: 'Ultimi 6 mesi', m12: 'Ultimi 12 mesi', all: 'Tutto' } as Record<string, string>,

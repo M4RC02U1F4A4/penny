@@ -13,6 +13,8 @@ export interface ExpenseGroup {
   share: number
   /** Percent change from the previous period; null when there was none. */
   change: number | null
+  /** The top-level categories in the group: its own, or those of "others". */
+  members: (string | null)[]
 }
 
 /** The percent change from prev to value, rounded; null without a prev. */
@@ -42,6 +44,7 @@ export function expenseGroups(rows: CategoryRow[], prevRows: CategoryRow[], cate
         prev,
         share: total ? (value / total) * 100 : 0,
         change: change(value, prev),
+        members: [r.category_id],
       }
     })
     .sort((a, b) => b.value - a.value)
@@ -50,5 +53,19 @@ export function expenseGroups(rows: CategoryRow[], prevRows: CategoryRow[], cate
   const value = rest.reduce((s, g) => s + g.value, 0)
   const prev = rest.reduce((s, g) => s + g.prev, 0)
   const refunded = rest.reduce((s, g) => s + g.refunded, 0)
-  return { groups: [...all.slice(0, max), { id: 'others', value, refunded, prev, share: total ? (value / total) * 100 : 0, change: change(value, prev) }], total, count: all.length }
+  const members = rest.map((g) => g.id)
+  return { groups: [...all.slice(0, max), { id: 'others', value, refunded, prev, share: total ? (value / total) * 100 : 0, change: change(value, prev), members }], total, count: all.length }
+}
+
+/** What the members (top-level categories) spent, net of refunds, in each
+ * month starting on the given dates (issue #184): from a categories report
+ * by month; a month where they came out even or ahead counts 0. */
+export function monthlySpent(rows: CategoryRow[], members: (string | null)[], starts: string[]): number[] {
+  const tops = rows.filter((r) => r.parent_id === null && members.includes(r.category_id))
+  return starts.map((start) =>
+    tops.reduce((sum, r) => {
+      const net = r.buckets.find((b) => b.start === start)?.net ?? 0
+      return sum + (net < 0 ? -net : 0)
+    }, 0),
+  )
 }
