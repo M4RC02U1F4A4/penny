@@ -7,6 +7,11 @@ can do it too.
 
 ![Penny's Panoramica page, with invented data](docs/images/panoramica.png)
 
+<p>
+  <img src="docs/images/resoconti.png" width="70%" alt="The cash flow report, with invented data">
+  <img src="docs/images/telefono.png" width="24%" alt="The Panoramica on a phone, dark theme, with invented data">
+</p>
+
 ## What it does
 
 - **Accounts**: current accounts, cards, cash and savings, plus investments
