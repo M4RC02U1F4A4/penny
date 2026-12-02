@@ -5,9 +5,11 @@ share one installation, each with completely separate data. Everything the
 web app does goes through a documented HTTP API, so a script with a token
 can do it too.
 
+![The Panoramica page on a computer, with invented data](docs/images/panoramica.png)
+
 <p>
-  <img src="docs/images/panoramica.png" width="49%" alt="The Panoramica page on a computer, with invented data">
   <img src="docs/images/resoconti.png" width="49%" alt="The cash flow report on a computer, with invented data">
+  <img src="docs/images/investimenti.png" width="49%" alt="Investimenti on a computer, with invented data">
 </p>
 <p>
   <img src="docs/images/telefono-panoramica.png" width="24%" alt="The Panoramica on a phone, dark theme, with invented data">
