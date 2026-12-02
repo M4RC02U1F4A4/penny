@@ -35,8 +35,8 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   fill?: boolean
   /** Dates to mark with a dot (valuations). */
   marks?: string[]
-  /** The «Profondità» line (issue #184): a soft glow under it, a deeper
-   * area and the last point marked with a halo. */
+  /** The «Profondità» line (issue #184, softened in #187): a faint glow
+   * under it, a deeper area and the last point marked with a halo. */
   glow?: boolean
 }) {
   const id = useId()
@@ -78,12 +78,12 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
           aria-label={hidden ? undefined : `${formatCents(points[0]!.value)} → ${formatCents(last.value)}`}>
           <defs>
             <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={areaColor ?? color} stopOpacity={glow ? '.5' : '.18'} />
+              <stop offset="0" stopColor={areaColor ?? color} stopOpacity={glow ? '.32' : '.18'} />
               <stop offset="1" stopColor={areaColor ?? color} stopOpacity="0" />
             </linearGradient>
             {glow && (
               <filter id={`${id}-glow`} x="-5%" y="-50%" width="110%" height="200%">
-                <feGaussianBlur stdDeviation="5" />
+                <feGaussianBlur stdDeviation="4" />
               </filter>
             )}
           </defs>
@@ -93,8 +93,8 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
             ))}
           </g>
           {fill && <path d={area_} fill={`url(#${id})`} />}
-          {glow && <path d={path} fill="none" stroke={areaColor ?? color} strokeWidth="7" opacity=".7" filter={`url(#${id}-glow)`} />}
-          <path d={path} fill="none" stroke={color} strokeWidth={glow ? 2.5 : 2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {glow && <path d={path} fill="none" stroke={areaColor ?? color} strokeWidth="5" opacity=".35" filter={`url(#${id}-glow)`} />}
+          <path d={path} fill="none" stroke={color} strokeWidth={glow ? 2.25 : 2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
         {glow && <i className="linechart-end" style={{ left: `${(x(points.length - 1) / W) * 100}%`, top: y(last.value), background: color }} aria-hidden />}
         {marks && (

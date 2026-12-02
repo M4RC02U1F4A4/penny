@@ -30,7 +30,7 @@
 /* «Profondità» (issue #184): the line's last point with a halo, and the
    split into Liquidità and Investimenti beside the headline. */
 .linechart-plot { position: relative; min-width: 0; }
-.linechart-end { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 6px color-mix(in srgb, var(--violet) 35%, transparent); pointer-events: none; }
+.linechart-end { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--violet) 22%, transparent); pointer-events: none; }
 .nw-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
 .nw-split { width: 230px; }
 .nw-split-bar { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
