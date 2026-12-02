@@ -219,6 +219,20 @@ func (a *api) deleteTransaction(w http.ResponseWriter, r *http.Request, c *Calle
 	return nil
 }
 
+// centsParam reads an amount in cents, zero or more; nil when absent.
+func centsParam(r *http.Request, name string, fs *[]FieldError) *int64 {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		*fs = append(*fs, field(name, "invalid"))
+		return nil
+	}
+	return &n
+}
+
 // pageParams reads limit and cursor.
 func pageParams(r *http.Request) (int, string, []FieldError) {
 	q := r.URL.Query()
@@ -254,6 +268,19 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller
 	f := store.TransactionFilter{
 		AccountID: q.Get("account"), CategoryID: q.Get("category"), MerchantID: q.Get("merchant"),
 		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")), EventID: q.Get("event"),
+	}
+	f.AmountMin = centsParam(r, "amount_min", &fs)
+	f.AmountMax = centsParam(r, "amount_max", &fs)
+	f.Origin, f.Only = q.Get("origin"), q.Get("only")
+	switch f.Origin {
+	case "", store.OriginRecurring, store.OriginManual:
+	default:
+		fs = append(fs, field("origin", "invalid"))
+	}
+	switch f.Only {
+	case "", store.OnlyCashback, store.OnlyRefunds:
+	default:
+		fs = append(fs, field("only", "invalid"))
 	}
 	f.From = dateParam(r, "from", &fs)
 	f.To = dateParam(r, "to", &fs)

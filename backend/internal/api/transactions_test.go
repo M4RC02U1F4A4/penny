@@ -375,3 +375,53 @@ func TestListByMerchantAndTransfers(t *testing.T) {
 		t.Fatalf("kind=transfer on the to account: %+v", p.Items)
 	}
 }
+
+// Issue #181: no merchant, the amount without sign, the origin, and only
+// cashbacks or refunds.
+func TestMoreFilters(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	spesa := alice.category("Spesa", "")
+	stipendio := alice.category("Stipendio", "")
+	cashback := alice.systemCategory("cashback")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-04", "amount": -6258, "category_id": spesa.ID, "merchant": "Supermercato"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-05", "amount": -1240, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-06", "amount": 1000, "category_id": spesa.ID, "description": "Reso"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-27", "amount": 286000, "category_id": stipendio.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-28", "amount": 150, "category_id": cashback.ID})
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "description": "Telefono", "start_date": "2026-09-05"})
+	alice.must(http.MethodPost, "/recurring/"+s.ID+"/occurrences", map[string]any{"due_date": "2026-10-05"}, http.StatusCreated, nil)
+
+	cases := map[string][]int64{
+		"merchant=none":                   {-1199, -1240, 1000, 286000, 150},
+		"amount_min=1000&amount_max=7000": {-6258, -1240, 1000, -1199},
+		"amount_min=100000":               {286000},
+		"amount_max=200":                  {150},
+		"origin=recurring":                {-1199},
+		"origin=manual":                   {-6258, -1240, 1000, 286000, 150},
+		"only=cashback":                   {150},
+		"only=refunds":                    {1000},
+		"only=refunds&amount_min=5000":    {},
+		"kind=expense&origin=manual":      {-6258, -1240},
+	}
+	for q, want := range cases {
+		p := alice.list(q)
+		got := map[int64]int{}
+		for _, tx := range p.Items {
+			got[tx.Amount]++
+		}
+		ok := len(p.Items) == len(want) && p.Totals.Count == len(want)
+		for _, a := range want {
+			if got[a] != 1 {
+				ok = false
+			}
+		}
+		if !ok {
+			t.Errorf("%s: got %v (count %d), want %v", q, got, p.Totals.Count, want)
+		}
+	}
+	for _, q := range []string{"origin=other", "only=gifts", "amount_min=abc", "amount_max=-5"} {
+		alice.wantProblem(http.MethodGet, "/transactions?"+q, nil, http.StatusUnprocessableEntity, codeValidationFailed)
+	}
+}

@@ -814,13 +814,17 @@ paths:
       parameters:
         - { name: account, in: query, schema: { type: string } }
         - { name: category, in: query, schema: { type: string }, description: "a category id (its subcategories included) or none (uncategorised transactions and cash-to-cash fees)" }
-        - { name: merchant, in: query, schema: { type: string } }
+        - { name: merchant, in: query, schema: { type: string }, description: "a merchant id; none: the transactions without one" }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: needs_review, in: query, schema: { type: boolean } }
         - { name: draft, in: query, schema: { type: boolean }, description: "true: the drafts only; false: everything but the drafts" }
         - { name: event, in: query, schema: { type: string }, description: "the transactions of an event" }
         - { name: cashback, in: query, schema: { type: boolean }, description: "true: the expenses that carry a cashback (the newest one gives the percentage and account used last on its account); false: those that do not" }
+        - { name: amount_min, in: query, schema: { type: integer, minimum: 0 }, description: "cents; the amount without its sign is at least this" }
+        - { name: amount_max, in: query, schema: { type: integer, minimum: 0 }, description: "cents; the amount without its sign is at most this" }
+        - { name: origin, in: query, schema: { type: string, enum: [recurring, manual] }, description: "posted by a recurring series, or by hand" }
+        - { name: only, in: query, schema: { type: string, enum: [cashback, refunds] }, description: "cashback: linked to an expense or in the Cashback system category; refunds: an income in a category that also has expenses, not a cashback" }
         - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
         - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note" }
         - { $ref: "#/components/parameters/limit" }
@@ -1513,7 +1517,11 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [expenses, income], default: expenses } }
         - { name: account, in: query, schema: { type: string }, description: only this account's movements }
         - { name: category, in: query, schema: { type: string }, description: "this category and its subcategories; none: the uncategorised" }
-        - { name: merchant, in: query, schema: { type: string } }
+        - { name: merchant, in: query, schema: { type: string }, description: "a merchant id; none: the movements without one" }
+        - { name: event, in: query, schema: { type: string } }
+        - { name: amount_min, in: query, schema: { type: integer, minimum: 0 }, description: "cents, on the amount without its sign" }
+        - { name: amount_max, in: query, schema: { type: integer, minimum: 0 }, description: "cents, on the amount without its sign" }
+        - { name: origin, in: query, schema: { type: string, enum: [recurring, manual] } }
       responses:
         "200":
           description: The analysis

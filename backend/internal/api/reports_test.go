@@ -155,6 +155,11 @@ func TestMovementsReport(t *testing.T) {
 	if r.Total != 5258 || len(r.Merchants) != 1 {
 		t.Fatalf("merchant and category %+v", r)
 	}
+	alice.must(http.MethodGet, "/reports/movements?from=2026-11-01&to=2026-11-30&merchant=none&amount_min=3000&origin=manual", nil, http.StatusOK, &r)
+	if r.Total != 3500 {
+		t.Fatalf("no merchant, over 30 €, by hand %+v", r)
+	}
+	alice.wantProblem(http.MethodGet, "/reports/movements?origin=x", nil, http.StatusUnprocessableEntity, "validation_failed")
 	alice.wantProblem(http.MethodGet, "/reports/movements?kind=transfers", nil, http.StatusUnprocessableEntity, "validation_failed")
 	alice.wantProblem(http.MethodGet, "/reports/movements?from=2026-11-30&to=2026-11-01", nil, http.StatusUnprocessableEntity, "validation_failed")
 

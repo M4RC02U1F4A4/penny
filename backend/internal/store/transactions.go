@@ -640,7 +640,34 @@ type TransactionFilter struct {
 	Cashback *bool
 	// EventID selects the transactions of an event.
 	EventID string
+	// AmountMin and AmountMax bound the amount without its sign (issue
+	// #181), in cents.
+	AmountMin, AmountMax *int64
+	// Origin is "recurring" (posted by a series) or "manual".
+	Origin string
+	// Only is "cashback" (linked to an expense or in the Cashback system
+	// category) or "refunds" (an income in a category that also has
+	// expenses, not a cashback).
+	Only string
 }
+
+// Filter values of Origin and Only.
+const (
+	OriginRecurring = "recurring"
+	OriginManual    = "manual"
+	OnlyCashback    = "cashback"
+	OnlyRefunds     = "refunds"
+)
+
+// fromSeries is true for a transaction posted by an occurrence, or a leg
+// of a transfer posted by one.
+const fromSeries = `EXISTS (SELECT 1 FROM occurrences o WHERE o.user_id = t.user_id
+	AND (o.transaction_id = t.id OR (t.transfer_id IS NOT NULL AND o.transfer_id = t.transfer_id)))`
+
+// isCashback is true for a cashback: linked to its expense, or typed by
+// hand in the Cashback system category.
+const isCashback = `(t.cashback_of IS NOT NULL OR t.category_id IN
+	(SELECT id FROM categories WHERE user_id = t.user_id AND system_key = 'cashback'))`
 
 // Totals sums a whole filter, not one page. Income and expenses are what
 // the reports count (see counted), drafts left out; Count has them.
@@ -696,8 +723,31 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 		p := arg(f.CategoryID)
 		conds = append(conds, "(t.category_id = "+p+" OR t.category_id IN (SELECT id FROM categories WHERE user_id = $1 AND parent_id = "+p+"))")
 	}
-	if f.MerchantID != "" {
+	switch f.MerchantID {
+	case "":
+	case "none":
+		conds = append(conds, "t.merchant_id IS NULL")
+	default:
 		conds = append(conds, "t.merchant_id = "+arg(f.MerchantID))
+	}
+	if f.AmountMin != nil {
+		conds = append(conds, "ABS(t.amount) >= "+arg(*f.AmountMin))
+	}
+	if f.AmountMax != nil {
+		conds = append(conds, "ABS(t.amount) <= "+arg(*f.AmountMax))
+	}
+	switch f.Origin {
+	case OriginRecurring:
+		conds = append(conds, fromSeries)
+	case OriginManual:
+		conds = append(conds, "NOT "+fromSeries)
+	}
+	switch f.Only {
+	case OnlyCashback:
+		conds = append(conds, isCashback)
+	case OnlyRefunds:
+		conds = append(conds, counted+` AND t.amount > 0 AND NOT `+isCashback+` AND EXISTS (SELECT 1 FROM transactions r
+			WHERE r.user_id = t.user_id AND r.category_id = t.category_id AND r.amount < 0 AND r.draft = 0)`)
 	}
 	if f.EventID != "" {
 		conds = append(conds, "t.event_id = "+arg(f.EventID))

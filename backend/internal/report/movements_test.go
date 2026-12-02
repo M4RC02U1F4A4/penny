@@ -133,3 +133,28 @@ func TestMovementsYear(t *testing.T) {
 		t.Fatalf("days %d months %+v", len(r.Days), r.Months)
 	}
 }
+
+// Issue #181: the analysis follows no merchant, event, amount and origin.
+func TestMovementsMoreFilters(t *testing.T) {
+	b := shoppingMonth()
+	b.Transactions[1].EventID = s("cena") // Pizzeria, 35,00
+	b.Transactions[2].Recurring = true    // Accessori, 369,00
+	min, max := int64(3000), int64(7000)
+	cases := []struct {
+		f    MovementFilter
+		want int64
+	}{
+		{MovementFilter{Merchant: "none"}, 1240},
+		{MovementFilter{Event: "cena"}, 3500},
+		{MovementFilter{AmountMin: &min, AmountMax: &max}, 6258 + 3500},
+		{MovementFilter{AmountMin: &min}, 6258 + 3500 + 36900},
+		{MovementFilter{Origin: "recurring"}, 36900},
+		{MovementFilter{Origin: "manual"}, 6258 + 3500 + 1240 - 1000},
+	}
+	for _, c := range cases {
+		c.f.Kind = "expenses"
+		if r := Movements(b.Data, nov26, c.f); r.Total != c.want {
+			t.Errorf("%+v: %d, want %d", c.f, r.Total, c.want)
+		}
+	}
+}

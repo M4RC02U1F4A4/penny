@@ -12,6 +12,27 @@ import (
 type MovementFilter struct {
 	Kind                        string
 	Account, Category, Merchant string
+	// Event, the amount without sign and the origin ("recurring" or
+	// "manual") narrow it like the list (issue #181); Merchant "none" is
+	// the movements without one.
+	Event                string
+	AmountMin, AmountMax *int64
+	Origin               string
+}
+
+func (f MovementFilter) keeps(tx Txn) bool {
+	switch {
+	case f.Account != "" && tx.AccountID != f.Account,
+		f.Merchant == "none" && tx.MerchantID != nil,
+		f.Merchant != "" && f.Merchant != "none" && (tx.MerchantID == nil || *tx.MerchantID != f.Merchant),
+		f.Event != "" && (tx.EventID == nil || *tx.EventID != f.Event),
+		f.AmountMin != nil && abs(tx.Amount) < *f.AmountMin,
+		f.AmountMax != nil && abs(tx.Amount) > *f.AmountMax,
+		f.Origin == "recurring" && !tx.Recurring,
+		f.Origin == "manual" && tx.Recurring:
+		return false
+	}
+	return true
 }
 
 // DayTotal is the total of one day.
@@ -101,10 +122,7 @@ func Movements(d Data, p Period, f MovementFilter) MovementReport {
 	var txs []Txn
 	nets := map[Leaf]int64{}
 	for _, tx := range d.Transactions {
-		if !p.has(tx.Date) || !counts(tx) ||
-			(f.Account != "" && tx.AccountID != f.Account) ||
-			(f.Merchant != "" && (tx.MerchantID == nil || *tx.MerchantID != f.Merchant)) ||
-			!inCategory(tx.CategoryID) {
+		if !p.has(tx.Date) || !counts(tx) || !f.keeps(tx) || !inCategory(tx.CategoryID) {
 			continue
 		}
 		txs = append(txs, tx)

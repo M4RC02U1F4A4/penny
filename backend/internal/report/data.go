@@ -33,12 +33,14 @@ type Txn struct {
 	ID          string
 	MerchantID  *string
 	Description string
-	AccountID   string
-	Date        civil.Date
-	Amount      int64
-	CategoryID  *string
-	TransferID  *string
-	Leg         string
+	// EventID is the budget event the transaction is in, if any.
+	EventID    *string
+	AccountID  string
+	Date       civil.Date
+	Amount     int64
+	CategoryID *string
+	TransferID *string
+	Leg        string
 	// CapitalFlow is money paid into or taken out of an investment from
 	// outside Penny (see paidIn).
 	CapitalFlow bool

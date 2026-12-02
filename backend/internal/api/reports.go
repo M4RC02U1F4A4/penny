@@ -6,6 +6,7 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
 // maxReportDays bounds a report's range (about 50 years).
@@ -86,7 +87,19 @@ func (a *api) reportMovements(w http.ResponseWriter, r *http.Request, c *Caller)
 		return err
 	}
 	q := r.URL.Query()
-	f := report.MovementFilter{Kind: q.Get("kind"), Account: q.Get("account"), Category: q.Get("category"), Merchant: q.Get("merchant")}
+	f := report.MovementFilter{Kind: q.Get("kind"), Account: q.Get("account"), Category: q.Get("category"), Merchant: q.Get("merchant"),
+		Event: q.Get("event"), Origin: q.Get("origin")}
+	var fs []FieldError
+	f.AmountMin = centsParam(r, "amount_min", &fs)
+	f.AmountMax = centsParam(r, "amount_max", &fs)
+	switch f.Origin {
+	case "", store.OriginRecurring, store.OriginManual:
+	default:
+		fs = append(fs, field("origin", "invalid"))
+	}
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
 	switch f.Kind {
 	case "":
 		f.Kind = "expenses"
