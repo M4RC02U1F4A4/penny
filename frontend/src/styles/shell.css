@@ -5,6 +5,12 @@
   width: 284px; flex: none; display: flex; flex-direction: column;
   margin: 12px 0 12px 12px; border-radius: 24px; padding: 16px 10px 10px; gap: 1px;
   background: var(--side); color: var(--side-s); overflow: hidden;
+  /* Depth («Profondità», issue #184): lighter at the top, a faint glow of
+     the accent colour in the corner, a light top edge, a deep shadow. */
+  background-image:
+    radial-gradient(300px 240px at 0 0, color-mix(in srgb, var(--violet) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -20px rgba(21, 21, 28, 0.55);
 }
 /* Only the accounts scroll: the sections above and the profile at the
    foot always stay in view (issue #172). */
@@ -27,7 +33,8 @@
 .nav a .k { margin-left: auto; font-size: 12px; color: var(--t); font-weight: 500; }
 .sidebar .nav a { color: var(--side-s); }
 .sidebar .nav a:hover { background: var(--side-hover); color: var(--side-p); }
-.sidebar .nav a.active { background: var(--side-on); color: var(--side-p); }
+.sidebar .nav a.active { position: relative; background: linear-gradient(90deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); color: var(--side-p); }
+.sidebar .nav a.active::before { content: ''; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--lav); }
 .sidebar .nav a .k { color: var(--side-t); font-size: 11.5px; font-weight: 600; }
 /* A count that asks for attention: a pill. */
 .sidebar .nav a .k.badge { background: var(--lav); color: #15151c; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
@@ -72,6 +79,8 @@
 .search-input::placeholder { color: var(--t); }
 .search kbd { margin-left: auto; font-family: inherit; font-size: 11px; border-radius: 6px; padding: 1px 6px; background: var(--inset); color: var(--s); }
 .top .btn { box-shadow: none; }
+.top .btn.dark { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px -8px color-mix(in srgb, var(--p) 60%, transparent); }
+.top .btn.new-tx { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px var(--violet); }
 
 .content { flex: 1; display: flex; min-height: 0; position: relative; }
 /* The side panel opens over the page, which keeps its layout under it

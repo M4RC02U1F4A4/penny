@@ -14,7 +14,13 @@ html {
 html, body { overscroll-behavior: none; }
 body {
   font-family: var(--font);
-  background: var(--surface);
+  /* Two faint glows of the accent colour on the ground («Profondità»,
+     issue #184). */
+  background:
+    radial-gradient(900px 520px at 85% -8%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 60%),
+    radial-gradient(700px 500px at 30% 110%, color-mix(in srgb, var(--violet) 6%, transparent), transparent 60%),
+    var(--surface);
+  background-attachment: fixed;
   color: var(--p);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -41,8 +47,18 @@ a { color: inherit; text-decoration: none; }
 }
 .btn:hover { background: color-mix(in srgb, var(--inset) 60%, var(--container)); }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn.dark { background: var(--p); color: var(--on-dark); box-shadow: none; }
+/* The dark button with a light top edge, and the main action in the
+   accent colour («Profondità», issue #184). */
+.btn.dark {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p) 84%, var(--surface)), var(--p)); color: var(--on-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px -8px color-mix(in srgb, var(--p) 60%, transparent);
+}
 .btn.dark:hover { background: color-mix(in srgb, var(--p) 86%, var(--surface)); }
+.btn.new-tx {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 80%, white), var(--violet)); color: var(--on-violet);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px var(--violet);
+}
+.btn.new-tx:hover { background: var(--violet); }
 .btn.lav { background: var(--lav); color: #15151c; box-shadow: none; }
 .btn.red { background: var(--red); color: #fff; box-shadow: none; }
 .btn.danger { color: var(--red); }
