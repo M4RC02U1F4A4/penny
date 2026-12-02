@@ -16,7 +16,7 @@ export function loadTheme(): Theme {
 // The phone's status bar takes the page's background, the --surface of
 // styles/tokens.css. index.html has one theme-color per system scheme; a
 // chosen theme gives both the same colour.
-const BAR = { light: '#f7f7f7', dark: '#101012' }
+const BAR = { light: '#f1f0f5', dark: '#0d0d12' }
 
 export function applyTheme(t: Theme): void {
   if (t === 'system') delete document.documentElement.dataset.theme

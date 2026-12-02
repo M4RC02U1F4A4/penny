@@ -127,3 +127,28 @@
   --ink-mix: 55%;
   color-scheme: dark;
 }
+
+/* Accent colours (canvas frame 55, issue #176): lib/accent.ts sets
+   data-accent on the root; violet, the default, is the root without it.
+   The same rules also apply to any element carrying data-accent, so each
+   swatch in Impostazioni › Aspetto shows its own colours. The light values
+   of --lav and --lav-ink hold in dark too; the strong colour, the link
+   colour and the dark hero's tint have their own dark values, with one
+   more selector so they win over the theme blocks above. */
+[data-accent='violet'] { --lav: #cfc8ff; --lav-ink: #3f3a6b; --violet: #6b5bff; --blue: #6b5bff; }
+:root[data-accent='blue'], [data-accent='blue'] { --lav: #c7dcff; --lav-ink: #1c3566; --violet: #2f6bff; --blue: #2f6bff; }
+:root[data-accent='teal'], [data-accent='teal'] { --lav: #bfe8e6; --lav-ink: #0e3b3c; --violet: #0e8a8c; --blue: #0e8a8c; }
+:root[data-accent='pink'], [data-accent='pink'] { --lav: #f6cde0; --lav-ink: #5a1f3a; --violet: #d04c86; --blue: #d04c86; }
+:root[data-accent='graphite'], [data-accent='graphite'] { --lav: #dedde6; --lav-ink: #2a2934; --violet: #4b4a5c; --blue: #4b4a5c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-accent='violet'], :root:not([data-theme='light']) [data-accent='violet'] { --violet: #8b7dff; --blue: #9a8eff; --hero: #221f33; }
+  :root:not([data-theme='light'])[data-accent='blue'], :root:not([data-theme='light']) [data-accent='blue'] { --violet: #5b8cff; --blue: #7fa6ff; --hero: #1b2438; }
+  :root:not([data-theme='light'])[data-accent='teal'], :root:not([data-theme='light']) [data-accent='teal'] { --violet: #2bb3b5; --blue: #4fc9ca; --hero: #16292b; }
+  :root:not([data-theme='light'])[data-accent='pink'], :root:not([data-theme='light']) [data-accent='pink'] { --violet: #e26a9f; --blue: #ec8ab5; --hero: #2e1c26; }
+  :root:not([data-theme='light'])[data-accent='graphite'], :root:not([data-theme='light']) [data-accent='graphite'] { --violet: #9897ab; --blue: #b1b0c2; --hero: #232229; }
+}
+:root[data-theme='dark'][data-accent='violet'], :root[data-theme='dark'] [data-accent='violet'] { --violet: #8b7dff; --blue: #9a8eff; --hero: #221f33; }
+:root[data-theme='dark'][data-accent='blue'], :root[data-theme='dark'] [data-accent='blue'] { --violet: #5b8cff; --blue: #7fa6ff; --hero: #1b2438; }
+:root[data-theme='dark'][data-accent='teal'], :root[data-theme='dark'] [data-accent='teal'] { --violet: #2bb3b5; --blue: #4fc9ca; --hero: #16292b; }
+:root[data-theme='dark'][data-accent='pink'], :root[data-theme='dark'] [data-accent='pink'] { --violet: #e26a9f; --blue: #ec8ab5; --hero: #2e1c26; }
+:root[data-theme='dark'][data-accent='graphite'], :root[data-theme='dark'] [data-accent='graphite'] { --violet: #9897ab; --blue: #b1b0c2; --hero: #232229; }

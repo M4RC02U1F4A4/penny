@@ -40,8 +40,8 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           // The light --surface (styles/tokens.css): the splash screen and
           // the bar before the page sets its own theme-color.
-          theme_color: '#f7f7f7',
-          background_color: '#f7f7f7',
+          theme_color: '#f1f0f5',
+          background_color: '#f1f0f5',
           icons: [
             { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
             { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },

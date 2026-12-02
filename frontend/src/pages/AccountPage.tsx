@@ -337,7 +337,7 @@ export function AccountPage() {
               <ChartRangePicker value={range} onChange={setRange} now={now} first={account.opening_date} />
             </div>
           </div>
-          <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} height={120} color="#ffffff" areaColor="#cfc8ff"
+          <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} height={120} color="#ffffff" areaColor="var(--lav)"
             fill={!invest} marks={invest ? (account.last_valuation_date ? [account.last_valuation_date] : []) : undefined} />
         </div>
         <div className="card acc-details">

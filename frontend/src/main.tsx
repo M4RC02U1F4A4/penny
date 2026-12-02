@@ -10,10 +10,12 @@ import './styles/shell.css'
 import { App } from './App'
 import { ApiError } from './api/client'
 import { applyPrivate, hideWhenAway, loadPrivate } from './lib/privacy'
+import { applyAccent, loadAccent } from './lib/accent'
 import { applyTheme, loadTheme } from './lib/theme'
 import { registerUpdates } from './lib/updates'
 
 applyTheme(loadTheme())
+applyAccent(loadAccent())
 applyPrivate(loadPrivate())
 hideWhenAway()
 registerUpdates()

@@ -33,7 +33,7 @@ function ValueOverTime({ account, from, to }: { account?: Account; from: string;
       {q.isError ? (
         <LoadError error={q.error} />
       ) : (
-        <LineChart points={points} labels={axisLabels(from, to)} axis={{ from, to }} height={170} color="#ffffff" areaColor="#cfc8ff"
+        <LineChart points={points} labels={axisLabels(from, to)} axis={{ from, to }} height={170} color="#ffffff" areaColor="var(--lav)"
           marks={account ? (last ? [last] : []) : undefined} />
       )}
     </div>

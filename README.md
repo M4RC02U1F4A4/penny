@@ -17,6 +17,8 @@ the product: anything the web interface does, a script with a token can do.
 - The interface in Italian, English, French, Spanish or German, chosen by
   each user and saved on the account (the browser's language until then);
   dates and amounts follow it.
+- Light and dark themes and an accent colour (violet, blue, teal, pink or
+  graphite), each a choice of the browser.
 - Push notifications on the phone or computer, never with an amount: a
   recurring payment waiting to be confirmed, a budget over its amount or
   above its pace. The server sends them itself (Web Push, its VAPID key

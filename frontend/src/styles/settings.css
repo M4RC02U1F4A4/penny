@@ -51,9 +51,9 @@ code.hint { font-size: 12px; background: var(--inset); padding: 2px 6px; border-
 .theme-text { flex: 1; font-size: 13px; }
 .theme-text small { display: block; color: var(--s); font-size: 12px; }
 .theme-swatch { width: 58px; height: 36px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
-.theme-swatch.light { background: #f7f7f7; }
-.theme-swatch.dark { background: #111; }
-.theme-swatch.system { background: linear-gradient(90deg, #f7f7f7 50%, #111 50%); }
+.theme-swatch.light { background: #f1f0f5; }
+.theme-swatch.dark { background: #0d0d12; }
+.theme-swatch.system { background: linear-gradient(90deg, #f1f0f5 50%, #0d0d12 50%); }
 .blue-text { color: var(--blue) !important; }
 
 /* Frame 27: a tick box with its explanation under the label. */
@@ -79,3 +79,11 @@ code.hint { font-size: 12px; background: var(--inset); padding: 2px 6px; border-
   .notif-dev { flex-wrap: wrap; }
   .notif-dev .btn.dark { flex-basis: 100%; justify-content: center; }
 }
+/* Frame 55: five swatches, each the accent's strong colour ringed by its
+   lilac (styles/tokens.css gives each label its accent's values). */
+.accents { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.accent-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer; min-width: 0; }
+.accent-opt.on { background: var(--container); box-shadow: 0 0 0 2px var(--p); }
+.accent-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.accent-opt:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.accent-dot { width: 30px; height: 30px; border-radius: 50%; background: var(--violet); box-shadow: inset 0 0 0 7px var(--lav); }

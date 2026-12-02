@@ -480,8 +480,10 @@ Pages, all in the one sidebar (frames 1–6):
 - **Impostazioni**: Profilo, Utenti (admin only), Accesso alle API,
   Importa ed esporta, Aspetto. Nothing else.
 
-Interface text is Italian. Light and dark themes. It must work on a
-phone; the phone layout is not drawn yet (see "Still to design").
+Interface text is Italian. Light and dark themes, and an accent colour
+(violet, blue, teal, pink, graphite; canvas frame 55), both kept by the
+browser. It must work on a phone; the phone layout is not drawn yet (see
+"Still to design").
 
 ## Configuration
 

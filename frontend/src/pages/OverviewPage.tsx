@@ -62,7 +62,7 @@ function NetWorthCard() {
       {chart.isError || headline.isError ? (
         <LoadError error={chart.error ?? headline.error} />
       ) : (
-        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="#cfc8ff" />
+        <LineChart points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="var(--lav)" />
       )}
     </div>
   )

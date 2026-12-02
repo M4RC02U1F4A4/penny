@@ -14,6 +14,7 @@ import { daysBetween, formatDayMonth, today } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { showError } from '../lib/notice'
 import { currentSubscription, deviceLabel, disablePush, enablePush, pushSupported } from '../lib/push'
+import { ACCENTS, loadAccent, saveAccent, type Accent } from '../lib/accent'
 import { loadTheme, saveTheme, type Theme } from '../lib/theme'
 import { Page } from './panels'
 import '../styles/settings.css'
@@ -650,26 +651,45 @@ function DataSection() {
 
 function AppearanceSection() {
   const [theme, setTheme] = useState<Theme>(loadTheme())
+  const [accent, setAccent] = useState<Accent>(loadAccent())
   const pick = (t: Theme) => {
     setTheme(t)
     saveTheme(t)
   }
+  const pickAccent = (a: Accent) => {
+    setAccent(a)
+    saveAccent(a)
+  }
   return (
-    <Card title={ui.settings.appearanceTitle}>
-      <div className="set-body themes">
-        {(['light', 'dark', 'system'] as const).map((t) => (
-          <label key={t} className={`theme-opt ${theme === t ? 'on' : ''}`}>
-            <input type="radio" name="theme" checked={theme === t} onChange={() => pick(t)} />
-            <span className="theme-text">
-              {ui.settings.themes[t]}
-              {t === 'system' && <small>{ui.settings.systemHelp}</small>}
-            </span>
-            <span className={`theme-swatch ${t}`} />
-          </label>
-        ))}
-        <span className="faint small">{ui.settings.browserOnly}</span>
-      </div>
-    </Card>
+    <>
+      <Card title={ui.settings.appearanceTitle}>
+        <div className="set-body themes">
+          {(['light', 'dark', 'system'] as const).map((t) => (
+            <label key={t} className={`theme-opt ${theme === t ? 'on' : ''}`}>
+              <input type="radio" name="theme" checked={theme === t} onChange={() => pick(t)} />
+              <span className="theme-text">
+                {ui.settings.themes[t]}
+                {t === 'system' && <small>{ui.settings.systemHelp}</small>}
+              </span>
+              <span className={`theme-swatch ${t}`} />
+            </label>
+          ))}
+          <span className="faint small">{ui.settings.browserOnly}</span>
+        </div>
+      </Card>
+      {/* Frame 55: the swatch shows the accent's strong colour on its lilac. */}
+      <Card title={ui.settings.accentTitle} help={ui.settings.accentHelp}>
+        <div className="set-body accents">
+          {ACCENTS.map((a) => (
+            <label key={a} className={`accent-opt ${accent === a ? 'on' : ''}`} data-accent={a}>
+              <input type="radio" name="accent" checked={accent === a} onChange={() => pickAccent(a)} />
+              <span className="accent-dot" />
+              {ui.settings.accents[a]}
+            </label>
+          ))}
+        </div>
+      </Card>
+    </>
   )
 }
 
