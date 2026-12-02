@@ -113,8 +113,13 @@
   .tx.acc-tx, .acc-card .tx.acc-tx { grid-template-columns: 40px minmax(0, 1fr) auto; }
 
   .rep-table-card { overflow-x: auto; }
-  .rc-confirm { grid-template-columns: 32px 1fr; }
-  .rc-confirm .input, .rc-confirm .btn { grid-column: span 1; }
+  /* Icon and title on the first row, then amount and date, then Skip and
+     Confirm, each pair in equal halves. The title shares the first row's
+     two cells and leaves room for the icon. */
+  .rc-confirm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rc-confirm > .ic { grid-area: 1 / 1; }
+  .rc-confirm .rc-main { grid-area: 1 / 1 / 2 / -1; padding-left: 42px; }
+  .rc-confirm .btn { justify-content: center; }
   .set-nav { flex-direction: row; overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
   .set-nav button { flex: none; }
   .set-nav p, .set-nav .k { display: none; }
