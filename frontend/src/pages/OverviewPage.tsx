@@ -14,7 +14,7 @@ import { SearchBox } from '../components/Shell'
 import { Page, useCustomPanel } from './panels'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
-import { Ring, SparkBars, SparkLine } from '../components/charts/Spark'
+import { SparkBars, SparkLine } from '../components/charts/Spark'
 import { byDay, lastSixMonths, splitNetWorth } from '../lib/overview'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
@@ -146,15 +146,15 @@ function MonthCard() {
         {vs(s?.expenses, prev?.expenses)}
         <SparkLine values={months.map((m) => m.summary.expenses)} color="var(--red)" width={96} height={30} />
       </div>
+      {/* What went to the investment accounts (issue #188): transfers in
+          minus out, fees and capital flows, as Resoconti counts it. */}
       <div className="mtile ink aside">
         <div className="mtile-hd">
-          <span>{ui.overview.putAside}</span>
-          <span className={`v num ${s && s.put_aside < 0 ? 'down' : ''}`}>{formatMaybe(s?.put_aside)}</span>
+          <span>{ui.reports.invested}</span>
+          <span className={`v num ${s && s.invested < 0 ? 'down' : ''}`}>{formatMaybe(s?.invested)}</span>
         </div>
-        <span className="vs">
-          {formatBP(s?.put_aside_bp).replace(',0%', '%')} {s && s.income > 0 ? ui.overview.ofIncome : ''}
-        </span>
-        <Ring bp={s?.put_aside_bp ?? null} label={s?.put_aside_bp == null ? '—' : `${Math.round(Math.max(0, s.put_aside_bp) / 100)}%`} />
+        {vs(s?.invested, prev?.invested)}
+        <SparkBars values={months.map((m) => m.summary.invested)} color="var(--lav)" width={84} height={30} />
       </div>
     </div>
   )

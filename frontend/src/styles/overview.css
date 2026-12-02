@@ -49,7 +49,6 @@
 .mtile-hd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--s); }
 .mtile .v { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.04em; color: var(--p); white-space: nowrap; }
 .mtile .spark { position: absolute; right: 16px; bottom: 14px; }
-.mtile .ring { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); color: var(--hero-p); }
 .mtile .vs { padding-right: 96px; }
 .mtile .track { height: 6px; margin-top: 0; background: var(--inset); }
 .mtile .track i { background: var(--violet); }

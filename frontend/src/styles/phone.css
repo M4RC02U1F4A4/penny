@@ -110,6 +110,8 @@
   .nw-split { width: 100%; }
   .mtile .vs { padding-right: 0; }
   .mtile .spark { position: static; margin-top: 8px; align-self: flex-end; }
+  .month .mtile.aside .spark { position: absolute; margin: 0; }
+  .month .mtile.aside .vs { padding-right: 96px; }
   /* The ring and its sums side by side (issue #184). */
   .exp-side { flex-direction: row; align-items: center; }
   .exp-side .donut, .exp-side .donut svg { width: 140px !important; height: 140px !important; margin: 0; flex: none; }

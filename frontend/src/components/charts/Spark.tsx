@@ -46,29 +46,3 @@ export function SparkBars({ values, color, width = 96, height = 40 }: { values: 
     </svg>
   )
 }
-
-/** A ring filled to a share in basis points (0–10000), the percent in the
- * middle. */
-export function Ring({ bp, size = 52, label }: { bp: number | null; size?: number; label: string }) {
-  const id = useId()
-  const r = 21
-  const c = 2 * Math.PI * r
-  const share = Math.min(Math.max(bp ?? 0, 0), 10000) / 10000
-  return (
-    <svg className="ring" width={size} height={size} viewBox="0 0 52 52" aria-hidden>
-      <defs>
-        <linearGradient id={id}>
-          <stop offset="0" stopColor="var(--lav)" />
-          <stop offset="1" stopColor="var(--violet)" />
-        </linearGradient>
-      </defs>
-      <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="6" />
-      {share > 0 && (
-        <circle cx="26" cy="26" r={r} fill="none" stroke={`url(#${id})`} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${share * c} ${c}`} transform="rotate(-90 26 26)" />
-      )}
-      <text x="26" y="30" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="currentColor">
-        {label}
-      </text>
-    </svg>
-  )
-}
