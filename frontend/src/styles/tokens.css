@@ -33,6 +33,10 @@
   --over-track: #f8d3ca;
   --sh: 0 1px 2px rgba(21, 21, 28, 0.05), 0 4px 12px rgba(21, 21, 28, 0.04), 0 16px 40px -12px rgba(21, 21, 28, 0.1);
   --on-violet: #ffffff;
+  /* The phone bar (issue #185): the cards' white with a thin ring. */
+  --nav-bg: #ffffff;
+  --nav-ring: rgba(21, 21, 28, 0.06);
+  --nav-drop: rgba(21, 21, 28, 0.25);
   /* A fine noise for the dark blocks («Profondità», issue #184): an inline
      SVG, since the page loads nothing from outside. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -84,6 +88,9 @@
     --over-track: rgba(255, 122, 99, 0.25);
     --sh: 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 40px -16px rgba(0, 0, 0, 0.7);
     --on-violet: #15151c;
+    --nav-bg: #1f1f27;
+    --nav-ring: rgba(255, 255, 255, 0.08);
+    --nav-drop: rgba(0, 0, 0, 0.8);
     --sh-field: inset 0 0 0 1px #2e2e38;
     --sh-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --on-dark: #15151c;
@@ -125,6 +132,9 @@
   --over-track: rgba(255, 122, 99, 0.25);
   --sh: 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 40px -16px rgba(0, 0, 0, 0.7);
   --on-violet: #15151c;
+  --nav-bg: #1f1f27;
+  --nav-ring: rgba(255, 255, 255, 0.08);
+  --nav-drop: rgba(0, 0, 0, 0.8);
   --sh-field: inset 0 0 0 1px #2e2e38;
   --sh-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --on-dark: #15151c;
