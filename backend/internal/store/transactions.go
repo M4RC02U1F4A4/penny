@@ -47,10 +47,13 @@ type Transaction struct {
 	// CashbackBP and CashbackAccountID are the cashback of an expense
 	// (issue #110), CashbackTransactionID the transaction the server keeps
 	// for it; CashbackOf, on that transaction, is its expense.
-	CashbackBP            *int    `json:"cashback_bp"`
-	CashbackAccountID     *string `json:"cashback_account_id"`
-	CashbackTransactionID *string `json:"cashback_transaction_id"`
-	CashbackOf            *string `json:"cashback_of"`
+	CashbackBP        *int    `json:"cashback_bp"`
+	CashbackAccountID *string `json:"cashback_account_id"`
+	// CashbackDate is the day the cashback comes in when it is not the
+	// expense's own (issue #186).
+	CashbackDate          *civil.Date `json:"cashback_date"`
+	CashbackTransactionID *string     `json:"cashback_transaction_id"`
+	CashbackOf            *string     `json:"cashback_of"`
 	// EventID is the event the transaction was put in (issue #136).
 	EventID *string `json:"event_id"`
 	// SplitID makes the transaction a part of a split (issue #140).
@@ -89,22 +92,24 @@ type TransactionInput struct {
 	// CashbackBP with CashbackAccountID gives the expense a cashback.
 	CashbackBP        *int
 	CashbackAccountID *string
+	// CashbackDate is the day the cashback comes in; nil for the expense's.
+	CashbackDate *civil.Date
 	// EventID puts the transaction in an event.
 	EventID *string
 }
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
-	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.cashback_bp, t.cashback_account_id,
+	t.note, t.needs_review, t.external_id, t.capital_flow, t.fee_cost_account_id, t.cashback_bp, t.cashback_account_id, t.cashback_date,
 	(SELECT cb.id FROM transactions cb WHERE cb.cashback_of = t.id), t.cashback_of, t.event_id, t.split_id, t.transfer_id, t.leg, t.created_at, t.updated_at, t.draft
 	FROM transactions t LEFT JOIN merchants m ON m.id = t.merchant_id`
 
 func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
-	var acc, cat, mer, merName, ext, cost, cbAccount, cbTx, cbOf, ev, sp, tr, leg sql.NullString
+	var acc, cat, mer, merName, ext, cost, cbAccount, cbDate, cbTx, cbOf, ev, sp, tr, leg sql.NullString
 	var cbBP sql.NullInt64
 	var review, capital, draft int
 	err := row.Scan(&t.ID, &acc, &t.Date, &t.Amount, &t.Description, &cat, &mer, &merName,
-		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbTx, &cbOf, &ev, &sp, &tr, &leg, &t.CreatedAt, &t.UpdatedAt, &draft)
+		&t.Note, &review, &ext, &capital, &cost, &cbBP, &cbAccount, &cbDate, &cbTx, &cbOf, &ev, &sp, &tr, &leg, &t.CreatedAt, &t.UpdatedAt, &draft)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
@@ -119,6 +124,13 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 		t.CashbackBP = &bp
 	}
 	t.CashbackAccountID, t.CashbackTransactionID, t.CashbackOf, t.EventID, t.SplitID = strPtr(cbAccount), strPtr(cbTx), strPtr(cbOf), strPtr(ev), strPtr(sp)
+	if cbDate.Valid {
+		d, err := civil.Parse(cbDate.String)
+		if err != nil {
+			return Transaction{}, err
+		}
+		t.CashbackDate = &d
+	}
 	switch {
 	case t.TransferID != nil:
 		t.Kind = KindTransfer
@@ -280,8 +292,11 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 		if err := checkCashback(ctx, tx, userID, in.AccountID, in.Amount, in.CashbackAccountID); err != nil {
 			return "", err
 		}
+		if err := checkCashbackDate(in.Date, in.CashbackDate); err != nil {
+			return "", err
+		}
 	} else {
-		in.CashbackAccountID = nil
+		in.CashbackAccountID, in.CashbackDate = nil, nil
 	}
 	if in.EventID != nil {
 		if err := checkEvent(ctx, tx, userID, *in.EventID, in.AccountID, in.FeeCostAccountID, in.CategoryID); err != nil {
@@ -314,10 +329,10 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	id := NewID()
 	now := s.stamp()
 	_, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, merchant_id,
-		note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, event_id, draft, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)`,
+		note, needs_review, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_date, event_id, draft, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19)`,
 		id, userID, account, in.Date, in.Amount, in.Description, in.CategoryID, merchant, in.Note, b2i(review), in.ExternalID,
-		b2i(in.CapitalFlow), in.FeeCostAccountID, in.CashbackBP, in.CashbackAccountID, in.EventID, b2i(in.Draft), now)
+		b2i(in.CapitalFlow), in.FeeCostAccountID, in.CashbackBP, in.CashbackAccountID, in.CashbackDate, in.EventID, b2i(in.Draft), now)
 	if err != nil {
 		return "", duplicateExternal(err, "transactions")
 	}
@@ -443,6 +458,10 @@ type TransactionPatch struct {
 	CashbackBP         *int
 	CashbackAccountSet bool
 	CashbackAccountID  *string
+	// CashbackDateSet with a nil CashbackDate gives the cashback the
+	// expense's date again.
+	CashbackDateSet bool
+	CashbackDate    *civil.Date
 	// EventSet with a nil EventID takes the transaction out of its event.
 	EventSet bool
 	EventID  *string
@@ -565,9 +584,14 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if p.CashbackAccountSet {
 			cur.CashbackAccountID = p.CashbackAccountID
 		}
+		if p.CashbackDateSet {
+			cur.CashbackDate = p.CashbackDate
+		}
 		if cur.CashbackBP == nil {
-			cur.CashbackAccountID = nil
+			cur.CashbackAccountID, cur.CashbackDate = nil, nil
 		} else if err := checkCashback(ctx, tx, userID, *cur.AccountID, cur.Amount, cur.CashbackAccountID); err != nil {
+			return err
+		} else if err := checkCashbackDate(cur.Date, cur.CashbackDate); err != nil {
 			return err
 		}
 		if cur.CapitalFlow && (p.CapitalFlow != nil || p.AccountSet) {
@@ -582,9 +606,9 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, description = $4, category_id = $5,
 			merchant_id = $6, note = $7, needs_review = $8, external_id = $9, capital_flow = $10, fee_cost_account_id = $11, cashback_bp = $12,
-			cashback_account_id = $13, event_id = $14, draft = $15, updated_at = $16 WHERE id = $17 AND user_id = $18`,
+			cashback_account_id = $13, cashback_date = $14, event_id = $15, draft = $16, updated_at = $17 WHERE id = $18 AND user_id = $19`,
 			cur.AccountID, cur.Date, cur.Amount, cur.Description, cur.CategoryID, cur.MerchantID, cur.Note, b2i(cur.NeedsReview),
-			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, cur.CashbackBP, cur.CashbackAccountID, cur.EventID, b2i(cur.Draft), s.stamp(), id, userID)
+			cur.ExternalID, b2i(cur.CapitalFlow), cur.FeeCostAccountID, cur.CashbackBP, cur.CashbackAccountID, cur.CashbackDate, cur.EventID, b2i(cur.Draft), s.stamp(), id, userID)
 		if err != nil {
 			return duplicateExternal(err, "transactions")
 		}

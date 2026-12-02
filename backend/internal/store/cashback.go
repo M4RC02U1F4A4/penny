@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
@@ -12,9 +13,10 @@ import (
 // basis points, and the account the cashback goes to; the server keeps one
 // linked transaction for it, like the legs of a transfer: amount = |expense|
 // × percentage rounded down to the cent, as banks credit it (issue #116;
-// none when it rounds to 0), the
-// expense's date, category Cashback, a capital flow when the account is an
-// investment. It changes and goes with its expense and is read-only alone.
+// none when it rounds to 0), the expense's date or the day it comes in
+// (cashback_date, issue #186), category Cashback, a capital flow when the
+// account is an investment. It changes and goes with its expense and is
+// read-only alone.
 
 // cashbackDescription is the description of a linked cashback: fixed data
 // of the product, like the names of the system categories.
@@ -75,16 +77,28 @@ func (s *Store) syncCashback(ctx context.Context, tx *sql.Tx, userID, id string)
 		return err
 	}
 	capital := b2i(dest.Kind == ledger.Investment)
+	date := t.Date
+	if t.CashbackDate != nil {
+		date = *t.CashbackDate
+	}
 	now := s.stamp()
 	if t.CashbackTransactionID == nil {
 		_, err = tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, description, category_id, needs_review,
 			capital_flow, cashback_of, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, $10, $10)`,
-			NewID(), userID, dest.ID, t.Date, amount, cashbackDescription, cat, capital, id, now)
+			NewID(), userID, dest.ID, date, amount, cashbackDescription, cat, capital, id, now)
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, category_id = $4, capital_flow = $5,
-		updated_at = $6 WHERE id = $7 AND user_id = $8`, dest.ID, t.Date, amount, cat, capital, now, *t.CashbackTransactionID, userID)
+		updated_at = $6 WHERE id = $7 AND user_id = $8`, dest.ID, date, amount, cat, capital, now, *t.CashbackTransactionID, userID)
 	return err
+}
+
+// checkCashbackDate: a cashback comes in on its expense's day or later.
+func checkCashbackDate(expense civil.Date, cashback *civil.Date) error {
+	if cashback != nil && *cashback < expense {
+		return invalid("cashback_date", "cashback_before_expense", "a cashback cannot come in before its expense")
+	}
+	return nil
 }
 
 // cashbackOf is the expense a transaction is the cashback of, or "".

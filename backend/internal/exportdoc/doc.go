@@ -111,6 +111,9 @@ type Transaction struct {
 	// Left out when null.
 	CashbackBP         *int    `json:"cashback_bp,omitempty"`
 	CashbackAccountKey *string `json:"cashback_account_key,omitempty"`
+	// CashbackDate is the day the cashback comes in, when not the
+	// expense's (issue #186); left out when null.
+	CashbackDate *civil.Date `json:"cashback_date,omitempty"`
 	// EventKey puts the transaction in an event; left out when null.
 	EventKey *string `json:"event_key,omitempty"`
 	// Draft is left out when false, like CapitalFlow.

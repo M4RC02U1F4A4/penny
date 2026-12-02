@@ -115,7 +115,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				Date: t.Date, Amount: t.Amount, Description: t.Description, CategoryKey: categories.of(t.CategoryID),
 				MerchantKey: merchants.of(t.MerchantID), Note: t.Note, NeedsReview: t.NeedsReview, ExternalID: t.ExternalID,
 				CapitalFlow: t.CapitalFlow, FeeCostAccountKey: accounts.of(t.FeeCostAccountID),
-				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID), EventKey: events.of(t.EventID)})
+				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID), CashbackDate: t.CashbackDate, EventKey: events.of(t.EventID)})
 		}
 
 		trs, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
@@ -357,7 +357,7 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			newID, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: account, Draft: t.Draft, Date: t.Date, Amount: t.Amount,
 				Description: t.Description, CategoryID: opt("c", t.CategoryKey), MerchantID: opt("m", t.MerchantKey), Note: t.Note,
 				NeedsReview: &review, ExternalID: t.ExternalID, CapitalFlow: t.CapitalFlow, FeeCostAccountID: opt("a", t.FeeCostAccountKey),
-				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey), EventID: opt("e", t.EventKey)})
+				CashbackBP: t.CashbackBP, CashbackAccountID: opt("a", t.CashbackAccountKey), CashbackDate: t.CashbackDate, EventID: opt("e", t.EventKey)})
 			if err := wrap("transactions", i, err); err != nil {
 				return err
 			}

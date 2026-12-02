@@ -26,22 +26,23 @@ func checkText(name, v string, max int) []FieldError {
 
 // transactionBody is a new transaction or a PATCH of one.
 type transactionBody struct {
-	AccountID   optional[string] `json:"account_id"`
-	Date        *civil.Date      `json:"date"`
-	Amount      *int64           `json:"amount"`
-	Description *string          `json:"description"`
-	CategoryID  optional[string] `json:"category_id"`
-	MerchantID  optional[string] `json:"merchant_id"`
-	Merchant    *string          `json:"merchant"`
-	Note        *string          `json:"note"`
-	NeedsReview *bool            `json:"needs_review"`
-	Draft       *bool            `json:"draft"`
-	ExternalID  optional[string] `json:"external_id"`
-	CapitalFlow *bool            `json:"capital_flow"`
-	FeeCost     optional[string] `json:"fee_cost_account_id"`
-	CashbackBP  optional[int]    `json:"cashback_bp"`
-	CashbackTo  optional[string] `json:"cashback_account_id"`
-	EventID     optional[string] `json:"event_id"`
+	AccountID   optional[string]     `json:"account_id"`
+	Date        *civil.Date          `json:"date"`
+	Amount      *int64               `json:"amount"`
+	Description *string              `json:"description"`
+	CategoryID  optional[string]     `json:"category_id"`
+	MerchantID  optional[string]     `json:"merchant_id"`
+	Merchant    *string              `json:"merchant"`
+	Note        *string              `json:"note"`
+	NeedsReview *bool                `json:"needs_review"`
+	Draft       *bool                `json:"draft"`
+	ExternalID  optional[string]     `json:"external_id"`
+	CapitalFlow *bool                `json:"capital_flow"`
+	FeeCost     optional[string]     `json:"fee_cost_account_id"`
+	CashbackBP  optional[int]        `json:"cashback_bp"`
+	CashbackTo  optional[string]     `json:"cashback_account_id"`
+	CashbackOn  optional[civil.Date] `json:"cashback_date"`
+	EventID     optional[string]     `json:"event_id"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -102,7 +103,7 @@ func (b *transactionBody) input() store.TransactionInput {
 		CategoryID: b.CategoryID.Value, MerchantID: b.MerchantID.Value, MerchantName: b.Merchant,
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
-		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value, EventID: b.EventID.Value,
+		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value, CashbackDate: b.CashbackOn.Value, EventID: b.EventID.Value,
 	}
 	if b.AccountID.Value != nil {
 		in.AccountID = *b.AccountID.Value
@@ -202,6 +203,7 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		Note: b.Note, NeedsReview: b.NeedsReview, Draft: b.Draft, ExternalSet: b.ExternalID.Set, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
 		CashbackSet: b.CashbackBP.Set, CashbackBP: b.CashbackBP.Value, CashbackAccountSet: b.CashbackTo.Set, CashbackAccountID: b.CashbackTo.Value,
+		CashbackDateSet: b.CashbackOn.Set, CashbackDate: b.CashbackOn.Value,
 		EventSet: b.EventID.Set, EventID: b.EventID.Value,
 	})
 	if err != nil {

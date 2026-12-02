@@ -71,6 +71,58 @@ func TestCashbackLinkedToItsExpense(t *testing.T) {
 	}
 }
 
+// A cashback can come in later than its expense (issue #186): with
+// cashback_date it takes that day, without it the expense's.
+func TestCashbackDate(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	carta := alice.account("Carta di credito", "cash", "credit_card", 0)
+	conto := alice.account("Conto corrente", "cash", "current", 0)
+
+	spesa := alice.transaction(map[string]any{"account_id": carta.ID, "date": "2026-11-10", "amount": -10000, "description": "Supermercato",
+		"cashback_bp": 100, "cashback_account_id": conto.ID, "cashback_date": "2026-12-05"})
+	if spesa.CashbackDate == nil || spesa.CashbackDate.String() != "2026-12-05" {
+		t.Fatalf("expense %+v", spesa)
+	}
+	cb := alice.tx(*spesa.CashbackTransactionID)
+	if cb.Date.String() != "2026-12-05" || cb.Amount != 100 {
+		t.Fatalf("cashback %+v", cb)
+	}
+	// It counts on the day it comes in.
+	var sum struct{ Summary report.Summary }
+	alice.must(http.MethodGet, "/reports/summary?from=2026-11-01&to=2026-11-30", nil, http.StatusOK, &sum)
+	if sum.Summary.Income != 0 {
+		t.Fatalf("november %+v", sum.Summary)
+	}
+	alice.must(http.MethodGet, "/reports/summary?from=2026-12-01&to=2026-12-31", nil, http.StatusOK, &sum)
+	if sum.Summary.Income != 100 {
+		t.Fatalf("december %+v", sum.Summary)
+	}
+
+	// Moving the expense keeps the cashback's own day.
+	alice.must(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"date": "2026-11-12"}, http.StatusOK, nil)
+	if cb = alice.tx(cb.ID); cb.Date.String() != "2026-12-05" {
+		t.Fatalf("after moving %+v", cb)
+	}
+	// Not before the expense, on either side.
+	alice.wantProblem(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"cashback_date": "2026-11-11"}, http.StatusUnprocessableEntity, "cashback_before_expense")
+	alice.wantProblem(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"date": "2026-12-06"}, http.StatusUnprocessableEntity, "cashback_before_expense")
+	alice.wantProblem(http.MethodPost, "/transactions", map[string]any{"account_id": carta.ID, "date": "2026-11-10", "amount": -500,
+		"cashback_bp": 100, "cashback_account_id": conto.ID, "cashback_date": "2026-11-09"}, http.StatusUnprocessableEntity, "cashback_before_expense")
+
+	// Emptied, it goes back to the expense's day.
+	alice.must(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"cashback_date": nil}, http.StatusOK, nil)
+	if cb = alice.tx(cb.ID); cb.Date.String() != "2026-11-12" {
+		t.Fatalf("emptied %+v", cb)
+	}
+	// Taken off with the cashback.
+	alice.must(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"cashback_date": "2026-12-01"}, http.StatusOK, nil)
+	alice.must(http.MethodPatch, "/transactions/"+spesa.ID, map[string]any{"cashback_bp": nil}, http.StatusOK, nil)
+	if got := alice.tx(spesa.ID); got.CashbackDate != nil {
+		t.Fatalf("taken off %+v", got)
+	}
+}
+
 func TestCashbackRules(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
@@ -113,9 +165,11 @@ func TestCashbackRoundTrip(t *testing.T) {
 	alice := ts.register("alice")
 	carta := alice.account("Carta di credito", "cash", "credit_card", 0)
 	fondo := alice.account("Fondo pensione", "investment", "pension", 0)
-	alice.transaction(map[string]any{"account_id": carta.ID, "date": "2026-11-25", "amount": -6258, "cashback_bp": 100, "cashback_account_id": fondo.ID})
+	alice.transaction(map[string]any{"account_id": carta.ID, "date": "2026-11-25", "amount": -6258, "cashback_bp": 100, "cashback_account_id": fondo.ID,
+		"cashback_date": "2026-12-03"})
 	doc := exportOf(t, alice)
-	if len(doc.Transactions) != 1 || *doc.Transactions[0].CashbackBP != 100 || doc.Transactions[0].CashbackAccountKey == nil {
+	if len(doc.Transactions) != 1 || *doc.Transactions[0].CashbackBP != 100 || doc.Transactions[0].CashbackAccountKey == nil ||
+		doc.Transactions[0].CashbackDate == nil || doc.Transactions[0].CashbackDate.String() != "2026-12-03" {
 		t.Fatalf("%+v", doc.Transactions)
 	}
 	bob := ts.register("bob")
@@ -124,7 +178,7 @@ func TestCashbackRoundTrip(t *testing.T) {
 	_ = json.Unmarshal(b, &asMap)
 	asMap["format"], asMap["version"] = "penny", 1
 	bob.must(http.MethodPost, "/import", asMap, http.StatusOK, nil)
-	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND cashback_of IS NOT NULL AND amount = 62 AND capital_flow = 1`, bob.user.ID); n != 1 {
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND cashback_of IS NOT NULL AND amount = 62 AND capital_flow = 1 AND date = '2026-12-03'`, bob.user.ID); n != 1 {
 		t.Fatalf("linked cashback %d", n)
 	}
 	again := exportOf(t, bob)

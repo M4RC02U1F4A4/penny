@@ -2009,7 +2009,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Transaction" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, draft: false, external_id: null, capital_flow: false, fee_cost_account_id: null, cashback_bp: null, cashback_account_id: null, cashback_transaction_id: null, cashback_of: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000030, account_id: 0193a8e2-7c00-7000-8000-000000000002, date: "2026-11-30", amount: -3850, description: Cena con amici, category_id: 0193a8e2-7c00-7000-8000-000000000011, merchant_id: 0193a8e2-7c00-7000-8000-000000000021, merchant_name: Pizzeria Il Forno, note: "", needs_review: false, draft: false, external_id: null, capital_flow: false, fee_cost_account_id: null, cashback_bp: null, cashback_account_id: null, cashback_date: null, cashback_transaction_id: null, cashback_of: null, transfer_id: null, leg: null, kind: expense, created_at: "2026-11-30T19:00:00Z", updated_at: "2026-11-30T19:00:00Z" }
     Transfer:
       description: A transfer
       content:
@@ -2086,6 +2086,7 @@ components:
             - cashback_not_expense
             - cashback_account_required
             - cashback_read_only
+            - cashback_before_expense
             - valuation_date_taken
             - category_depth_exceeded
             - system_category_locked
@@ -2306,7 +2307,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, draft, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, draft, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_date, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
       properties:
         id: { type: string }
         account_id: { type: [string, "null"], description: "null only on a draft not given an account yet" }
@@ -2328,9 +2329,10 @@ components:
           description: "the investment whose management cost this transaction of a cash account is: not an expense, part of investment_fees and of that account's fees; the category is then Spese di gestione"
         cashback_bp: { type: [integer, "null"], description: "the cashback of this expense, in basis points (150 = 1,5 %)" }
         cashback_account_id: { type: [string, "null"], description: "the account the cashback of this expense goes to" }
+        cashback_date: { type: [string, "null"], format: date, description: "the day the cashback of this expense comes in; null when it is the expense's own" }
         cashback_transaction_id:
           type: [string, "null"]
-          description: "the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), same date, category Cashback, on cashback_account_id, a capital flow when that is an investment"
+          description: "the transaction the server keeps for the cashback: |amount| × cashback_bp ÷ 10000, rounded down to the cent as banks credit it (none when it rounds to 0), the expense's date or cashback_date, category Cashback, on cashback_account_id, a capital flow when that is an investment"
         cashback_of: { type: [string, "null"], description: "on a cashback kept by the server, its expense; such a transaction is read-only (cashback_read_only) and changes, moves and goes with its expense" }
         event_id: { type: [string, "null"], description: "the event the transaction was put in (issue #136)" }
         split_id: { type: [string, "null"], description: "the split this transaction is a part of; such a part is read-only (split_part_read_only) and changes through its split" }
@@ -2370,6 +2372,7 @@ components:
           maximum: 10000
           description: "a cashback on this expense, in basis points, with cashback_account_id (cashback_account_required otherwise). Only on an expense of a cash account (cashback_not_expense). Null takes it off, and its transaction with it"
         cashback_account_id: { type: [string, "null"], description: "the account the cashback goes to: any account of the user, the same one included" }
+        cashback_date: { type: [string, "null"], format: date, description: "the day the cashback comes in, when the bank credits it later than the expense: its transaction takes this date. Not before the expense's date, on either side of a change (cashback_before_expense). Null: the expense's date; it goes when the cashback is taken off" }
         event_id: { type: [string, "null"], description: "puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out" }
     Transfer:
       type: object
