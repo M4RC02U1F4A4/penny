@@ -1512,7 +1512,7 @@ paths:
         - { $ref: "#/components/parameters/to" }
         - { name: kind, in: query, schema: { type: string, enum: [expenses, income], default: expenses } }
         - { name: account, in: query, schema: { type: string }, description: only this account's movements }
-        - { name: category, in: query, schema: { type: string }, description: this category and its subcategories }
+        - { name: category, in: query, schema: { type: string }, description: "this category and its subcategories; none: the uncategorised" }
         - { name: merchant, in: query, schema: { type: string } }
       responses:
         "200":

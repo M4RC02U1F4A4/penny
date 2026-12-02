@@ -14,6 +14,9 @@ the product: anything the web interface does, a script with a token can do.
 - Recurring series that post themselves on their due date.
 - Reports: income and expenses by category, a cash flow Sankey diagram, net
   worth over time, investment return per year (Modified Dietz).
+- Movement analysis: a period's expenses or income by day, merchant,
+  weekday and size, and compared with another period and the 6-month
+  average, with the same filters as the list.
 - The interface in Italian, English, French, Spanish or German, chosen by
   each user and saved on the account (the browser's language until then);
   dates and amounts follow it.

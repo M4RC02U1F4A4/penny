@@ -14,6 +14,7 @@ import type {
   Category,
   CategoryInput,
   CategoryRow,
+  MovementReport,
   Merchant,
   NewUser,
   Occurrence,
@@ -149,6 +150,20 @@ export const useCategoryReport = (p: Period, by?: 'month' | 'year') =>
   useQuery({
     queryKey: ['reports', 'categories', p, by],
     queryFn: () => get<{ items: CategoryRow[] }>('/reports/categories' + qs({ ...p, by })).then((r) => r.items),
+  })
+
+/** The movements report of a period with the list's filters (issue #180). */
+export interface MovementFilter {
+  kind?: 'expenses' | 'income'
+  account?: string
+  category?: string
+  merchant?: string
+}
+export const useMovementReport = (p: Period, f: MovementFilter, enabled = true) =>
+  useQuery({
+    queryKey: ['reports', 'movements', p, f],
+    queryFn: () => get<MovementReport>('/reports/movements' + qs({ ...p, ...f })),
+    enabled,
   })
 
 export const useNetWorth = (p: Period, account?: string, enabled = true) =>

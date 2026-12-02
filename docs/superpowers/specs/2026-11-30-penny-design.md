@@ -466,7 +466,9 @@ Pages, all in the one sidebar (frames 1–6):
   occurrences, latest transactions.
 - **Movimenti**: grouped by day with filters; a transfer is one row
   (`Conto corrente → Portafoglio titoli`); editing opens a side panel. The
-  sidebar shows how many transactions need review.
+  sidebar shows how many transactions need review. A switch shows the
+  same filtered movements as Lista, Analisi or Confronta
+  (`2026-12-02-movement-analysis-design.md`).
 - **Ricorrenze**: series and their upcoming and pending occurrences.
 - **Resoconti**: tabs Flusso di cassa (Sankey), Per categoria, Andamento
   mensile, Patrimonio; period picker; CSV export of what is shown.

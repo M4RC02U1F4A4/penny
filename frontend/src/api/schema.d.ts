@@ -3219,6 +3219,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analysis of a period's expenses or income, by day, month, weekday, merchant, category and size
+         * @description The counted movements of the period that pass the filters, netted by category leaf like every report: a leaf whose net is negative is an expense, positive is income, and only the leaves of the asked kind count. Amounts are positive cents. Totals net refunds, so a day, merchant or category may go below zero; with no filter, total equals the summary's expenses (or income). count, largest, median and sizes look at single movements of that kind only.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description first day, the first of the current month by default */
+                    from?: components["parameters"]["from"];
+                    /** @description last day, the end of the current month by default */
+                    to?: components["parameters"]["to"];
+                    kind?: "expenses" | "income";
+                    /** @description only this account's movements */
+                    account?: string;
+                    /** @description this category and its subcategories; none: the uncategorised */
+                    category?: string;
+                    merchant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The analysis */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            from?: string;
+                            /** Format: date */
+                            to?: string;
+                            /** @enum {string} */
+                            kind?: "expenses" | "income";
+                            total?: number;
+                            /** @description single movements of the kind */
+                            count?: number;
+                            /** @description days with at least one such movement */
+                            active_days?: number;
+                            /** @description every day of the period */
+                            days?: {
+                                /** Format: date */
+                                date?: string;
+                                total?: number;
+                            }[];
+                            /** @description every month of the period, the first and last clipped to it */
+                            months?: {
+                                /** Format: date */
+                                start?: string;
+                                total?: number;
+                            }[];
+                            /** @description seven totals, Monday first */
+                            weekdays?: number[];
+                            /** @description largest first; merchant_id null gathers the movements without one */
+                            merchants?: {
+                                merchant_id?: string | null;
+                                total?: number;
+                                count?: number;
+                            }[];
+                            /** @description top categories, largest first; category_id null is the uncategorised */
+                            categories?: {
+                                category_id?: string | null;
+                                total?: number;
+                            }[];
+                            /** @description movements up to 500, 2000, 5000, 10000, 30000 cents, then over (up_to null) */
+                            sizes?: {
+                                up_to?: number | null;
+                                count?: number;
+                            }[];
+                            largest?: {
+                                transaction_id?: string;
+                                /** Format: date */
+                                date?: string;
+                                amount?: number;
+                                merchant_id?: string | null;
+                                description?: string;
+                            } | null;
+                            /** @description the typical movement: half are at or under it */
+                            median?: number | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/cashflow": {
         parameters: {
             query?: never;

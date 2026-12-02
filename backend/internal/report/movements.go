@@ -7,8 +7,8 @@ import (
 )
 
 // MovementFilter narrows the movements report: Kind is "expenses" or
-// "income"; Account, Category (with its subcategories) and Merchant are ids,
-// empty for all.
+// "income"; Account, Category (with its subcategories, or "none" for the
+// uncategorised, as in the list) and Merchant are ids, empty for all.
 type MovementFilter struct {
 	Kind                        string
 	Account, Category, Merchant string
@@ -90,8 +90,11 @@ func Movements(d Data, p Period, f MovementFilter) MovementReport {
 		sign = 1
 	}
 	inCategory := func(c *string) bool {
-		if f.Category == "" {
+		switch f.Category {
+		case "":
 			return true
+		case "none":
+			return c == nil
 		}
 		return c != nil && (*c == f.Category || t.parent[*c] == f.Category)
 	}

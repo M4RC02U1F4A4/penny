@@ -65,6 +65,25 @@ export interface Cashflow {
   links: SankeyLink[]
 }
 
+/** GET /reports/movements (issue #180): positive cents, totals net of
+ * refunds; count, largest, median and sizes count single movements. */
+export interface MovementReport {
+  from: string
+  to: string
+  kind: 'expenses' | 'income'
+  total: number
+  count: number
+  active_days: number
+  days: { date: string; total: number }[]
+  months: { start: string; total: number }[]
+  weekdays: number[]
+  merchants: { merchant_id: string | null; total: number; count: number }[]
+  categories: { category_id: string | null; total: number }[]
+  sizes: { up_to: number | null; count: number }[]
+  largest: { transaction_id: string; date: string; amount: number; merchant_id: string | null; description: string } | null
+  median: number | null
+}
+
 export interface CategoryRow {
   category_id: string | null
   parent_id: string | null

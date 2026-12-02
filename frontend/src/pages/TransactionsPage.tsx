@@ -16,6 +16,8 @@ import { useDebounced } from '../lib/useDebounced'
 import { usePopover } from '../lib/usePopover'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import { percentText } from './TransactionPanel'
+import { AnalysisView } from './movements/AnalysisView'
+import { CompareView } from './movements/CompareView'
 import '../styles/transactions.css'
 
 /** The account of a row, after a dot of its colour (D3, issue #171). */
@@ -338,7 +340,12 @@ export function TransactionsPage() {
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
   const filter: TransactionFilter = { ...range, account, category, kind, q: search, merchant, needs_review: review || undefined, draft: state === 'draft' || undefined }
-  const query = useTransactions(filter)
+  // Lista, Analisi or Confronta (issue #180), in the address so Back
+  // returns to it.
+  const view = params.get('view') === 'analysis' ? 'analysis' : params.get('view') === 'compare' ? 'compare' : ''
+  const query = useTransactions(filter, 50, view === '')
+  const analysisRange = ownRange ?? periodRange(period)
+  const analysisFilter = { kind: kind === 'income' ? ('income' as const) : ('expenses' as const), account, category, merchant }
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const panelOpen = useTransactionPanel()
@@ -388,11 +395,11 @@ export function TransactionsPage() {
       bodyClass="tx-body"
       phone={{
         period: <PeriodBar value={period} onChange={pickPeriod} />,
-        search: <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />,
+        search: view === '' ? <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} /> : undefined,
       }}
       actions={
         <>
-          <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />
+          {view === '' && <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />}
           <PeriodPicker value={period} onChange={pickPeriod} />
           <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
             <Plus />
@@ -402,6 +409,13 @@ export function TransactionsPage() {
       }
     >
       <div className="tx-filters">
+        <div className="seg tx-views" role="group">
+          {(['', 'analysis', 'compare'] as const).map((v) => (
+            <button type="button" key={v} aria-pressed={view === v} onClick={() => setParam('view', v, false)}>
+              {ui.analysis.views[v === '' ? 'list' : v]}
+            </button>
+          ))}
+        </div>
         <Chip
           label={ui.tx.account}
           value={account}
@@ -424,7 +438,7 @@ export function TransactionsPage() {
           onChange={setKind}
           options={[['', ui.tx.all], ['expense', ui.tx.kinds.expense], ['income', ui.tx.kinds.income], ['transfer', ui.tx.kinds.transfer]]}
         />
-        <Chip label={ui.tx.state} value={state} onChange={setState} options={[['', ui.tx.all], ['draft', ui.tx.drafts]]} />
+        {view === '' && <Chip label={ui.tx.state} value={state} onChange={setState} options={[['', ui.tx.all], ['draft', ui.tx.drafts]]} />}
         {ownRange && !merchant && !opened && (
           <button type="button" className="chip" onClick={() => dropRange(false)}>
             <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
@@ -440,19 +454,28 @@ export function TransactionsPage() {
             <span className="tag review">{ui.tx.toReview}</span> ✕
           </button>
         )}
-        {events.length > 0 && !selecting && (
+        {view === '' && events.length > 0 && !selecting && (
           <button type="button" className="chip d-only" onClick={() => setSelecting(true)}>
             <ListChecks /> {ui.events.select}
           </button>
         )}
-        {totals && (
+        {view === '' && totals && (
           <span className="tx-totals muted">
             {ui.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
             <span className={`num ${totals.expenses > 0 ? 'down' : ''}`}>{formatCents(-totals.expenses)}</span>
           </span>
         )}
       </div>
-      <div className="card tx-list">
+      {view !== '' && kind === 'transfer' && (
+        <div className="card">
+          <div className="empty">{ui.analysis.transfers}</div>
+        </div>
+      )}
+      {view === 'analysis' && kind !== 'transfer' && <AnalysisView from={analysisRange.from} to={analysisRange.to} filter={analysisFilter} />}
+      {view === 'compare' && kind !== 'transfer' && (
+        <CompareView from={analysisRange.from} to={analysisRange.to} filter={analysisFilter} period={ownRange ? null : period} />
+      )}
+      {view === '' && <div className="card tx-list">
         {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{ui.tx.none}</div>}
         {days.map((d) => (
           <section key={d.date} className="tx-day">
@@ -512,7 +535,7 @@ export function TransactionsPage() {
             {ui.actions.loadMore}
           </button>
         )}
-      </div>
+      </div>}
       {selecting && <SelectionBar picked={chosen} events={events} onDone={stopSelecting} />}
     </Page>
   )

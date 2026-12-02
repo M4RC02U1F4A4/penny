@@ -107,6 +107,9 @@ func TestMovementsFilters(t *testing.T) {
 	if r := Movements(b.Data, nov26, MovementFilter{Kind: "expenses", Category: "spesa"}); r.Total != 6258-1000 {
 		t.Fatalf("subcategory %d", r.Total)
 	}
+	if r := Movements(b.Data, nov26, MovementFilter{Kind: "expenses", Category: "none"}); r.Total != 1240 {
+		t.Fatalf("uncategorised %d", r.Total)
+	}
 	if r := Movements(b.Data, nov26, MovementFilter{Kind: "expenses", Merchant: "supermercato"}); r.Total != 5258 || r.Count != 1 {
 		t.Fatalf("merchant %+v", r)
 	}
