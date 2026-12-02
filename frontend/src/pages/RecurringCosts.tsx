@@ -44,7 +44,8 @@ export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
           <div className="muted small-l">{ui.recurring.costs.expenses}</div>
           <div className="big">{formatCents(k(r.expenses), { currency: true })}</div>
           <div className="muted small-l">
-            {perMonth ? ui.recurring.costs.inYear(formatCents(r.expenses)) : ui.recurring.costs.inMonth(formatCents(r.monthly))} · {ui.recurring.costs.active(r.count)}
+            <span className="num">{formatCents(perMonth ? r.expenses : r.monthly, { currency: true })}</span>{' '}
+            {perMonth ? ui.recurring.costs.inYear : ui.recurring.costs.inMonth} · {ui.recurring.costs.active(r.count)}
           </div>
           <div className="rc-costs-kv">
             <div><span className="muted">{ui.recurring.costs.income}</span><span className="num up">{formatCents(k(r.income), { sign: true })}</span></div>
