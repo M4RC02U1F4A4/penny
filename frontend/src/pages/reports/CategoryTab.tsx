@@ -116,7 +116,7 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
   // The expense cells of the top categories are shaded by size.
   const hottest = Math.max(0, ...t.expenses.filter((r) => !r.child).flatMap((r) => r.buckets.map(Math.abs)))
   const cell = (v: number, shade = false) => (
-    <td className={`num ${shade && v !== 0 ? 'heat' : ''}`} style={shade && v !== 0 ? ({ '--k': heat(v, hottest).toFixed(2) } as CSSProperties) : undefined}>
+    <td className={`num ${v < 0 ? 'down' : ''} ${shade && v !== 0 ? 'heat' : ''}`} style={shade && v !== 0 ? ({ '--k': heat(v, hottest).toFixed(2) } as CSSProperties) : undefined}>
       {v === 0 ? '—' : formatCents(v)}
     </td>
   )
@@ -140,17 +140,17 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
           {cols.map((_, i) => (
             <Fragment key={i}>{cell(r.buckets[i]!, shade && !r.child)}</Fragment>
           ))}
-          <td className="num strong total-col">{formatCents(r.total)}</td>
+          <td className={`num strong total-col ${r.total < 0 ? 'down' : ''}`}>{formatCents(r.total)}</td>
         </tr>
       ))}
       <tr className={`sum-row ${tone}`}>
         <td>{totalLabel}</td>
         {cols.map((_, i) => (
-          <td key={i} className="num">
+          <td key={i} className={`num ${totals[i]! < 0 ? 'down' : ''}`}>
             {formatCents(totals[i]!)}
           </td>
         ))}
-        <td className="num total-col">{formatCents(totals.reduce((a, b) => a + b, 0))}</td>
+        <td className={`num total-col ${totals.reduce((a, b) => a + b, 0) < 0 ? 'down' : ''}`}>{formatCents(totals.reduce((a, b) => a + b, 0))}</td>
       </tr>
     </>
   )
@@ -190,7 +190,7 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
                     {cols.map((_, i) => (
                       <Fragment key={i}>{cell(r.buckets[i]!)}</Fragment>
                     ))}
-                    <td className="num strong total-col">{formatCents(r.total)}</td>
+                    <td className={`num strong total-col ${r.total < 0 ? 'down' : ''}`}>{formatCents(r.total)}</td>
                   </tr>
                 ))}
               </>

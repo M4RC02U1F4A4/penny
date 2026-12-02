@@ -36,6 +36,9 @@
 .mtile.ink { background: var(--hero); }
 .mtile.ink .mtile-hd, .mtile.ink .vs { color: var(--hero-s); }
 .mtile.ink .v { color: var(--hero-p); }
+/* A negative total is red, like every expense (issue #178). */
+.mtile .v.down { color: var(--red); }
+.mtile.ink .v.down { color: #ff9c87; }
 .bar-hd { display: flex; justify-content: space-between; font-size: 13px; color: var(--s); }
 .strong { font-weight: 600; }
 .ink { color: var(--p); }
@@ -83,7 +86,5 @@ button.row { cursor: pointer; }
 .row .m b { display: block; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .m b .tag { margin-left: 6px; vertical-align: 1px; }
 .row .m small { color: var(--s); font-size: 12px; }
-/* Expenses in ink and income in green, like the D3 lists. */
-.row > .num.down { color: var(--p); }
 .hero .muted { color: var(--hero-s); }
 .hero .down { color: #ff9c87; }

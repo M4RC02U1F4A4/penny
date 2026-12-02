@@ -114,7 +114,7 @@ function MonthCard() {
       <div className="mtile">
         <div className="mtile-hd">
           <span>{ui.overview.expensesNet}</span>
-          <span className="v num">{formatMaybe(s && -s.expenses)}</span>
+          <span className={`v num ${s && s.expenses > 0 ? 'down' : ''}`}>{formatMaybe(s && -s.expenses)}</span>
         </div>
         <div className="track">
           <i style={{ width: `${((s?.expenses ?? 0) / max) * 100}%` }} />
@@ -124,7 +124,7 @@ function MonthCard() {
       <div className="mtile ink aside">
         <div className="mtile-hd">
           <span>{ui.overview.putAside}</span>
-          <span className="v num">{formatMaybe(s?.put_aside)}</span>
+          <span className={`v num ${s && s.put_aside < 0 ? 'down' : ''}`}>{formatMaybe(s?.put_aside)}</span>
         </div>
         <span className="vs">
           {formatBP(s?.put_aside_bp).replace(',0%', '%')} {s && s.income > 0 ? ui.overview.ofIncome : ''}

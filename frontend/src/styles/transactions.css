@@ -35,7 +35,6 @@
 .tx-acc { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-acc .acc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
 .tx-amt { text-align: right; font-weight: 700; font-size: 14px; }
-.tx-amt .num.down { color: var(--p); }
 /* A split under a filter: the whole payment under the parts shown (issue #147). */
 .tx-amt-of { display: block; font-size: 12px; font-weight: 400; color: var(--s); }
 .more { margin: 8px auto; display: flex; }
@@ -64,4 +63,3 @@
 .sel-menu button:hover { background: var(--inset); }
 .sel-menu small { margin-left: auto; font-size: 11.5px; }
 .sel-menu .ic { width: 22px; height: 22px; }
-.tx-day header .num.down { color: var(--p); }

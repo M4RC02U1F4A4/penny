@@ -321,7 +321,7 @@ export function CategoriesPage() {
           </span>
         </td>
         <td className="num">{countWithChildren(c, categories)}</td>
-        <td className={`num ${n && n > 0 ? 'up' : ''}`}>{n ? formatCents(n, { sign: n > 0 }) : '—'}</td>
+        <td className={`num ${n && n > 0 ? 'up' : n && n < 0 ? 'down' : ''}`}>{n ? formatCents(n, { sign: n > 0 }) : '—'}</td>
         <td className="muted">{lastUsed(lastOf(c), now)}</td>
       </tr>
     )

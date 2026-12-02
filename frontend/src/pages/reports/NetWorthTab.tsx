@@ -119,8 +119,8 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
                   {a.name}
                   {a.archived && <span className="tag">{ui.accountPage.archived}</span>}
                 </td>
-                {!todayOnly && <td className="num">{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>}
-                <td className="num">{formatCents(v!.end)}</td>
+                {!todayOnly && <td className={`num ${v!.start < 0 ? 'down' : ''}`}>{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>}
+                <td className={`num ${v!.end < 0 ? 'down' : ''}`}>{formatCents(v!.end)}</td>
                 {!todayOnly && <td className={`num ${a.archived ? '' : d >= 0 ? 'up' : 'down'}`}>{formatCents(d, { sign: true })}</td>}
               </tr>
             )
@@ -134,8 +134,8 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
           )}
           <tr className="sum-row">
             <td>{totalLabel}</td>
-            {!todayOnly && <td className="num">{formatCents(start)}</td>}
-            <td className="num">{formatCents(end)}</td>
+            {!todayOnly && <td className={`num ${start < 0 ? 'down' : ''}`}>{formatCents(start)}</td>}
+            <td className={`num ${end < 0 ? 'down' : ''}`}>{formatCents(end)}</td>
             {!todayOnly && <td className={`num ${end - start >= 0 ? 'up' : 'down'}`}>{formatCents(end - start, { sign: true })}</td>}
           </tr>
         </tbody>

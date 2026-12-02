@@ -111,11 +111,11 @@ export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (()
     <tr className={cls}>
       <td>{label}</td>
       {months.map((m) => (
-        <td key={m.start} className="num">
+        <td key={m.start} className={`num ${f(m) < 0 ? 'down' : ''}`}>
           {formatCents(f(m))}
         </td>
       ))}
-      <td className="num total-col">{formatCents(total)}</td>
+      <td className={`num total-col ${total < 0 ? 'down' : ''}`}>{formatCents(total)}</td>
     </tr>
   )
   return (
