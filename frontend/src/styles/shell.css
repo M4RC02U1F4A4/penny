@@ -127,6 +127,8 @@
 .confirm-hd h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .confirm-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: var(--red); }
 .confirm-ic svg { width: 16px; height: 16px; }
+/* Archiving and disabling can be undone (issue #182): a calm icon. */
+.confirm-ic.calm { background: var(--inset); color: var(--p); }
 .confirm-body { padding: 4px 20px 18px 64px; color: var(--s); line-height: 1.5; font-size: 14px; }
 .confirm .modal-ft { border-top: 1px solid var(--line); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

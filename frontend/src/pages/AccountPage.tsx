@@ -211,6 +211,12 @@ export function AccountPage() {
   const [checking, setChecking] = useState(false)
   const openTx = useTransactionPanel()
   const update = useWrite(writes.updateAccount)
+  const ask = useConfirm()
+  // Archiving asks first (issue #182); restoring does not.
+  const toggleArchive = async (a: Account) => {
+    if (!a.archived && !(await ask({ title: ui.confirm.archiveAccount(a.name), body: ui.confirm.archiveAccountBody, action: ui.accountPage.archive, icon: 'archive' }))) return
+    update.mutate({ id: a.id, archived: !a.archived })
+  }
 
   if (accountsQ.isError)
     return (
@@ -259,7 +265,7 @@ export function AccountPage() {
         more: [
           ...(invest ? [] : [{ label: ui.accountPage.check, onClick: () => setChecking(!checking) }]),
           { label: ui.accountPage.edit, onClick: () => setDialog('edit') },
-          { label: account.archived ? ui.accountPage.unarchive : ui.accountPage.archive, onClick: () => update.mutate({ id: account.id, archived: !account.archived }) },
+          { label: account.archived ? ui.accountPage.unarchive : ui.accountPage.archive, onClick: () => void toggleArchive(account) },
         ],
         primary: invest
           ? { label: ui.investments.updateValue, onClick: () => setDialog('value') }
@@ -277,7 +283,7 @@ export function AccountPage() {
               {ui.accountPage.check}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => update.mutate({ id: account.id, archived: !account.archived })}>
+          <button type="button" className="btn" onClick={() => void toggleArchive(account)}>
             {account.archived ? <ArchiveRestore /> : <Archive />}
             {account.archived ? ui.accountPage.unarchive : ui.accountPage.archive}
           </button>

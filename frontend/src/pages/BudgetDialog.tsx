@@ -94,7 +94,10 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
                   <Trash2 />
                   {ui.actions.delete}
                 </button>
-                <button type="button" className="btn" onClick={() => archive(!budget.archived)}>
+                <button type="button" className="btn" onClick={async () =>
+                  (budget.archived || (await ask({ title: ui.confirm.archiveBudget(name), body: ui.confirm.archiveBudgetBody, action: ui.budget.archive, icon: 'archive' }))) &&
+                  archive(!budget.archived)
+                }>
                   {budget.archived ? <ArchiveRestore /> : <Archive />}
                   {budget.archived ? ui.budget.reactivate : ui.budget.archive}
                 </button>

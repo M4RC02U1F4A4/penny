@@ -57,7 +57,10 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
                   <Trash2 />
                   {ui.actions.delete}
                 </button>
-                <button type="button" className="btn" onClick={() => save.mutate({ archived: !event.archived }, { onSuccess: onClose, onError: fail })}>
+                <button type="button" className="btn" onClick={async () =>
+                  (event.archived || (await ask({ title: ui.confirm.archiveEvent(event.name), body: ui.confirm.archiveEventBody, action: ui.events.archive, icon: 'archive' }))) &&
+                  save.mutate({ archived: !event.archived }, { onSuccess: onClose, onError: fail })
+                }>
                   {event.archived ? <ArchiveRestore /> : <Archive />}
                   {event.archived ? ui.events.reactivate : ui.events.archive}
                 </button>

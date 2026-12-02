@@ -248,6 +248,7 @@ function ResetCodeDialog({ u, code, onClose }: { u: User; code: string; onClose:
 
 function UserRow({ u, me }: { u: User; me: User }) {
   const update = useWrite(writes.updateUser)
+  const ask = useConfirm()
   const [err, setErr] = useState<string | null>(null)
   const [code, setCode] = useState<string | null>(null)
   const name = u.display_name || u.username
@@ -286,9 +287,10 @@ function UserRow({ u, me }: { u: User; me: User }) {
           className="btn"
           aria-label={ui.settings.role}
           value={u.disabled ? 'disabled' : u.role}
-          onChange={(e) => {
+          onChange={async (e) => {
             const v = e.target.value
             setErr(null)
+            if (v === 'disabled' && !(await ask({ title: ui.confirm.disableUser(name), body: ui.confirm.disableUserBody, action: ui.confirm.disable, icon: 'user' }))) return
             update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v as User['role'], disabled: false }) }, { onError: (x) => setErr(errorText(x instanceof ApiError ? x.code : undefined)) })
           }}
         >
@@ -730,6 +732,7 @@ type Device = { id: string; endpoint: string; label: string; created_at: string 
 
 function NotificationsSection({ me }: { me: User }) {
   const qc = useQueryClient()
+  const ask = useConfirm()
   const devices = useQuery({ queryKey: ['push', 'subscriptions'], queryFn: () => get<{ items: Device[] }>('/push/subscriptions').then((r) => r.items) })
   const [here, setHere] = useState<string | null | undefined>(undefined)
   const [state, setState] = useState<'idle' | 'busy' | 'denied' | 'unsupported' | 'failed'>(pushSupported() ? 'idle' : 'unsupported')
@@ -811,7 +814,9 @@ function NotificationsSection({ me }: { me: User }) {
                 <b>{d.label || ui.settings.notifThisDevice}</b>
                 <small>{since(d)}</small>
               </div>
-              <button type="button" className="btn" disabled={state === 'busy'} onClick={() => void disable(d)}>
+              <button type="button" className="btn" disabled={state === 'busy'} onClick={async () =>
+                (await ask({ title: ui.confirm.device(d.label || ui.settings.notifThisDevice), body: ui.confirm.deviceBody, action: ui.settings.notifRemove, icon: 'device' })) && void disable(d)
+              }>
                 {ui.settings.notifRemove}
               </button>
             </div>

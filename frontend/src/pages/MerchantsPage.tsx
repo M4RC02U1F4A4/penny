@@ -11,6 +11,7 @@ import { errorText, ui } from '../i18n'
 import { formatDayMonth, relativeDay, today } from '../lib/dates'
 import { Page, useCustomPanel } from './panels'
 import '../styles/merchants.css'
+import { useConfirm } from '../components/Confirm'
 
 /** The panel of a merchant (id) or of a new one (null), on the live list. */
 function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -25,6 +26,7 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
   const fail = (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : undefined))
   const save = useWrite(() => (m ? patch(`/merchants/${m.id}`, { name: name.trim() }) : post('/merchants', { name: name.trim() })))
   const merge = useWrite(() => post(`/merchants/${m!.id}/merge`, { into }))
+  const ask = useConfirm()
   const target = all.find((x) => x.id === into)
   const year = Number(today().slice(0, 4))
   const submit = (e: FormEvent) => {
@@ -47,7 +49,10 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
         footer={
           <>
             {m ? (
-              <button type="button" className="btn" disabled={!into || merge.isPending} onClick={() => merge.mutate(undefined, { onSuccess: onClose, onError: fail })}>
+              <button type="button" className="btn" disabled={!into || merge.isPending} onClick={async () =>
+                (await ask({ title: ui.confirm.merge(m.name, target?.name ?? ''), body: ui.confirm.mergeBody(m.name), action: ui.merchants.merge, icon: 'merge' })) &&
+                merge.mutate(undefined, { onSuccess: onClose, onError: fail })
+              }>
                 <Merge />
                 {ui.merchants.merge}
               </button>

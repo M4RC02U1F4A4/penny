@@ -1,15 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { KeyRound, Trash2 } from 'lucide-react'
+import { Archive, BellOff, GitMerge, KeyRound, Trash2, UserX } from 'lucide-react'
 import { ui } from '../i18n'
 
 /** What a confirmation asks (issue #112): a title that names what goes, one
- * line on what follows, and the red action. */
+ * line on what follows, and the action. Archiving and disabling can be
+ * undone, so their action is dark, not red (issue #182). */
 export interface ConfirmOptions {
   title: string
   body?: ReactNode
   action?: string
-  icon?: 'delete' | 'revoke'
+  icon?: 'delete' | 'revoke' | 'archive' | 'merge' | 'device' | 'user'
 }
+
+const icons = { delete: Trash2, revoke: KeyRound, archive: Archive, merge: GitMerge, device: BellOff, user: UserX }
+const calm = (o: ConfirmOptions) => o.icon === 'archive' || o.icon === 'user'
 
 type Ask = (o: ConfirmOptions) => Promise<boolean>
 
@@ -48,7 +52,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <div className="scrim confirm-scrim" onMouseDown={(e) => e.target === e.currentTarget && done(false)}>
           <div className="modal confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
             <div className="confirm-hd">
-              <span className="ic confirm-ic">{req.icon === 'revoke' ? <KeyRound /> : <Trash2 />}</span>
+              <span className={`ic confirm-ic ${calm(req) ? 'calm' : ''}`}>{(() => { const I = icons[req.icon ?? 'delete']; return <I /> })()}</span>
               <h2 id="confirm-title">{req.title}</h2>
             </div>
             {req.body && <div className="confirm-body">{req.body}</div>}
@@ -56,8 +60,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <button type="button" className="btn" ref={cancel} onClick={() => done(false)}>
                 {ui.actions.cancel}
               </button>
-              <button type="button" className="btn red" onClick={() => done(true)}>
-                {req.icon !== 'revoke' && <Trash2 />}
+              <button type="button" className={`btn ${calm(req) ? 'dark' : 'red'}`} onClick={() => done(true)}>
+                {(req.icon ?? 'delete') === 'delete' && <Trash2 />}
                 {req.action ?? ui.actions.delete}
               </button>
             </div>
