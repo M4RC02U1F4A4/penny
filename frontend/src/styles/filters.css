@@ -21,7 +21,7 @@
 .fmenu-list { max-height: 330px; overflow-y: auto; }
 .fmenu-list hr { border: 0; height: 1px; background: var(--line); margin: 5px 4px; }
 .fmenu-row button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--p); text-align: left; cursor: pointer; }
-.fmenu-row button:hover { background: color-mix(in srgb, var(--inset) 60%, transparent); }
+@media (hover: hover) { .fmenu-row button:hover { background: color-mix(in srgb, var(--inset) 60%, transparent); } }
 .fmenu-row button[aria-checked='true'] { background: var(--inset); font-weight: 700; }
 .fmenu-row button.sub { padding-left: 30px; color: var(--s); }
 .fmenu-tick { width: 14px; display: inline-flex; flex: none; }

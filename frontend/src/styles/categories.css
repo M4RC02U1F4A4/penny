@@ -6,7 +6,7 @@
 .cat-table td:nth-child(2) { text-align: left; width: 100%; }
 .cat-table tr:last-child td { border-bottom: 0; }
 .cat-table tbody tr { cursor: pointer; }
-.cat-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); }
+@media (hover: hover) { .cat-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); } }
 .cat-table tr.selected { background: color-mix(in srgb, var(--blue) 6%, var(--container)); box-shadow: inset 3px 0 0 var(--blue); }
 .grip-cell { width: 28px; padding-right: 0 !important; }
 .grip { width: 14px; height: 14px; color: var(--t); cursor: grab; }

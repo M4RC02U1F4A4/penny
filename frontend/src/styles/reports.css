@@ -18,7 +18,8 @@
 .sankey-label { font-weight: 700; }
 .sankey-value { font-size: 12px; font-weight: 500; fill: var(--s); font-variant-numeric: tabular-nums; }
 .sankey-link { stroke-opacity: 0.12; transition: stroke-opacity .15s; }
-.sankey-link:hover, .sankey-link.on { stroke-opacity: 0.4; }
+.sankey-link.on { stroke-opacity: 0.4; }
+@media (hover: hover) { .sankey-link:hover { stroke-opacity: 0.4; } }
 .sankey.focus .sankey-link:not(.on) { stroke-opacity: 0.05; }
 .sankey-node text { transition: opacity .15s; }
 .sankey-node.quiet text { opacity: 0; }

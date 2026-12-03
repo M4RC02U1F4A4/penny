@@ -19,7 +19,7 @@
   width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; border-radius: 0;
 }
 .tx-day .tx:last-child { border-bottom: 0; }
-.tx:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+@media (hover: hover) { .tx:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); } }
 .tx.selected { background: color-mix(in srgb, var(--violet) 12%, var(--container)); box-shadow: inset 3px 0 0 var(--violet); }
 .tx > .ic { width: 30px; height: 30px; border-radius: 9px; }
 .tx > .ic svg { width: 15px; height: 15px; }
@@ -60,6 +60,6 @@
 .sel-menu { position: absolute; bottom: calc(100% + 6px); right: 40px; min-width: 240px; background: var(--container); color: var(--p); border-radius: 18px;
   box-shadow: var(--sh-pop); padding: 4px; display: flex; flex-direction: column; }
 .sel-menu button { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 0; background: transparent; border-radius: 6px; text-align: left; cursor: pointer; font-size: 13px; }
-.sel-menu button:hover { background: var(--inset); }
+@media (hover: hover) { .sel-menu button:hover { background: var(--inset); } }
 .sel-menu small { margin-left: auto; font-size: 11.5px; }
 .sel-menu .ic { width: 22px; height: 22px; }

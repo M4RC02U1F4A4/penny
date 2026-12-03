@@ -205,6 +205,10 @@
      older WebKit ignore scrollbar-width and need the pseudo-element. */
   .set-nav, .rep-tabs, .docs-nav { scrollbar-width: none; }
   .set-nav::-webkit-scrollbar, .rep-tabs::-webkit-scrollbar, .docs-nav::-webkit-scrollbar, .tabs[role='tablist']::-webkit-scrollbar { display: none; }
+  /* And no scroll container shows one either (issue #202): the page, the
+     panel, dialogs and sheets scroll under the finger without a bar. */
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
   .tabs[role='tablist'] button { flex: none; white-space: nowrap; }
 
   /* Esercenti: name, count and last use; the chevron goes. */

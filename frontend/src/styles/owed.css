@@ -49,7 +49,7 @@
 .owed-menu { position: relative; }
 .owed-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; padding: 6px; border-radius: 14px; background: var(--container); box-shadow: var(--sh-pop); display: flex; flex-direction: column; }
 .owed-menu-pop button { padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; color: var(--p); text-align: left; cursor: pointer; }
-.owed-menu-pop button:hover { background: var(--inset); }
+@media (hover: hover) { .owed-menu-pop button:hover { background: var(--inset); } }
 .owed-menu-pop .muted { font-size: 12.5px; }
 
 /* The «Ricevuto» dialog. */

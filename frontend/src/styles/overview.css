@@ -26,7 +26,7 @@
 .nw-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--lav); color: #15151c; font-weight: 700; font-size: 12px; }
 .nw-tag.neg { background: #ffc9bd; }
 .hero .chart-range .btn { background: rgba(255, 255, 255, 0.1); color: var(--hero-p); }
-.hero .chart-range .btn:hover { background: rgba(255, 255, 255, 0.16); }
+@media (hover: hover) { .hero .chart-range .btn:hover { background: rgba(255, 255, 255, 0.16); } }
 .hero .linechart g { stroke: var(--hero-line); }
 .hero .linechart-y span, .hero .linechart-x { color: var(--hero-s); }
 /* Issue #123: the y axis in a gutter of its own, so the line keeps its
@@ -118,7 +118,7 @@
 .exp-table td:last-child, .exp-table th:last-child { padding-right: 0; }
 .exp-table td.muted { font-weight: 500; }
 .exp-table tr.go { cursor: pointer; }
-.exp-table tr.go:hover td { background: var(--surface); }
+@media (hover: hover) { .exp-table tr.go:hover td { background: var(--surface); } }
 .exp-table td a { color: inherit; }
 .exp-table .cell { display: flex; align-items: center; gap: 10px; }
 .exp-table .ic { width: 28px; height: 28px; border-radius: 9px; }

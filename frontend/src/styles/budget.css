@@ -39,7 +39,7 @@
    white card, pink when over, the bar amber above the pace. */
 .bud-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 16px 16px; }
 .bud-row { display: flex; flex-direction: column; gap: 8px; padding: 13px 15px; border-radius: 18px; background: var(--surface); cursor: pointer; min-width: 0; }
-.bud-row:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); }
+@media (hover: hover) { .bud-row:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); } }
 .bud-row.red { background: var(--over-bg); }
 .bud-row.archived { opacity: 0.6; }
 .bud-name { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
@@ -55,7 +55,7 @@
 .tag.carry-in { background: color-mix(in srgb, var(--green) var(--tint), var(--container)); color: color-mix(in srgb, var(--green) 75%, var(--ink)); }
 .tag.carry-out { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: color-mix(in srgb, var(--red) 75%, var(--ink)); }
 .bud-edit { width: 32px; height: 32px; background: var(--container); color: var(--p); flex: none; }
-.bud-edit:hover { background: var(--container); color: var(--violet); }
+@media (hover: hover) { .bud-edit:hover { background: var(--container); color: var(--violet); } }
 .bud-mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .bud-am { font-size: 13.5px; color: var(--s); font-weight: 500; white-space: nowrap; }
 .bud-am b { font-family: var(--font-display); font-size: 23px; font-weight: 800; letter-spacing: -0.035em; color: var(--p); }
@@ -137,7 +137,7 @@
 /* Events as blocks on the page colour (D3). */
 .ev-card { padding: 0 0 16px; overflow: hidden; }
 .ev { display: block; margin: 0 16px 10px; padding: 14px 16px; border-radius: 20px; background: var(--surface); color: inherit; }
-.ev:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); }
+@media (hover: hover) { .ev:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); } }
 .ev.archived { opacity: 0.6; }
 .ev-h { display: flex; align-items: center; gap: 10px; }
 .ev-h > .ic { width: 36px; height: 36px; border-radius: 12px; }
@@ -155,9 +155,9 @@
 .ev-add { margin: 4px 16px 0; width: calc(100% - 32px); border: 1.5px dashed color-mix(in srgb, var(--t) 60%, transparent); border-radius: 18px; height: 46px; display: flex; align-items: center;
   justify-content: center; gap: 8px; color: var(--p); font-weight: 600; font-size: 13px; background: transparent; cursor: pointer; }
 .ev-add svg { width: 16px; height: 16px; }
-.ev-add:hover { color: var(--p); border-color: var(--t); }
+@media (hover: hover) { .ev-add:hover { color: var(--p); border-color: var(--t); } }
 .ev-more { display: block; margin: 12px auto 0; border: 0; background: transparent; color: var(--s); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.ev-more:hover { color: var(--p); }
+@media (hover: hover) { .ev-more:hover { color: var(--p); } }
 
 .ev-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ev-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
@@ -174,7 +174,7 @@
 .ev-txs { padding: 0; overflow: hidden; }
 .ev-tx { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 0; border-top: 1px solid var(--line); }
 .ev-tx-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 20px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: 13px; color: inherit; }
-.ev-tx-main:hover { background: color-mix(in srgb, var(--inset) 45%, transparent); }
+@media (hover: hover) { .ev-tx-main:hover { background: color-mix(in srgb, var(--inset) 45%, transparent); } }
 .ev-day { width: 48px; flex: none; font-size: 12px; }
 .ev-mdate { display: none; }
 .ev-pick-main { flex: 1; min-width: 0; }

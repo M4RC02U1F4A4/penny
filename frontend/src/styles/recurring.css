@@ -21,7 +21,7 @@
 .rc-table .rc-name { width: 100%; max-width: 0; }
 .rc-table tr:last-child td { border-bottom: 0; }
 .rc-table tbody tr { cursor: pointer; }
-.rc-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); }
+@media (hover: hover) { .rc-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); } }
 .rc-table tr.selected { background: color-mix(in srgb, var(--blue) 6%, var(--container)); box-shadow: inset 3px 0 0 var(--blue); }
 .rc-table tr.paused td { opacity: 0.55; }
 .right { text-align: right !important; }
