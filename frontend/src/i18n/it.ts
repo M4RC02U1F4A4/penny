@@ -924,6 +924,7 @@ export const it = {
     cumulative: (k: 'expenses' | 'income'): string => (k === 'income' ? 'Entrate accumulate' : 'Uscite accumulate'),
     with: 'con',
     average6: 'media degli ultimi 6 mesi',
+    average6Short: 'media 6 mesi',
     previousDays: (n: number) => `i ${n} giorni prima`,
     sameDay: (label: string) => `${label} allo stesso giorno`,
     average6Title: 'Media degli ultimi 6 mesi',

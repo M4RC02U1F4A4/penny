@@ -69,7 +69,8 @@ export function CompareView({ from, to, filter, period }: ViewProps & { period: 
         {month && (
           <button type="button" className="chip" aria-pressed={withAverage} onClick={() => setWithAverage(!withAverage)}>
             {withAverage ? '✓ ' : ''}
-            {ui.analysis.average6}
+            <span className="d-only">{ui.analysis.average6}</span>
+            <span className="m-only">{ui.analysis.average6Short}</span>
           </button>
         )}
       </div>

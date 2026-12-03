@@ -922,6 +922,7 @@ export const de: Dict = {
     cumulative: (k: 'expenses' | 'income'): string => (k === 'income' ? 'Einnahmen bisher' : 'Ausgaben bisher'),
     with: 'mit',
     average6: 'Durchschnitt der letzten 6 Monate',
+    average6Short: 'Ø 6 Monate',
     previousDays: (n: number) => `die ${n} Tage davor`,
     sameDay: (label: string) => `${label} am selben Tag`,
     average6Title: 'Durchschnitt der letzten 6 Monate',

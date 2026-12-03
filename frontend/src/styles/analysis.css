@@ -84,8 +84,10 @@
 .an-dbar.bad i { background: var(--red); }
 .an-dbar.good i { background: var(--green); }
 
-/* The switch Lista · Analisi · Confronta. */
+/* The switch Lista · Analisi · Confronta; on a phone, without the search,
+   the Filtri button ends its row (issue #203). */
 .tx-views { flex: none; }
+.tx-viewrow { display: contents; }
 
 @media (max-width: 1100px) {
   .an-row.three { grid-template-columns: 1fr 1fr; }
@@ -96,7 +98,8 @@
   .an-row.two, .an-row.two-even, .an-row.three { grid-template-columns: minmax(0, 1fr); }
   .an-bars { height: 150px; gap: 2px; }
   .an-axis { gap: 2px; }
-  .tx-views { order: 99; width: 100%; display: flex; }
+  .tx-viewrow { order: 99; width: 100%; display: flex; align-items: center; gap: 8px; }
+  .tx-views { flex: 1; display: flex; }
   .tx-views button { flex: 1; }
   .an-line { height: 180px; }
 }

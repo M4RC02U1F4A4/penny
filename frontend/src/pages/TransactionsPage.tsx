@@ -523,12 +523,15 @@ export function TransactionsPage() {
       bodyClass="tx-body"
       phone={{
         period: <PeriodBar value={period} onChange={pickPeriod} />,
-        search: (
-          <div className="tx-search">
-            {view === '' && <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />}
-            {sheet}
-          </div>
-        ),
+        // Analisi and Confronta have no search: their Filtri button ends
+        // the row of the views instead (issue #203).
+        search:
+          view === '' ? (
+            <div className="tx-search">
+              <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />
+              {sheet}
+            </div>
+          ) : undefined,
       }}
       actions={
         <>
@@ -542,12 +545,15 @@ export function TransactionsPage() {
       }
     >
       <div className="tx-filters">
-        <div className="seg tx-views" role="group">
-          {(['', 'analysis', 'compare'] as const).map((v) => (
-            <button type="button" key={v} aria-pressed={view === v} onClick={() => setParam('view', v, false)}>
-              {ui.analysis.views[v === '' ? 'list' : v]}
-            </button>
-          ))}
+        <div className="tx-viewrow">
+          <div className="seg tx-views" role="group">
+            {(['', 'analysis', 'compare'] as const).map((v) => (
+              <button type="button" key={v} aria-pressed={view === v} onClick={() => setParam('view', v, false)}>
+                {ui.analysis.views[v === '' ? 'list' : v]}
+              </button>
+            ))}
+          </div>
+          {view !== '' && sheet}
         </div>
         {phone ? (
           <div className="tx-active">
