@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { ui } from '../i18n'
 import { cap } from '../lib/dates'
 import { usePopover } from '../lib/usePopover'
@@ -46,7 +46,7 @@ function Marked({ text, query }: { text: string; query: string }): ReactNode {
  * search field when the list is long, a tick on the choice; on a phone it
  * rises from the bottom. A chosen value turns the chip dark, with a × that
  * clears it. */
-export function FilterMenu({ label, value, options, onChange, placeholder, title }: {
+export function FilterMenu({ label, value, options, onChange, placeholder, title, row }: {
   label: string
   value: string
   options: MenuOption[]
@@ -55,6 +55,9 @@ export function FilterMenu({ label, value, options, onChange, placeholder, title
   placeholder?: string
   /** The heading of the phone sheet; the label by default. */
   title?: string
+  /** A row of the phone's «Filtri» sheet instead of a chip (issue #201):
+   * the name, then the value; it is cleared from its own choices. */
+  row?: boolean
 }) {
   const { open, setOpen, ref } = usePopover()
   const [query, setQuery] = useState('')
@@ -80,17 +83,27 @@ export function FilterMenu({ label, value, options, onChange, placeholder, title
   const firstFree = shown.findIndex((o) => !o.pinned)
   return (
     <div className="fmenu" ref={ref} onKeyDown={keys}>
-      <span className={`chip fchip ${set ? 'set' : ''}`} data-open={open || undefined}>
-        <button type="button" className="fchip-open" aria-expanded={open} aria-haspopup="menu" onClick={() => (open ? close() : setOpen(true))}>
-          <span className="muted">{label}:</span> <b>{current?.label}</b>
-          {!set && <ChevronDown />}
+      {row ? (
+        <button type="button" className="frow" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(true)}>
+          <span>{label}</span>
+          <span className={`frow-v ${set ? 'set' : ''}`}>
+            {cap(current?.label ?? '')}
+            <ChevronRight />
+          </span>
         </button>
-        {set && (
-          <button type="button" className="fchip-x" aria-label={ui.filters.clear(label)} onClick={() => onChange('')}>
-            <X />
+      ) : (
+        <span className={`chip fchip ${set ? 'set' : ''}`} data-open={open || undefined}>
+          <button type="button" className="fchip-open" aria-expanded={open} aria-haspopup="menu" onClick={() => (open ? close() : setOpen(true))}>
+            <span className="muted">{label}:</span> <b>{current?.label}</b>
+            {!set && <ChevronDown />}
           </button>
-        )}
-      </span>
+          {set && (
+            <button type="button" className="fchip-x" aria-label={ui.filters.clear(label)} onClick={() => onChange('')}>
+              <X />
+            </button>
+          )}
+        </span>
+      )}
       {open && (
         <>
           <div className="fmenu-scrim" onClick={close} />

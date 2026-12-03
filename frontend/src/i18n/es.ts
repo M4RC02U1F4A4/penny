@@ -849,6 +849,9 @@ export const es: Dict = {
     searchMerchant: 'Buscar un comercio',
     searchCategory: 'Buscar una categoría',
     searchAccount: 'Buscar una cuenta',
+    title: 'Filtros',
+    show: (n: number): string => (n === 1 ? 'Mostrar 1 movimiento' : `Mostrar ${n} movimientos`),
+    rest: (all: boolean): string => (all ? 'Importe, origen y más' : 'Importe y origen'),
   },
   analysis: {
     views: { list: 'Lista', analysis: 'Análisis', compare: 'Comparar' },

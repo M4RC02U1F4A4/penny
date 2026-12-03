@@ -849,6 +849,9 @@ export const de: Dict = {
     searchMerchant: 'Händler suchen',
     searchCategory: 'Kategorie suchen',
     searchAccount: 'Konto suchen',
+    title: 'Filter',
+    show: (n: number): string => (n === 1 ? '1 Buchung anzeigen' : `${n} Buchungen anzeigen`),
+    rest: (all: boolean): string => (all ? 'Betrag, Herkunft und mehr' : 'Betrag und Herkunft'),
   },
   analysis: {
     views: { list: 'Liste', analysis: 'Analyse', compare: 'Vergleich' },

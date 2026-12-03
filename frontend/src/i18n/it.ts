@@ -851,6 +851,9 @@ export const it = {
     searchMerchant: 'Cerca un esercente',
     searchCategory: 'Cerca una categoria',
     searchAccount: 'Cerca un conto',
+    title: 'Filtri',
+    show: (n: number): string => (n === 1 ? 'Mostra 1 movimento' : `Mostra ${n} movimenti`),
+    rest: (all: boolean): string => (all ? 'Importo, origine e altro' : 'Importo e origine'),
   },
   analysis: {
     views: { list: 'Lista', analysis: 'Analisi', compare: 'Confronta' },

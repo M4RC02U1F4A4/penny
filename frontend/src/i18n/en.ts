@@ -851,6 +851,9 @@ export const en: Dict = {
     searchMerchant: 'Search a merchant',
     searchCategory: 'Search a category',
     searchAccount: 'Search an account',
+    title: 'Filters',
+    show: (n: number): string => (n === 1 ? 'Show 1 transaction' : `Show ${n} transactions`),
+    rest: (all: boolean): string => (all ? 'Amount, origin and more' : 'Amount and origin'),
   },
   analysis: {
     views: { list: 'List', analysis: 'Analysis', compare: 'Compare' },

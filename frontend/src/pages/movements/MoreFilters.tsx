@@ -1,4 +1,4 @@
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
 import type { BudgetEvent } from '../../api/types'
 import { FilterMenu } from '../../components/FilterMenu'
 import { ui } from '../../i18n'
@@ -52,42 +52,57 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 /** The «Altri filtri» chip with its panel; listOnly shows Stato and
- * Cashback e rimborsi, which only the list follows. */
-export function MoreFilters({ value, onChange, events, listOnly }: { value: More; onChange: (m: More) => void; events: BudgetEvent[]; listOnly: boolean }) {
+ * Cashback e rimborsi, which only the list follows. As a row of the
+ * phone's «Filtri» sheet (issue #201) it leaves out Stato and Evento,
+ * which have rows of their own there. */
+export function MoreFilters({ value, onChange, events, listOnly, row }: { value: More; onChange: (m: More) => void; events: BudgetEvent[]; listOnly: boolean; row?: boolean }) {
   const { open, setOpen, ref } = usePopover()
-  const n = moreCount(value, listOnly)
+  const n = row ? moreCount({ ...value, state: '', event: '' }, listOnly) : moreCount(value, listOnly)
   const set = <K extends keyof More>(k: K, v: More[K]) => onChange({ ...value, [k]: v })
+  const title = row ? ui.filters.rest(listOnly) : ui.filters.more
   return (
     <div className="fmenu" ref={ref} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <span className="chip fchip" data-open={open || undefined}>
-        <button type="button" className="fchip-open" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <SlidersHorizontal />
-          {ui.filters.more}
-          {n > 0 && <span className="fchip-n">{n}</span>}
-          <ChevronDown />
+      {row ? (
+        <button type="button" className="frow" aria-expanded={open} onClick={() => setOpen(true)}>
+          <span>{title}</span>
+          <span className="frow-v">
+            {n > 0 && <span className="fchip-n">{n}</span>}
+            <ChevronRight />
+          </span>
         </button>
-      </span>
+      ) : (
+        <span className="chip fchip" data-open={open || undefined}>
+          <button type="button" className="fchip-open" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <SlidersHorizontal />
+            {ui.filters.more}
+            {n > 0 && <span className="fchip-n">{n}</span>}
+            <ChevronDown />
+          </button>
+        </span>
+      )}
       {open && (
         <>
           <div className="fmenu-scrim" onClick={() => setOpen(false)} />
           <div className="fmenu-pop more-pop">
-            <b className="fmenu-title">{ui.filters.more}</b>
-            {listOnly && (
+            <b className="fmenu-title">{title}</b>
+            {listOnly && !row && (
               <div className="more-f">
                 <span className="label">{ui.tx.state}</span>
                 <Seg value={value.state} onChange={(v) => set('state', v)} options={[['', cap(ui.tx.all)], ['draft', ui.filters.drafts], ['review', ui.filters.review]]} />
               </div>
             )}
-            <div className="more-f">
-              <span className="label">{ui.filters.event}</span>
-              <FilterMenu
-                label={ui.filters.event}
-                value={value.event}
-                onChange={(v) => set('event', v)}
-                placeholder={events.length > 6 ? ui.filters.searchEvent : undefined}
-                options={[{ value: '', label: ui.filters.allEvents, pinned: true }, ...events.map((e) => ({ value: e.id, label: e.name, color: e.color }))]}
-              />
-            </div>
+            {!row && (
+              <div className="more-f">
+                <span className="label">{ui.filters.event}</span>
+                <FilterMenu
+                  label={ui.filters.event}
+                  value={value.event}
+                  onChange={(v) => set('event', v)}
+                  placeholder={events.length > 6 ? ui.filters.searchEvent : undefined}
+                  options={eventOptions(events)}
+                />
+              </div>
+            )}
             <div className="more-f">
               <span className="label">{ui.form.amount}</span>
               <div className="more-two">
@@ -124,6 +139,20 @@ export function MoreFilters({ value, onChange, events, listOnly }: { value: More
       )}
     </div>
   )
+}
+
+/** The choices of the Evento filter. */
+export function eventOptions(events: BudgetEvent[]) {
+  return [{ value: '', label: ui.filters.allEvents, pinned: true }, ...events.map((e) => ({ value: e.id, label: e.name, color: e.color }))]
+}
+
+/** The choices of the Stato filter. */
+export function stateOptions() {
+  return [
+    { value: '', label: ui.tx.all, pinned: true },
+    { value: 'draft', label: ui.filters.drafts },
+    { value: 'review', label: ui.filters.review },
+  ]
 }
 
 /** The active filters of the panel as dark chips, each with its ×. */

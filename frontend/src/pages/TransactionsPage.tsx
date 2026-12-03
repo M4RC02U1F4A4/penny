@@ -15,10 +15,12 @@ import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
+import { usePhone } from '../lib/usePhone'
 import { usePopover } from '../lib/usePopover'
 import { Page, useOpenTransactionId, useTransactionPanel } from './panels'
 import { percentText } from './TransactionPanel'
-import { MoreChips, MoreFilters, amountCents, noMore, type More } from './movements/MoreFilters'
+import { MoreChips, MoreFilters, amountCents, eventOptions, moreCount, noMore, stateOptions, type More } from './movements/MoreFilters'
+import { FilterSheet } from './movements/PhoneFilters'
 import { AnalysisView } from './movements/AnalysisView'
 import { CompareView } from './movements/CompareView'
 import '../styles/transactions.css'
@@ -348,6 +350,17 @@ export function TransactionsPage() {
     setPickedMerchant(v)
   }
   const merchants = useMerchants().data ?? []
+  /** Every filter off at once, in one change of the address. */
+  const resetFilters = () => {
+    const next = new URLSearchParams(params)
+    for (const k of ['account', 'category', 'merchant', 'review']) next.delete(k)
+    setParams(next, { replace: true })
+    setPicked('')
+    setCategory('')
+    setKind('')
+    setPickedMerchant('')
+    setMore(noMore)
+  }
   // A quarter or custom budget opens its own dates (?from=&to=, issue #142);
   // picking a period drops them.
   const from = params.get('from') ?? ''
@@ -371,6 +384,7 @@ export function TransactionsPage() {
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const panelOpen = useTransactionPanel()
+  const phone = usePhone()
   const openId = useOpenTransactionId()
   // Several movements picked to put in an event at once (issue #136).
   const [selecting, setSelecting] = useState(false)
@@ -429,13 +443,88 @@ export function TransactionsPage() {
     setPeriod(p)
   }
 
+  // The four filters with a menu: chips on a computer; on a phone, rows of
+  // the «Filtri» sheet, and a chip under the search only when set (issue
+  // #201).
+  const menus: (Parameters<typeof FilterMenu>[0] & { id: string })[] = [
+    {
+      id: 'account',
+      label: ui.tx.account,
+      value: account,
+      onChange: setAccount,
+      placeholder: accounts.length > 6 ? ui.filters.searchAccount : undefined,
+      options: [{ value: '', label: ui.tx.all, pinned: true }, ...accounts.map((a) => ({ value: a.id, label: a.name, color: a.color }))],
+    },
+    { id: 'category', label: ui.tx.category, value: category, onChange: setCategory, placeholder: ui.filters.searchCategory, options: categoryOptions(categories) },
+    {
+      id: 'kind',
+      label: ui.tx.kind,
+      value: kind,
+      onChange: setKind,
+      options: [
+        { value: '', label: ui.tx.all, pinned: true },
+        { value: 'expense', label: ui.tx.kinds.expense },
+        { value: 'income', label: ui.tx.kinds.income },
+        { value: 'transfer', label: ui.tx.kinds.transfer },
+      ],
+    },
+    {
+      id: 'merchant',
+      label: ui.filters.merchant,
+      value: merchant,
+      onChange: setMerchant,
+      placeholder: ui.filters.searchMerchant,
+      options: [
+        { value: '', label: ui.filters.allMerchants, pinned: true },
+        { value: 'none', label: ui.filters.noMerchant, pinned: true },
+        ...[...merchants].sort((x, y) => y.transaction_count - x.transaction_count || x.name.localeCompare(y.name)).map((m) => ({ value: m.id, label: m.name, count: m.transaction_count })),
+      ],
+    },
+  ]
+  const menu = ({ id, ...m }: (typeof menus)[number], row = false) => <FilterMenu key={id} {...m} row={row} />
+  const listOnly = view === ''
+  const rangeChip = ownRange && !openedMerchant && !opened && (
+    <button type="button" className="chip" onClick={() => dropRange(false)}>
+      <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
+    </button>
+  )
+  const sheet = phone && (
+    <FilterSheet
+      count={menus.filter((m) => m.value).length + moreCount(moreValue, listOnly)}
+      onReset={resetFilters}
+      done={listOnly && totals ? ui.filters.show(totals.count) : ui.filters.done}
+    >
+      <div className="frows">{menus.map((m) => menu(m, true))}</div>
+      <b className="frows-h">{ui.filters.more}</b>
+      <div className="frows">
+        {listOnly && (
+          <FilterMenu row label={ui.tx.state} value={moreValue.state} onChange={(v) => changeMore({ ...moreValue, state: v as More['state'] })} options={stateOptions()} />
+        )}
+        <FilterMenu
+          row
+          label={ui.filters.event}
+          value={moreValue.event}
+          onChange={(v) => changeMore({ ...moreValue, event: v })}
+          placeholder={allEvents.length > 6 ? ui.filters.searchEvent : undefined}
+          options={eventOptions(allEvents)}
+        />
+        <MoreFilters row value={moreValue} onChange={changeMore} events={allEvents} listOnly={listOnly} />
+      </div>
+    </FilterSheet>
+  )
+
   return (
     <Page
       title={ui.nav.transactions}
       bodyClass="tx-body"
       phone={{
         period: <PeriodBar value={period} onChange={pickPeriod} />,
-        search: view === '' ? <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} /> : undefined,
+        search: (
+          <div className="tx-search">
+            {view === '' && <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />}
+            {sheet}
+          </div>
+        ),
       }}
       actions={
         <>
@@ -456,48 +545,19 @@ export function TransactionsPage() {
             </button>
           ))}
         </div>
-        <FilterMenu
-          label={ui.tx.account}
-          value={account}
-          onChange={setAccount}
-          placeholder={accounts.length > 6 ? ui.filters.searchAccount : undefined}
-          options={[{ value: '', label: ui.tx.all, pinned: true }, ...accounts.map((a) => ({ value: a.id, label: a.name, color: a.color }))]}
-        />
-        <FilterMenu
-          label={ui.tx.category}
-          value={category}
-          onChange={setCategory}
-          placeholder={ui.filters.searchCategory}
-          options={categoryOptions(categories)}
-        />
-        <FilterMenu
-          label={ui.tx.kind}
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: '', label: ui.tx.all, pinned: true },
-            { value: 'expense', label: ui.tx.kinds.expense },
-            { value: 'income', label: ui.tx.kinds.income },
-            { value: 'transfer', label: ui.tx.kinds.transfer },
-          ]}
-        />
-        <FilterMenu
-          label={ui.filters.merchant}
-          value={merchant}
-          onChange={setMerchant}
-          placeholder={ui.filters.searchMerchant}
-          options={[
-            { value: '', label: ui.filters.allMerchants, pinned: true },
-            { value: 'none', label: ui.filters.noMerchant, pinned: true },
-            ...[...merchants].sort((x, y) => y.transaction_count - x.transaction_count || x.name.localeCompare(y.name)).map((m) => ({ value: m.id, label: m.name, count: m.transaction_count })),
-          ]}
-        />
-        <MoreFilters value={moreValue} onChange={changeMore} events={allEvents} listOnly={view === ''} />
-        <MoreChips value={moreValue} onChange={changeMore} events={allEvents} listOnly={view === ''} />
-        {ownRange && !openedMerchant && !opened && (
-          <button type="button" className="chip" onClick={() => dropRange(false)}>
-            <span className="muted">{ui.tx.period}:</span> {formatDayMonth(from, Number(to.slice(0, 4)))} – {formatDayMonth(to)} {to.slice(0, 4)} ✕
-          </button>
+        {phone ? (
+          <div className="tx-active">
+            {menus.filter((m) => m.value).map((m) => menu(m))}
+            <MoreChips value={moreValue} onChange={changeMore} events={allEvents} listOnly={listOnly} />
+            {rangeChip}
+          </div>
+        ) : (
+          <>
+            {menus.map((m) => menu(m))}
+            <MoreFilters value={moreValue} onChange={changeMore} events={allEvents} listOnly={listOnly} />
+            <MoreChips value={moreValue} onChange={changeMore} events={allEvents} listOnly={listOnly} />
+            {rangeChip}
+          </>
         )}
         {view === '' && events.length > 0 && !selecting && (
           <button type="button" className="chip d-only" onClick={() => setSelecting(true)}>
