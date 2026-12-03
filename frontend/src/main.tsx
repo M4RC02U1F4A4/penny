@@ -13,11 +13,13 @@ import { applyPrivate, hideWhenAway, loadPrivate } from './lib/privacy'
 import { applyAccent, loadAccent } from './lib/accent'
 import { applyTheme, loadTheme } from './lib/theme'
 import { registerUpdates } from './lib/updates'
+import { watchVeil } from './lib/veil'
 
 applyTheme(loadTheme())
 applyAccent(loadAccent())
 applyPrivate(loadPrivate())
 hideWhenAway()
+watchVeil()
 registerUpdates()
 
 // A 401 anywhere means the session may be over: ask /me, whose 401 brings

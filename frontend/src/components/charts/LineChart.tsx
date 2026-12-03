@@ -22,7 +22,7 @@ export function yTicks(lo: number, hi: number): number[] {
 /** The net worth line of frame 1: a green line over a soft area, guide
  * lines on round values labelled on the left, the last point marked. The
  * x labels are the caller's. */
-export function LineChart({ points, height = 150, labels, color = 'var(--green)', areaColor, fill = true, marks, axis, glow = false }: {
+export function LineChart({ points, height = 150, labels, color = 'var(--green)', areaColor, fill = true, marks, axis, glow = false, hideValues = false }: {
   points: Point[]
   height?: number
   labels: string[]
@@ -38,9 +38,12 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   /** The «Profondità» line (issue #184, softened in #187): a faint glow
    * under it, a deeper area and the last point marked with a halo. */
   glow?: boolean
+  /** Keep the values out of the label, as with the amounts hidden: the
+   * net worth card while it is blurred (issue #197). */
+  hideValues?: boolean
 }) {
   const id = useId()
-  const hidden = usePrivate()
+  const hidden = usePrivate() || hideValues
   const W = 700
   if (points.length === 0) return <div style={{ height }} />
   const values = points.map((p) => p.value)

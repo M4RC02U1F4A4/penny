@@ -1,6 +1,6 @@
 import { type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, Eye, EyeOff, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useNetWorthFull, useSeries, useSummary, useSummaryMonths, useTransactions } from '../api/queries'
 import type { Account, Series, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
@@ -22,12 +22,14 @@ import { accountName } from '../lib/accounts'
 import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
+import { useNetWorthVeil } from '../lib/veil'
 import { withFeesUnderTransfers } from './TransactionsPage'
 import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/overview.css'
 
-function NetWorthCard() {
+export function NetWorthCard() {
   const now = today()
+  const veil = useNetWorthVeil()
   const [range, setRange] = useChartRange(now)
   const first = useFirstOpening()
   const win = chartWindow(range, now, first)
@@ -49,12 +51,21 @@ function NetWorthCard() {
   const inv = Math.max(split.investments, 0)
   return (
     // The dark block of the D3 overview (issue #171).
-    <div className="card nw hero">
+    <div className={`card nw hero${veil.veiled ? ' veiled' : ''}`}>
       <div className="nw-hd">
         <div>
-          <div className="lbl">
-            {ui.overview.netWorth}
-            {change.past && ` ${ui.chartRange.at(formatLong(change.at))}`}
+          <div className="lbl nw-lbl">
+            <span>
+              {ui.overview.netWorth}
+              {change.past && ` ${ui.chartRange.at(formatLong(change.at))}`}
+            </span>
+            {/* In the phone app the card starts blurred (issue #197). */}
+            {veil.active && (
+              <button type="button" className="nw-eye" aria-pressed={!veil.veiled} onClick={veil.toggle}
+                aria-label={veil.veiled ? ui.privacy.showNetWorth : ui.privacy.hideNetWorth}>
+                {veil.veiled ? <Eye /> : <EyeOff />}
+              </button>
+            )}
           </div>
           <div className="big num">{formatMaybe(current, { currency: true })}</div>
           {change.base !== null && before !== undefined && current !== undefined && (
@@ -91,7 +102,7 @@ function NetWorthCard() {
       {chart.isError || headline.isError ? (
         <LoadError error={chart.error ?? headline.error} />
       ) : (
-        <LineChart glow points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="var(--violet)" />
+        <LineChart glow hideValues={veil.veiled} points={points} labels={axisLabels(win.from, win.axisTo)} axis={{ from: win.from, to: win.axisTo }} color="#ffffff" areaColor="var(--violet)" />
       )}
     </div>
   )

@@ -898,6 +898,8 @@ export const de: Dict = {
   privacy: {
     hide: 'Beträge verbergen',
     show: 'Beträge anzeigen',
+    showNetWorth: 'Vermögen anzeigen',
+    hideNetWorth: 'Vermögen verbergen',
   },
   time: {
     today: 'heute',

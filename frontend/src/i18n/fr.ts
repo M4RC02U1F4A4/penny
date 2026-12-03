@@ -903,6 +903,8 @@ export const fr: Dict = {
   privacy: {
     hide: 'Masquer les montants',
     show: 'Afficher les montants',
+    showNetWorth: 'Afficher le patrimoine',
+    hideNetWorth: 'Masquer le patrimoine',
   },
   time: {
     today: 'aujourd’hui',

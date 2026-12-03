@@ -16,6 +16,12 @@
 .nw { padding: 18px 20px 12px; }
 .nw-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .nw .big { font-size: 42px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin: 8px 0 10px; }
+.nw-lbl { display: flex; align-items: center; gap: 8px; }
+.nw-eye { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--hero-p); cursor: pointer; }
+.nw-eye svg { width: 16px; height: 16px; }
+/* The net worth blurred in the phone app (issue #197), as html.private
+   blurs every amount. */
+.nw.veiled :where(.big, .nw-tag, .nw-split-row b, .linechart-y .axis) { filter: blur(7px); user-select: none; }
 .nw-delta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .nw-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--lav); color: #15151c; font-weight: 700; font-size: 12px; }
 .nw-tag.neg { background: #ffc9bd; }

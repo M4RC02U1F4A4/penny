@@ -900,6 +900,8 @@ export const en: Dict = {
   privacy: {
     hide: 'Hide amounts',
     show: 'Show amounts',
+    showNetWorth: 'Show net worth',
+    hideNetWorth: 'Hide net worth',
   },
   time: {
     today: 'today',

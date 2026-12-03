@@ -900,6 +900,8 @@ export const it = {
   privacy: {
     hide: 'Nascondi gli importi',
     show: 'Mostra gli importi',
+    showNetWorth: 'Mostra il patrimonio',
+    hideNetWorth: 'Nascondi il patrimonio',
   },
   time: {
     today: 'oggi',

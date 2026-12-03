@@ -41,14 +41,15 @@ export function usePrivate(): boolean {
 }
 
 /** The installed app, opened from the home screen rather than a tab. */
-const installed = () => window.matchMedia?.('(display-mode: standalone)').matches ?? false
+export const installed = () => window.matchMedia?.('(display-mode: standalone)').matches ?? false
 
-/** Blurs the amounts while the app is away (issue #129): the phone's app
- * switcher shows a picture of the last screen, and it must not show the
- * amounts. Coming back restores the user's own choice. The page going
- * hidden counts everywhere; losing focus only in the installed app, where
- * it comes first on the way to the app switcher (on a desktop it would blur
- * the amounts whenever another window is in front). */
+/** Blurs the amounts while the app is away (issue #129); coming back
+ * restores the user's own choice. The page going hidden counts everywhere;
+ * losing focus only in the installed app (on a desktop it would blur the
+ * amounts whenever another window is in front). This does not keep the
+ * amounts out of the iPhone's app switcher: iOS takes that picture before a
+ * web page can repaint, and no web event comes early enough. The net worth
+ * card is kept blurred most of the time instead (lib/veil.ts, issue #197). */
 export function hideWhenAway(): void {
   const away = () => applyPrivate(true)
   const back = () => applyPrivate(loadPrivate())
