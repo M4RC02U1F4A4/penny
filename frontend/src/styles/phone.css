@@ -250,6 +250,8 @@
   .mh-ic { width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; background: var(--container); display: grid; place-items: center; color: var(--p); flex: none; cursor: pointer; }
   .mh-ic.primary { background: var(--p); color: var(--on-dark); }
   .mh-ic[aria-pressed='true'] { color: var(--blue); }
+  /* The eye takes the shape of the bottom bar's + (issue #198). */
+  .mh-ic.mh-eye { width: 46px; height: 42px; border-radius: 14px; }
   .mh-ic svg { width: 18px; height: 18px; }
   .mh-sub { font-size: 13px; color: var(--s); margin-top: 2px; }
   .mh-sub.indent { padding-left: 48px; }

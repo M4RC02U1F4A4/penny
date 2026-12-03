@@ -17,7 +17,7 @@
 .nw-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .nw .big { font-size: 42px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin: 8px 0 10px; }
 .nw-lbl { display: flex; align-items: center; gap: 8px; }
-.nw-eye { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--hero-p); cursor: pointer; }
+.nw-eye { display: inline-grid; place-items: center; width: 34px; height: 30px; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: var(--hero-p); cursor: pointer; }
 .nw-eye svg { width: 16px; height: 16px; }
 /* The net worth blurred in the phone app (issue #197), as html.private
    blurs every amount. */

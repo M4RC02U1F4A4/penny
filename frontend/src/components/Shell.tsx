@@ -169,7 +169,7 @@ function PhoneTop({ title, back, subtitle, primary, more, period, search }: Phon
         )}
         <h1 className="mh-title">{title}</h1>
         <div className="mh-acts">
-          <PrivacyToggle className="mh-ic" />
+          <PrivacyToggle className="mh-ic mh-eye" />
           {more && more.length > 0 && (
             <button type="button" className="mh-ic" aria-label={ui.actions.more} onClick={() => setSheet(true)}>
               <Ellipsis />
