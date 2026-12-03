@@ -2045,6 +2045,224 @@ export interface paths {
         };
         trace?: never;
     };
+    "/owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What others still owe back (issue #200): every open share, oldest expense first, and the names given before */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The open shares */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "items": [
+                         *         {
+                         *           "id": "0193a8e2-7c00-7000-8000-0000000000a1",
+                         *           "expense_id": "0193a8e2-7c00-7000-8000-000000000050",
+                         *           "person": "Carla",
+                         *           "amount": 4000,
+                         *           "status": "open",
+                         *           "refund_id": null,
+                         *           "forgiven_on": null,
+                         *           "expense": {
+                         *             "id": "0193a8e2-7c00-7000-8000-000000000050",
+                         *             "account_id": "0193a8e2-7c00-7000-8000-000000000003",
+                         *             "date": "2026-11-20",
+                         *             "amount": -12000,
+                         *             "description": "",
+                         *             "merchant_name": "Pizzeria Il Forno",
+                         *             "category_id": "0193a8e2-7c00-7000-8000-000000000012"
+                         *           }
+                         *         }
+                         *       ],
+                         *       "people": [
+                         *         "Carla",
+                         *         "Luca"
+                         *       ]
+                         *     }
+                         */
+                        "application/json": components["schemas"]["OwedList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owed/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shares came back: one refund each on a cash account, an income in its expense's category named after the person, and the expense goes down by it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "ids": [
+                     *         "0193a8e2-7c00-7000-8000-0000000000a1"
+                     *       ],
+                     *       "account_id": "0193a8e2-7c00-7000-8000-000000000003",
+                     *       "date": "2026-11-28"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OwedReceive"];
+                };
+            };
+            responses: {
+                /** @description The refunds, in the order of ids */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Transaction"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owed/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An income already recorded pays back the share: it moves into the expense's category. An income smaller than the share leaves the rest owed */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "transaction_id": "0193a8e2-7c00-7000-8000-000000000061"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description a plain income of a cash account (owed_not_income), not more than the share (owed_amount_too_large), not paying back another share (owed_already_linked) */
+                        transaction_id: string;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["Transaction"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owed/{id}/forgive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let the share go: it is closed and stays at the user's charge */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The share */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwedShare"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/splits": {
         parameters: {
             query?: never;
@@ -3911,7 +4129,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed" | "too_many" | "owed_not_expense" | "owed_over_amount" | "owed_closed" | "owed_refund_read_only" | "owed_already_linked" | "owed_account_not_cash" | "owed_amount_too_large" | "owed_not_income";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -3955,9 +4173,10 @@ export interface components {
          *       have.
          *     - duplicate: an import occurrence whose series already has that
          *       due date.
+         *     - one_share_only: an amount received given with more than one share.
          * @enum {string}
          */
-        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate";
+        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate" | "one_share_only";
         User: {
             id: string;
             username: string;
@@ -4145,6 +4364,8 @@ export interface components {
             transfer?: components["schemas"]["Transfer"];
             /** @description on a part of a split in a list, the whole split */
             split?: components["schemas"]["Split"];
+            /** @description on an expense, what others owe back of it (issue #200), open or closed, in the order given; empty otherwise. The expense counts in full; each share received is a refund that brings it down */
+            owed: components["schemas"]["OwedShare"][];
         };
         /** @description On create, date and amount are required, and account_id unless draft is true; merchant (a name, created if missing) excludes merchant_id */
         TransactionInput: {
@@ -4179,6 +4400,56 @@ export interface components {
             cashback_date?: string | null;
             /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out */
             event_id?: string | null;
+            /** @description the shares others owe back of this expense (issue #200); on PATCH they replace the open ones, and the received or let go stay. Only on a plain expense that is not a draft, a capital flow, a management cost or a part (owed_not_expense, also when a PATCH would make it one of those); all of them together no more than the expense (owed_over_amount). The amount and category of a refund follow its share (owed_refund_read_only); a new category on the expense moves its refunds; deleting a refund opens its share again */
+            owed?: components["schemas"]["OwedInput"][];
+        };
+        OwedInput: {
+            /** @description a name, trimmed */
+            person: string;
+            /** @description cents owed back */
+            amount: number;
+        };
+        OwedShare: {
+            id: string;
+            expense_id: string;
+            person: string;
+            /** @description cents; a share received in part splits in the part received and an open one for the rest */
+            amount: number;
+            /** @enum {string} */
+            status: "open" | "received" | "forgiven";
+            /** @description the income that paid it back */
+            refund_id: string | null;
+            /**
+             * Format: date
+             * @description the day it was let go
+             */
+            forgiven_on: string | null;
+        };
+        OwedList: {
+            items: (components["schemas"]["OwedShare"] & {
+                expense: {
+                    id: string;
+                    account_id: string | null;
+                    /** Format: date */
+                    date: string;
+                    amount: number;
+                    description: string;
+                    merchant_name: string | null;
+                    category_id: string | null;
+                };
+            })[];
+            /** @description the names given to shares, most recent first, at most 100 */
+            people: string[];
+        };
+        OwedReceive: {
+            /** @description open shares (owed_closed otherwise) */
+            ids: string[];
+            /** @description the cash account the money came into (owed_account_not_cash) */
+            account_id: string;
+            /** Format: date */
+            date: string;
+            /** @description with one share only (one_share_only): what came back of it, not more (owed_amount_too_large); the rest stays owed */
+            amount?: number;
         };
         Transfer: {
             id: string;
@@ -4677,6 +4948,15 @@ export interface components {
                 color: string;
                 /** Format: date */
                 archived_on: string | null;
+            }[];
+            /** @description left out when there are none (issue #200): what others owe back of an expense of transactions, in order; refund_key is the income that paid it back, forgiven_on the day it was let go */
+            owed?: {
+                expense_key: string;
+                person: string;
+                amount: number;
+                refund_key?: string;
+                /** Format: date */
+                forgiven_on?: string;
             }[];
             /** @description left out when there are none (documents before budgets have none) */
             budgets?: {

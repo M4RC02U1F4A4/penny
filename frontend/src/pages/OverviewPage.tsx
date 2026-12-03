@@ -12,6 +12,7 @@ import { Donut } from '../components/charts/Donut'
 import { change, expenseGroups, monthlySpent, type ExpenseGroup } from '../lib/expenses'
 import { SearchBox } from '../components/Shell'
 import { Page, useCustomPanel } from './panels'
+import { OverviewOwedCard } from './owed/OwedPage'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { SparkBars, SparkLine } from '../components/charts/Spark'
@@ -413,6 +414,7 @@ export function OverviewPage() {
         <NetWorthCard />
         <MonthCard />
       </div>
+      <OverviewOwedCard />
       <OverviewBudgetsCard month={period.kind === 'month' ? period.value : today().slice(0, 7)} />
       <ExpensesCard />
       <div className="ov-bottom">

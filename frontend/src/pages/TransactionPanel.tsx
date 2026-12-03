@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2, X } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes } from '../api/queries'
+import { useAccounts, useCategories, useEvents, useMerchants, useOwed, useTransactions, useWrite, writes } from '../api/queries'
 import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CategoryInput } from '../components/CategoryInput'
@@ -14,6 +14,8 @@ import { accountName } from '../lib/accounts'
 import { formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { splitParts, type PartDraft } from '../lib/splits'
+import { matchingShares, owedRows, type OwedDraft } from '../lib/owed'
+import { OwedBox, PersonDot } from './owed/OwedBox'
 
 type Kind = 'expense' | 'income' | 'transfer'
 
@@ -123,6 +125,22 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
   const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
   const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
+  // Who owes back a part of the expense (issue #200): the open shares are
+  // typed again, the received or let go ones stay as they are.
+  const openShares = tx?.owed?.filter((s) => s.status === 'open') ?? []
+  const closedShares = tx?.owed?.filter((s) => s.status !== 'open') ?? []
+  const [owing, setOwing] = useState(openShares.length > 0)
+  const [owedDrafts, setOwedDrafts] = useState<OwedDraft[]>(
+    openShares.length > 0 ? openShares.map((s) => ({ person: s.person, amount: amountText(s.amount) })) : [{ person: '', amount: '' }],
+  )
+  const [owedBad, setOwedBad] = useState<number[]>([])
+  const owedList = useOwed().data
+  const typedCents = parseEuro(amount)
+  const linkable =
+    kind === 'income' && (!tx || tx.draft) && typedCents ? matchingShares(owedList?.items ?? [], Math.abs(typedCents), date || today()) : []
+  // A new income may be a share someone owed back: picked, it becomes its
+  // refund once saved.
+  const [linkShare, setLinkShare] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
   const [local, setLocal] = useState<Record<string, string>>({})
   // A new movement starts on the first account once the list arrives.
@@ -153,6 +171,12 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
     if (withCashback && cashbackDate && date && cashbackDate < date) bad.cashbackDate = fieldText('cashback_before_expense')
     if (!date) bad.date = fieldText('required')
+    const oweNow = kind === 'expense' && !splitNow && !asDraft && owing
+    const owedParsed = oweNow ? owedRows(owedDrafts) : null
+    setOwedBad(owedParsed && !owedParsed.ok ? owedParsed.bad : [])
+    if (owedParsed && !owedParsed.ok) bad.owed = fieldText('invalid')
+    else if (owedParsed?.ok && cents !== null && owedParsed.items.reduce((n, o) => n + o.amount, 0) + closedShares.reduce((n, o) => n + o.amount, 0) > Math.abs(cents))
+      bad.owed = ui.owed.over
     setLocal(bad)
     if (Object.keys(bad).length > 0) throw new ApiError(422, 'validation_failed', '')
     const abs = Math.abs(cents!)
@@ -211,8 +235,11 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       // Only an income or expense of a cash account, not a management cost, can be in an event (issue #136).
       event_id: account && !invest && !isCost ? event || null : null,
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
+      ...(owedParsed?.ok ? { owed: owedParsed.items } : openShares.length > 0 ? { owed: [] } : {}),
     }
-    return tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body)
+    const saved = await (tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body))
+    const share = kind === 'income' && !asDraft ? linkable.find((i) => i.id === linkShare) : undefined
+    return share ? writes.linkOwed({ id: share.id, transaction_id: saved.id }) : saved
   })
   const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : sp ? writes.deleteSplit(sp.id) : writes.deleteTransaction(tx!.id)))
   const ask = useConfirm()
@@ -263,7 +290,10 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   // cash account; one already split stays a split.
   // Not a management cost, nor a movement with a cashback: the split could
   // not keep them.
-  const canSplit = kind === 'expense' && cashAccount && !tr && !isCost && !isDraft && !(tx && !sp && tx.cashback_bp != null)
+  const canSplit = kind === 'expense' && cashAccount && !tr && !isCost && !isDraft && !(tx && !sp && tx.cashback_bp != null) && !owing && closedShares.length === 0
+  // Shares others owe back (issue #200): a plain expense, not a part, a
+  // management cost or money taken out of an investment.
+  const canOwe = kind === 'expense' && !tr && !sp && !isDraft && !isCost && !(fromAcc?.kind === 'investment' && capital) && !splitting
   const paid = parseEuro(amount)
   const splitLeft = splitParts(paid !== null ? Math.abs(paid) : 0, parts).left
   const setPart = (i: number, change: Partial<PartDraft>) => setParts(parts.map((p, j) => (j === i ? { ...p, ...change } : p)))
@@ -281,7 +311,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const slots =
     kind === 'transfer'
       ? ['from_account_id', 'to_account_id', 'amount', 'date', 'fee', 'fee_account_id', 'note', ...(bothInvest ? ['fee_cost_account_id'] : [])]
-      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'cashback_date', 'event_id', 'description', 'note']
+      : ['amount', 'account_id', 'date', 'capital_flow', 'merchant', 'category_id', 'fee_cost_account_id', 'cashback_bp', 'cashback_account_id', 'cashback_date', 'event_id', 'description', 'note', 'owed']
   const general = formErrorText(error, slots)
 
   const title = kind === 'transfer' && tr ? ui.form.transfer : editing ? ui.form.editTransaction : ui.form.newTransaction
@@ -513,7 +543,44 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                   )}
                 </>
               )}
+              {canOwe && (
+                <>
+                  <label className="toggle-row">
+                    <input type="checkbox" role="switch" className="switch" checked={owing} onChange={(e) => setOwing(e.target.checked)} />
+                    <span>
+                      <b>{ui.owed.toggle}</b>
+                      <small className="muted">{ui.owed.toggleHelp}</small>
+                    </span>
+                  </label>
+                  {(owing || closedShares.length > 0) && (
+                    <OwedBox
+                      total={Math.abs(cents ?? 0)}
+                      rows={owing ? owedDrafts : []}
+                      onChange={setOwedDrafts}
+                      closed={closedShares}
+                      people={owedList?.people ?? []}
+                      bad={owedBad}
+                      error={local.owed ?? fieldErr('owed')}
+                    />
+                  )}
+                </>
+              )}
               </>
+            )}
+            {linkable.length > 0 && !isDraft && (
+              <div className="owed-ask">
+                <b>{ui.owed.question}</b>
+                {linkable.slice(0, 4).map((i) => (
+                  <button type="button" key={i.id} className="owed-pick" aria-pressed={linkShare === i.id} onClick={() => setLinkShare(linkShare === i.id ? '' : i.id)}>
+                    <PersonDot name={i.person} />
+                    <span className="owed-pick-t">
+                      <b>{i.person}</b> · {i.expense.merchant_name || i.expense.description || formatDayMonth(i.expense.date)}
+                    </span>
+                    <b className="num">{formatCents(i.amount)}</b>
+                  </button>
+                ))}
+                <small className="muted">{ui.owed.questionHelp}</small>
+              </div>
             )}
             {cashAccount && !isCost && (events.length > 0 || event) && (
               <Field label={ui.events.field} htmlFor="tp-event" error={fieldErr('event_id')}>

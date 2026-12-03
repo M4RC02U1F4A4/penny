@@ -14,6 +14,7 @@ import { accountName } from '../lib/accounts'
 import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
+import { openOwed } from '../lib/owed'
 import { useDebounced } from '../lib/useDebounced'
 import { usePhone } from '../lib/usePhone'
 import { usePopover } from '../lib/usePopover'
@@ -235,6 +236,8 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
 }) {
   const cat = categories.find((c) => c.id === t.category_id)
   const tr = t.transfer
+  // What others still owe back of it (issue #200).
+  const owed = openOwed(t.owed ?? [])
   let icon, title, subtitle, pill, where, amount
   if (tr) {
     const toAcc = accounts.find((a) => a.id === tr.to_account_id)
@@ -281,6 +284,7 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
           <span className="tx-title">{title}</span>
           {t.capital_flow && <span className="tag capital">{t.amount < 0 ? ui.tx.capitalOut : ui.tx.capitalIn}</span>}
           {t.draft ? <span className="tag draft">{ui.tx.draft}</span> : t.needs_review && <span className="tag review">{ui.tx.toReview}</span>}
+          {owed > 0 && <span className="tag owed num">{ui.owed.chip(formatCents(owed))}</span>}
         </b>
         {subtitle && <small className="d-only">{subtitle}</small>}
         <small className="m-only">{tr ? subtitle : [cat?.name ?? ui.tx.uncategorised, where].join(' · ')}</small>
@@ -419,7 +423,7 @@ export function TransactionsPage() {
     return {
       ...e, id: e.cashback_transaction_id!, date: c.date, amount: c.amount, account_id: c.accountId, category_id: cashbackCat?.id ?? null,
       capital_flow: dest?.kind === 'investment', cashback_of: e.id, merchant_id: null, merchant_name: null, description: ui.form.cashback,
-      cashback_bp: null, cashback_account_id: null, cashback_date: null, cashback_transaction_id: null, event_id: null, kind: 'income',
+      cashback_bp: null, cashback_account_id: null, cashback_date: null, cashback_transaction_id: null, event_id: null, kind: 'income', owed: [],
     }
   }
 

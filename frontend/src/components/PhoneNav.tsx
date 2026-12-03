@@ -1,9 +1,9 @@
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject, type TouchEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, ChartPie, ChevronRight, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ChevronRight, HandCoins, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ApiError, post } from '../api/client'
-import { useAccounts, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
+import { useAccounts, useCategories, useMe, useMerchants, useOwed, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
@@ -107,6 +107,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const accounts = accountsQ.data ?? []
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
+  const owed = useOwed().data?.items.reduce((n, i) => n + i.amount, 0) ?? 0
   const me = useMe().data
   const logout = useLogout()
   const changes = useLast30Days()
@@ -147,6 +148,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
           </button>
         </div>
         <div className="sheet-card">
+          {row('/da-ricevere', <HandCoins />, ui.owed.title, owed > 0 ? <span className="num">{formatCents(owed)}</span> : undefined)}
           {row('/ricorrenze', <Repeat />, ui.nav.recurring)}
           {row('/budget', <Target />, ui.nav.budget)}
           {row('/investimenti', <TrendingUp />, ui.nav.investments)}

@@ -37,6 +37,11 @@ export type Split = S['Split']
 export type SplitInput = S['SplitInput']
 export type EventInput = S['EventInput']
 export type Problem = S['Problem']
+export type OwedShare = S['OwedShare']
+export type OwedInput = S['OwedInput']
+export type OwedList = S['OwedList']
+/** An open share with its expense (GET /owed). */
+export type OwedItem = OwedList['items'][number]
 
 export type SankeyNode = Elem<Ok<'/reports/cashflow'>['nodes']>
 export type SankeyLink = Elem<Ok<'/reports/cashflow'>['links']>

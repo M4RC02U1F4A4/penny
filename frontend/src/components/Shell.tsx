@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, LayoutDashboard, LogOut, Plus, Repeat, Search, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, HandCoins, LayoutDashboard, LogOut, Plus, Repeat, Search, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ActionSheet, useLogout, useSwipeDown } from './PhoneNav'
 import { usePhone } from '../lib/usePhone'
-import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useReviewCount } from '../api/queries'
+import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useOwed, useReviewCount } from '../api/queries'
 import type { Account } from '../api/types'
 import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
@@ -59,6 +59,8 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const over = useBudgetReport().data?.filter((b) => b.left < 0).length ?? 0
   const categories = useCategories().data?.length
   const merchants = useMerchants().data?.length
+  // Da ricevere (issue #200) is in the sidebar while someone owes something.
+  const owed = useOwed().data?.items.length ?? 0
   const name = me?.display_name || me?.username || ''
   const link = (to: string, icon: ReactNode, label: string, extra?: ReactNode, badge?: { title: string; over?: boolean }) => (
     <NavLink to={to} end={to === '/'}>
@@ -85,6 +87,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
         {link('/investimenti', <TrendingUp />, ui.nav.investments)}
         {link('/resoconti', <ChartPie />, ui.nav.reports)}
         {link('/ricorrenze', <Repeat />, ui.nav.recurring)}
+        {owed > 0 && link('/da-ricevere', <HandCoins />, ui.owed.title)}
       </nav>
       <div className="sec">
         {ui.nav.accounts}

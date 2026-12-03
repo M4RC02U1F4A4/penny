@@ -21,6 +21,7 @@ import { PhoneNav } from './components/PhoneNav'
 import { BudgetPage } from './pages/BudgetPage'
 import { EventPage } from './pages/EventPage'
 import { RecurringPage } from './pages/RecurringPage'
+import { OwedPage } from './pages/owed/OwedPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TransactionsPage } from './pages/TransactionsPage'
@@ -55,6 +56,7 @@ function Shell() {
           <Route path="/impostazioni" element={<SettingsPage />} />
           <Route path="/impostazioni/api" element={<ApiDocsPage />} />
           <Route path="/ricorrenze" element={<RecurringPage />} />
+          <Route path="/da-ricevere" element={<OwedPage />} />
           <Route path="/budget" element={<BudgetPage />} />
           <Route path="/budget/eventi/:id" element={<EventPage />} />
           <Route path="/esercenti" element={<MerchantsPage />} />

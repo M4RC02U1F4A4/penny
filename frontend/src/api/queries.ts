@@ -26,6 +26,8 @@ import type {
   BudgetStatus,
   BudgetEvent,
   EventInput,
+  OwedList,
+  OwedShare,
   Split,
   SplitInput,
   Series,
@@ -223,6 +225,9 @@ export const useBudgetHistory = (id: string | undefined) =>
     queryFn: () => get<{ items: BudgetStatus[] }>(`/budgets/${id}/history`).then((r) => r.items),
   })
 
+/** The open shares others owe back, with the names already used (issue #200). */
+export const useOwed = () => useQuery({ queryKey: ['owed'], queryFn: () => get<OwedList>('/owed') })
+
 export const useEvents = (archived = false) =>
   useQuery({ queryKey: ['events', archived], queryFn: () => get<{ items: BudgetEvent[] }>('/events' + qs({ archived })).then((r) => r.items) })
 
@@ -266,6 +271,9 @@ export const writes = {
   createSplit: (body: SplitInput) => post<Split>('/splits', body),
   updateSplit: ({ id, ...body }: WithId<SplitInput>) => patch<Split>(`/splits/${id}`, body),
   deleteSplit: (id: string) => del(`/splits/${id}`),
+  receiveOwed: (body: { ids: string[]; account_id: string; date: string; amount?: number }) => post<{ items: Transaction[] }>('/owed/receive', body),
+  linkOwed: ({ id, transaction_id }: { id: string; transaction_id: string }) => post<Transaction>(`/owed/${id}/link`, { transaction_id }),
+  forgiveOwed: (id: string) => post<OwedShare>(`/owed/${id}/forgive`, {}),
   createTransfer: (body: TransferInput) => post<Transfer>('/transfers', body),
   updateTransfer: ({ id, ...body }: WithId<TransferInput>) => patch<Transfer>(`/transfers/${id}`, body),
   deleteTransfer: (id: string) => del(`/transfers/${id}`),
