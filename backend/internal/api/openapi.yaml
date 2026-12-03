@@ -45,6 +45,7 @@ tags:
   - name: transactions
   - name: transfers
   - name: splits
+  - name: owed
   - name: recurring
   - name: budgets
   - name: events
@@ -978,6 +979,84 @@ paths:
       summary: Delete a transaction; transfer legs are refused
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /owed:
+    get:
+      tags: [owed]
+      summary: "What others still owe back (issue #200): every open share, oldest expense first, and the names given before"
+      responses:
+        "200":
+          description: The open shares
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwedList" }
+              example: { items: [{ id: 0193a8e2-7c00-7000-8000-0000000000a1, expense_id: 0193a8e2-7c00-7000-8000-000000000050, person: Carla, amount: 4000, status: open, refund_id: null, forgiven_on: null, expense: { id: 0193a8e2-7c00-7000-8000-000000000050, account_id: 0193a8e2-7c00-7000-8000-000000000003, date: "2026-11-20", amount: -12000, description: "", merchant_name: Pizzeria Il Forno, category_id: 0193a8e2-7c00-7000-8000-000000000012 } }], people: [Carla, Luca] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /owed/receive:
+    post:
+      tags: [owed]
+      summary: "Shares came back: one refund each on a cash account, an income in its expense's category named after the person, and the expense goes down by it"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OwedReceive" }
+            example: { ids: [0193a8e2-7c00-7000-8000-0000000000a1], account_id: 0193a8e2-7c00-7000-8000-000000000003, date: "2026-11-28" }
+      responses:
+        "200":
+          description: The refunds, in the order of ids
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /owed/{id}/link:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [owed]
+      summary: "An income already recorded pays back the share: it moves into the expense's category. An income smaller than the share leaves the rest owed"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_id]
+              properties:
+                transaction_id: { type: string, description: "a plain income of a cash account (owed_not_income), not more than the share (owed_amount_too_large), not paying back another share (owed_already_linked)" }
+            example: { transaction_id: 0193a8e2-7c00-7000-8000-000000000061 }
+      responses:
+        "200": { $ref: "#/components/responses/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /owed/{id}/forgive:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [owed]
+      summary: "Let the share go: it is closed and stays at the user's charge"
+      responses:
+        "200":
+          description: The share
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwedShare" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -2115,6 +2194,15 @@ components:
             - split_replaces_invalid
             - account_required
             - draft_not_allowed
+            - too_many
+            - owed_not_expense
+            - owed_over_amount
+            - owed_closed
+            - owed_refund_read_only
+            - owed_already_linked
+            - owed_account_not_cash
+            - owed_amount_too_large
+            - owed_not_income
         detail: { type: string }
         errors:
           type: array
@@ -2160,6 +2248,7 @@ components:
           have.
         - duplicate: an import occurrence whose series already has that
           due date.
+        - one_share_only: an amount received given with more than one share.
       enum:
         - required
         - invalid
@@ -2177,6 +2266,7 @@ components:
         - too_many
         - unknown_key
         - duplicate
+        - one_share_only
     User:
       type: object
       required: [id, username, display_name, email, role, disabled, created_at, last_login_at, language, notifications]
@@ -2307,7 +2397,7 @@ components:
         name: { type: string, maxLength: 60 }
     Transaction:
       type: object
-      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, draft, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_date, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id]
+      required: [id, account_id, date, amount, description, category_id, merchant_id, merchant_name, note, needs_review, draft, external_id, capital_flow, fee_cost_account_id, cashback_bp, cashback_account_id, cashback_date, cashback_transaction_id, cashback_of, transfer_id, leg, kind, created_at, updated_at, event_id, split_id, owed]
       properties:
         id: { type: string }
         account_id: { type: [string, "null"], description: "null only on a draft not given an account yet" }
@@ -2343,6 +2433,7 @@ components:
         updated_at: { type: string, format: date-time }
         transfer: { $ref: "#/components/schemas/Transfer" }
         split: { $ref: "#/components/schemas/Split", description: "on a part of a split in a list, the whole split" }
+        owed: { type: array, items: { $ref: "#/components/schemas/OwedShare" }, description: "on an expense, what others owe back of it (issue #200), open or closed, in the order given; empty otherwise. The expense counts in full; each share received is a refund that brings it down" }
     TransactionInput:
       type: object
       description: "On create, date and amount are required, and account_id unless draft is true; merchant (a name, created if missing) excludes merchant_id"
@@ -2374,6 +2465,60 @@ components:
         cashback_account_id: { type: [string, "null"], description: "the account the cashback goes to: any account of the user, the same one included" }
         cashback_date: { type: [string, "null"], format: date, description: "the day the cashback comes in, when the bank credits it later than the expense: its transaction takes this date. Not before the expense's date, on either side of a change (cashback_before_expense). Null: the expense's date; it goes when the cashback is taken off" }
         event_id: { type: [string, "null"], description: "puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out" }
+        owed:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/OwedInput" }
+          description: "the shares others owe back of this expense (issue #200); on PATCH they replace the open ones, and the received or let go stay. Only on a plain expense that is not a draft, a capital flow, a management cost or a part (owed_not_expense, also when a PATCH would make it one of those); all of them together no more than the expense (owed_over_amount). The amount and category of a refund follow its share (owed_refund_read_only); a new category on the expense moves its refunds; deleting a refund opens its share again"
+    OwedInput:
+      type: object
+      required: [person, amount]
+      properties:
+        person: { type: string, maxLength: 60, description: "a name, trimmed" }
+        amount: { type: integer, minimum: 1, description: "cents owed back" }
+    OwedShare:
+      type: object
+      required: [id, expense_id, person, amount, status, refund_id, forgiven_on]
+      properties:
+        id: { type: string }
+        expense_id: { type: string }
+        person: { type: string }
+        amount: { type: integer, description: "cents; a share received in part splits in the part received and an open one for the rest" }
+        status: { type: string, enum: [open, received, forgiven] }
+        refund_id: { type: [string, "null"], description: "the income that paid it back" }
+        forgiven_on: { type: [string, "null"], format: date, description: "the day it was let go" }
+    OwedList:
+      type: object
+      required: [items, people]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/OwedShare" }
+              - type: object
+                required: [expense]
+                properties:
+                  expense:
+                    type: object
+                    required: [id, account_id, date, amount, description, merchant_name, category_id]
+                    properties:
+                      id: { type: string }
+                      account_id: { type: [string, "null"] }
+                      date: { type: string, format: date }
+                      amount: { type: integer }
+                      description: { type: string }
+                      merchant_name: { type: [string, "null"] }
+                      category_id: { type: [string, "null"] }
+        people: { type: array, items: { type: string }, description: "the names given to shares, most recent first, at most 100" }
+    OwedReceive:
+      type: object
+      required: [ids, account_id, date]
+      properties:
+        ids: { type: array, minItems: 1, maxItems: 50, items: { type: string }, description: "open shares (owed_closed otherwise)" }
+        account_id: { type: string, description: "the cash account the money came into (owed_account_not_cash)" }
+        date: { type: string, format: date }
+        amount: { type: integer, minimum: 1, description: "with one share only (one_share_only): what came back of it, not more (owed_amount_too_large); the rest stays owed" }
     Transfer:
       type: object
       required: [id, from_account_id, to_account_id, date, amount, fee, fee_account_id, fee_cost_account_id, fee_category_id, note, external_id, leg_ids, created_at, updated_at]
@@ -2804,6 +2949,18 @@ components:
               icon: { type: string }
               color: { type: string }
               archived_on: { type: [string, "null"], format: date }
+        owed:
+          type: array
+          description: "left out when there are none (issue #200): what others owe back of an expense of transactions, in order; refund_key is the income that paid it back, forgiven_on the day it was let go"
+          items:
+            type: object
+            required: [expense_key, person, amount]
+            properties:
+              expense_key: { type: string }
+              person: { type: string }
+              amount: { type: integer, minimum: 1 }
+              refund_key: { type: string }
+              forgiven_on: { type: string, format: date }
         budgets:
           type: array
           description: "left out when there are none (documents before budgets have none)"

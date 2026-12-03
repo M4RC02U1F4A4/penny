@@ -68,6 +68,9 @@ type Transaction struct {
 	Transfer *Transfer `json:"transfer,omitempty"`
 	// Split is the whole split, on its parts in a list.
 	Split *Split `json:"split,omitempty"`
+	// Owed is what others owe back of an expense (issue #200), open or
+	// closed, in the order given; empty on anything else.
+	Owed []OwedShare `json:"owed"`
 }
 
 // TransactionInput is a new transaction. MerchantName finds or creates a
@@ -96,6 +99,8 @@ type TransactionInput struct {
 	CashbackDate *civil.Date
 	// EventID puts the transaction in an event.
 	EventID *string
+	// Owed are the shares others owe back of the expense.
+	Owed []OwedInput
 }
 
 const transactionSelect = `SELECT t.id, t.account_id, t.date, t.amount, t.description, t.category_id, t.merchant_id, m.name,
@@ -119,6 +124,7 @@ func scanTransaction(row interface{ Scan(...any) error }) (Transaction, error) {
 	t.AccountID, t.CategoryID, t.MerchantID, t.MerchantName = strPtr(acc), strPtr(cat), strPtr(mer), strPtr(merName)
 	t.ExternalID, t.TransferID, t.Leg, t.FeeCostAccountID = strPtr(ext), strPtr(tr), strPtr(leg), strPtr(cost)
 	t.NeedsReview, t.CapitalFlow, t.Draft = review == 1, capital == 1, draft == 1
+	t.Owed = []OwedShare{}
 	if cbBP.Valid {
 		bp := int(cbBP.Int64)
 		t.CashbackBP = &bp
@@ -336,6 +342,18 @@ func (s *Store) insertTransaction(ctx context.Context, tx *sql.Tx, userID string
 	if err != nil {
 		return "", duplicateExternal(err, "transactions")
 	}
+	if len(in.Owed) > 0 {
+		if err := s.writeOwed(ctx, tx, userID, id, in.Owed); err != nil {
+			return "", err
+		}
+		t, err := getTransaction(ctx, tx, userID, id)
+		if err != nil {
+			return "", err
+		}
+		if err := checkOwed(ctx, tx, userID, t); err != nil {
+			return "", err
+		}
+	}
 	if in.CashbackBP == nil {
 		return id, nil
 	}
@@ -350,10 +368,21 @@ func (s *Store) CreateTransaction(ctx context.Context, userID string, in Transac
 		if err != nil {
 			return err
 		}
-		t, err = getTransaction(ctx, tx, userID, id)
+		t, err = withOwed(ctx, tx, userID, id)
 		return err
 	})
 	return t, err
+}
+
+// withOwed reads the transaction id with its shares.
+func withOwed(ctx context.Context, q querier, userID, id string) (Transaction, error) {
+	t, err := getTransaction(ctx, q, userID, id)
+	if err != nil {
+		return t, err
+	}
+	ts := []Transaction{t}
+	err = attachOwed(ctx, q, userID, ts)
+	return ts[0], err
 }
 
 // BatchError is the failure of one line of a batch.
@@ -425,6 +454,9 @@ func (s *Store) GetTransaction(ctx context.Context, userID, id string) (Transact
 		if err := attachSplits(ctx, tx, userID, ts); err != nil {
 			return err
 		}
+		if err := attachOwed(ctx, tx, userID, ts); err != nil {
+			return err
+		}
 		t = ts[0]
 		return nil
 	})
@@ -465,6 +497,9 @@ type TransactionPatch struct {
 	// EventSet with a nil EventID takes the transaction out of its event.
 	EventSet bool
 	EventID  *string
+	// OwedSet replaces the open shares of the expense with Owed.
+	OwedSet bool
+	Owed    []OwedInput
 }
 
 func errLegReadOnly() error {
@@ -488,6 +523,13 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if cur.SplitID != nil {
 			return errSplitPartReadOnly()
 		}
+		if refund, err := isRefund(ctx, tx, userID, id); err != nil {
+			return err
+		} else if refund && ((p.Amount != nil && *p.Amount != cur.Amount) || (p.CategorySet && !sameID(p.CategoryID, cur.CategoryID)) ||
+			(p.Draft != nil && *p.Draft) || (p.FeeCostSet && p.FeeCostID != nil) || (p.CapitalFlow != nil && *p.CapitalFlow)) {
+			return errOwedRefundReadOnly()
+		}
+		oldCategory := cur.CategoryID
 		if p.AccountSet {
 			if p.AccountID != nil {
 				if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
@@ -615,7 +657,23 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if err := s.syncCashback(ctx, tx, userID, id); err != nil {
 			return err
 		}
-		t, err = getTransaction(ctx, tx, userID, id)
+		if p.OwedSet {
+			if err := s.writeOwed(ctx, tx, userID, id, p.Owed); err != nil {
+				return err
+			}
+		}
+		if err := checkOwed(ctx, tx, userID, cur); err != nil {
+			return err
+		}
+		if !sameID(oldCategory, cur.CategoryID) {
+			// The refunds of its shares follow the expense.
+			if _, err := tx.ExecContext(ctx, `UPDATE transactions SET category_id = $1, needs_review = $2, updated_at = $3 WHERE user_id = $4
+				AND id IN (SELECT refund_id FROM owed_shares WHERE user_id = $4 AND expense_id = $5 AND refund_id IS NOT NULL)`,
+				cur.CategoryID, b2i(cur.CategoryID == nil), s.stamp(), userID, id); err != nil {
+				return err
+			}
+		}
+		t, err = withOwed(ctx, tx, userID, id)
 		return err
 	})
 	return t, err
@@ -639,6 +697,12 @@ func (s *Store) DeleteTransaction(ctx context.Context, userID, id string) error 
 			return errSplitPartReadOnly()
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`, userID, id); err != nil {
+			return err
+		}
+		if err := reopenOwed(ctx, tx, userID, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM owed_shares WHERE user_id = $1 AND expense_id = $2`, userID, id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND cashback_of = $2`, userID, id); err != nil {
@@ -883,7 +947,10 @@ func (s *Store) ListTransactions(ctx context.Context, userID string, f Transacti
 		if err := attachTransfers(ctx, tx, userID, page.Items); err != nil {
 			return err
 		}
-		return attachSplits(ctx, tx, userID, page.Items)
+		if err := attachSplits(ctx, tx, userID, page.Items); err != nil {
+			return err
+		}
+		return attachOwed(ctx, tx, userID, page.Items)
 	})
 	return page, err
 }

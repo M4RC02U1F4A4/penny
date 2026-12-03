@@ -118,6 +118,16 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 				CashbackBP: t.CashbackBP, CashbackAccountKey: accounts.of(t.CashbackAccountID), CashbackDate: t.CashbackDate, EventKey: events.of(t.EventID)})
 		}
 
+		owed, err := queryAll(ctx, tx, scanOwed, `SELECT `+owedColumns+` FROM owed_shares o JOIN transactions t ON t.id = o.expense_id
+			WHERE o.user_id = $1 ORDER BY t.date, t.id, o.position`, userID)
+		if err != nil {
+			return err
+		}
+		for _, o := range owed {
+			doc.Owed = append(doc.Owed, exportdoc.Owed{ExpenseKey: transactions.must(o.ExpenseID), Person: o.Person, Amount: o.Amount,
+				RefundKey: transactions.of(o.RefundID), ForgivenOn: o.ForgivenOn})
+		}
+
 		trs, err := queryAll(ctx, tx, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 ORDER BY date, id`, userID)
 		if err != nil {
 			return err
@@ -362,6 +372,25 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				return err
 			}
 			set("t", t.Key, newID)
+		}
+		for i, o := range doc.Owed {
+			// The checks of POST /transactions on the whole expense, after
+			// its last share.
+			expense := get("t", o.ExpenseKey)
+			_, err := tx.ExecContext(ctx, `INSERT INTO owed_shares (id, user_id, expense_id, person, amount, position, refund_id, forgiven_on, created_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, NewID(), userID, expense, o.Person, o.Amount, i, opt("t", o.RefundKey), o.ForgivenOn, now)
+			if err := wrap("owed", i, err); err != nil {
+				return err
+			}
+			if i+1 == len(doc.Owed) || doc.Owed[i+1].ExpenseKey != o.ExpenseKey {
+				t, err := getTransaction(ctx, tx, userID, expense)
+				if err == nil {
+					err = checkOwed(ctx, tx, userID, t)
+				}
+				if err := wrap("owed", i, err); err != nil {
+					return err
+				}
+			}
 		}
 		for i, t := range doc.Transfers {
 			set("x", t.Key, NewID())

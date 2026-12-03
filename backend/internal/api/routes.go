@@ -71,6 +71,11 @@ func (a *api) registerRoutes() {
 	a.handle(patch, "/transactions/{id}", Data, a.patchTransaction)
 	a.handle(delete, "/transactions/{id}", Data, a.deleteTransaction)
 
+	a.handle(get, "/owed", Data, a.listOwed)
+	a.handle(post, "/owed/receive", Data, a.receiveOwed)
+	a.handle(post, "/owed/{id}/link", Data, a.linkOwed)
+	a.handle(post, "/owed/{id}/forgive", Data, a.forgiveOwed)
+
 	a.handle(post, "/splits", Data, a.createSplit)
 	a.handle(get, "/splits/{id}", Data, a.getSplit)
 	a.handle(patch, "/splits/{id}", Data, a.patchSplit)

@@ -176,6 +176,11 @@ func (s *Store) writeSplit(ctx context.Context, tx *sql.Tx, userID, id string, i
 		if old.TransferID != nil || old.CashbackOf != nil || old.SplitID != nil || old.CashbackBP != nil || old.FeeCostAccountID != nil || old.Amount >= 0 {
 			return invalid("replaces", "split_replaces_invalid", "only a plain expense, without cashback and not a management cost, can become a split")
 		}
+		if owed, err := hasOwed(ctx, tx, userID, old.ID); err != nil {
+			return err
+		} else if owed {
+			return invalid("replaces", "split_replaces_invalid", "an expense others owe a share of cannot become a split")
+		}
 		if in.ExternalID == nil {
 			in.ExternalID = old.ExternalID
 		}

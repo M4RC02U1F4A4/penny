@@ -29,6 +29,10 @@ const BudgetAmounts = 600
 // SplitParts is how many parts one split payment may have.
 const SplitParts = 50
 
+// OwedShares is how many shares others owe back one expense may have
+// (issue #200), and how many one receipt may close.
+const OwedShares = 50
+
 // PushSubscriptions is how many devices one user may receive notifications
 // on (issue #156).
 const PushSubscriptions = 20

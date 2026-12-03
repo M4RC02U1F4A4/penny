@@ -44,6 +44,19 @@ type Document struct {
 	// Splits carry their parts; the parts are not in Transactions. Left
 	// out when empty (issue #140).
 	Splits []Split `json:"splits,omitempty"`
+	// Owed are the shares others owe back of expenses, open or closed, in
+	// their order; left out when empty (issue #200).
+	Owed []Owed `json:"owed,omitempty"`
+}
+
+// Owed is what one person owes back of an expense of Transactions: open,
+// paid back by the income RefundKey, or let go on ForgivenOn.
+type Owed struct {
+	ExpenseKey string      `json:"expense_key"`
+	Person     string      `json:"person"`
+	Amount     int64       `json:"amount"`
+	RefundKey  *string     `json:"refund_key,omitempty"`
+	ForgivenOn *civil.Date `json:"forgiven_on,omitempty"`
 }
 
 // Header is read first, to refuse an unknown version before the rest.
@@ -250,6 +263,7 @@ func Validate(d Document) []Problem {
 		{"budgets", len(d.Budgets), limits.Budgets},
 		{"events", len(d.Events), limits.Events},
 		{"splits", len(d.Splits), limits.Transactions},
+		{"owed", len(d.Owed), limits.Transactions},
 	} {
 		if s.n > s.max {
 			bad(s.name, "too_many")
@@ -440,6 +454,31 @@ func Validate(d Document) []Problem {
 		text("transactions", i, "description", t.Description, limits.DescriptionLength)
 		text("transactions", i, "note", t.Note, limits.NoteLength)
 		external("transactions", i, t.ExternalID)
+	}
+	amountOf := map[string]int64{}
+	for _, t := range d.Transactions {
+		amountOf[t.Key] = t.Amount
+	}
+	refunds := map[string]bool{}
+	for i, o := range d.Owed {
+		e := o.ExpenseKey
+		ref(transactions, &e, "owed[%d].expense_key", i)
+		ref(transactions, o.RefundKey, "owed[%d].refund_key", i)
+		if transactions[e] && amountOf[e] >= 0 {
+			bad("owed[%d].expense_key", "invalid", i)
+		}
+		if o.RefundKey != nil {
+			if (transactions[*o.RefundKey] && amountOf[*o.RefundKey] <= 0) || refunds[*o.RefundKey] || o.ForgivenOn != nil {
+				bad("owed[%d].refund_key", "invalid", i)
+			}
+			refunds[*o.RefundKey] = true
+		}
+		if !limits.ValidName(o.Person) {
+			bad("owed[%d].person", "invalid", i)
+		}
+		if o.Amount <= 0 || !ledger.ValidAmount(o.Amount) {
+			bad("owed[%d].amount", "invalid", i)
+		}
 	}
 	for i, t := range d.Transfers {
 		from, to := t.FromAccountKey, t.ToAccountKey

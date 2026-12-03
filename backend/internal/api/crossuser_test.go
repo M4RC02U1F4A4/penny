@@ -34,7 +34,8 @@ func seedWorld(c *client) world {
 	w.ids["category"] = c.category("Cibo", "").ID
 	w.ids["merchant"] = c.merchant("Supermercato").ID
 	cash := c.account("Conto corrente", "cash", "current", 0).ID
-	w.ids["transaction"] = c.transaction(map[string]any{"account_id": cash, "date": "2026-11-29", "amount": -6412}).ID
+	tr := c.transaction(map[string]any{"account_id": cash, "date": "2026-11-29", "amount": -6412, "owed": []map[string]any{{"person": "Carla", "amount": 1000}}})
+	w.ids["transaction"], w.ids["owed"] = tr.ID, tr.Owed[0].ID
 	w.ids["transfer"] = c.transfer(map[string]any{"from_account_id": cash, "to_account_id": w.ids["account"], "date": "2026-11-27", "amount": 40000, "fee": 295}).ID
 	s := c.series(map[string]any{"kind": "transaction", "account_id": cash, "amount": -1199, "start_date": "2026-11-30", "auto_post": false})
 	w.ids["series"] = s.ID
@@ -68,6 +69,8 @@ var crossUserCases = map[string]struct {
 	"GET /transactions/{id}":           {"transaction", nil},
 	"PATCH /transactions/{id}":         {"transaction", map[string]any{"amount": -1}},
 	"DELETE /transactions/{id}":        {"transaction", nil},
+	"POST /owed/{id}/link":             {"owed", map[string]any{"transaction_id": "none"}},
+	"POST /owed/{id}/forgive":          {"owed", nil},
 	"GET /transfers/{id}":              {"transfer", nil},
 	"PATCH /transfers/{id}":            {"transfer", map[string]any{"amount": 1}},
 	"DELETE /transfers/{id}":           {"transfer", nil},
@@ -96,7 +99,7 @@ var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": t
 func snapshot(t *testing.T, ts *testServer, userID string) string {
 	t.Helper()
 	var b strings.Builder
-	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events", "splits"} {
+	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events", "splits", "owed_shares"} {
 		rows, err := ts.store.DB().QueryContext(context.Background(), `SELECT * FROM `+table+` WHERE user_id = $1 ORDER BY id`, userID)
 		if err != nil {
 			t.Fatal(err)

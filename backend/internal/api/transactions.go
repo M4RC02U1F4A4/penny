@@ -43,6 +43,8 @@ type transactionBody struct {
 	CashbackTo  optional[string]     `json:"cashback_account_id"`
 	CashbackOn  optional[civil.Date] `json:"cashback_date"`
 	EventID     optional[string]     `json:"event_id"`
+	// Owed replaces the open shares others owe back of the expense.
+	Owed *[]store.OwedInput `json:"owed"`
 }
 
 func (b *transactionBody) check(create bool) []FieldError {
@@ -86,6 +88,9 @@ func (b *transactionBody) check(create bool) []FieldError {
 	if v := b.CashbackBP.Value; v != nil && (*v < 1 || *v > store.MaxCashbackBP) {
 		fs = append(fs, field("cashback_bp", "invalid"))
 	}
+	if b.Owed != nil {
+		fs = append(fs, checkOwed(*b.Owed)...)
+	}
 	return append(fs, checkExternalID(b.ExternalID.Value)...)
 }
 
@@ -104,6 +109,9 @@ func (b *transactionBody) input() store.TransactionInput {
 		NeedsReview: b.NeedsReview, ExternalID: b.ExternalID.Value,
 		CapitalFlow: b.CapitalFlow != nil && *b.CapitalFlow, FeeCostAccountID: b.FeeCost.Value,
 		CashbackBP: b.CashbackBP.Value, CashbackAccountID: b.CashbackTo.Value, CashbackDate: b.CashbackOn.Value, EventID: b.EventID.Value,
+	}
+	if b.Owed != nil {
+		in.Owed = *b.Owed
 	}
 	if b.AccountID.Value != nil {
 		in.AccountID = *b.AccountID.Value
@@ -204,7 +212,7 @@ func (a *api) patchTransaction(w http.ResponseWriter, r *http.Request, c *Caller
 		CapitalFlow: b.CapitalFlow, FeeCostSet: b.FeeCost.Set, FeeCostID: b.FeeCost.Value,
 		CashbackSet: b.CashbackBP.Set, CashbackBP: b.CashbackBP.Value, CashbackAccountSet: b.CashbackTo.Set, CashbackAccountID: b.CashbackTo.Value,
 		CashbackDateSet: b.CashbackOn.Set, CashbackDate: b.CashbackOn.Value,
-		EventSet: b.EventID.Set, EventID: b.EventID.Value,
+		EventSet: b.EventID.Set, EventID: b.EventID.Value, OwedSet: b.Owed != nil, Owed: sliceOf(b.Owed),
 	})
 	if err != nil {
 		return err
