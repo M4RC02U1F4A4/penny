@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowLeftRight, Eye, EyeOff, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useNetWorthFull, useSeries, useSummary, useSummaryMonths, useTransactions } from '../api/queries'
@@ -335,9 +335,23 @@ export function transactionTitle(t: Transaction, accounts: Account[]): string {
   return t.merchant_name || t.description || ui.tx.uncategorised
 }
 
-function LatestCard() {
-  const latest = useTransactions({}, 6)
-  const page = latest.data?.pages[0]
+/** The rows «Ultimi movimenti» shows. */
+const LATEST_ROWS = 6
+
+export function LatestCard() {
+  // Late cashbacks show under their expense, not as rows of their own: when
+  // the newest movements are mostly those, ask for more until the card has
+  // its rows or there is nothing more (issue #204).
+  const latest = useTransactions({}, LATEST_ROWS * 3)
+  const shown = foldLateCashbacks(latest.data?.pages.flatMap((p) => p.items) ?? [])
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = latest
+  const short = shown.length < LATEST_ROWS && hasNextPage
+  // Once per page that arrives: a page can come and go between two renders.
+  const pages = latest.data?.pages.length ?? 0
+  useEffect(() => {
+    if (short && !isFetchingNextPage) void fetchNextPage()
+  }, [short, pages, isFetchingNextPage, fetchNextPage])
+  const rows = shown.slice(0, LATEST_ROWS)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []
   const open = useTransactionPanel()
@@ -348,11 +362,11 @@ function LatestCard() {
         <h2>{ui.overview.latest}</h2>
         <Link to="/movimenti">{ui.actions.all}</Link>
       </div>
-      {latest.isError ? <LoadError error={latest.error} /> : page?.items.length === 0 && <div className="empty">{ui.overview.nothingYet}</div>}
+      {latest.isError ? <LoadError error={latest.error} /> : latest.isSuccess && !hasNextPage && rows.length === 0 && <div className="empty">{ui.overview.nothingYet}</div>}
       <div className="list">
         {/* Grouped by day, each with its total (issue #184); a transfer
             moves money between accounts and counts nothing. */}
-        {byDay(withFeesUnderTransfers(foldLateCashbacks(page?.items ?? [])).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
+        {byDay(withFeesUnderTransfers(rows).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
           <div className="day" key={day.date}>
             <div className="day-hd">
               <span>{relativeDay(day.date, now)}</span>
