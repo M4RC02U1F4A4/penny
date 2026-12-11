@@ -9,6 +9,7 @@ import { accountName } from '../lib/accounts'
 import { formatDayHeading, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { checkRows, checkSummary, lastMonth } from '../lib/spotCheck'
+import { DateField } from '../components/DateField'
 
 /** What a row reads: the merchant or description, and below it the
  * category, the split or the transfer. */
@@ -70,9 +71,9 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
       <div className="card spot-bar">
         <span className="spot-range">
           <label htmlFor="spot-from" className="muted">{ui.accountPage.checkFrom}</label>
-          <input id="spot-from" type="date" className="input" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+          <DateField id="spot-from" value={range.from} onChange={(d) => setRange({ ...range, from: d })} />
           <label htmlFor="spot-to" className="muted">{ui.accountPage.checkTo}</label>
-          <input id="spot-to" type="date" className="input" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          <DateField id="spot-to" value={range.to} onChange={(d) => setRange({ ...range, to: d })} />
         </span>
         <span className="spot-sep" />
         <span className="spot-stat">

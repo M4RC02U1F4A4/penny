@@ -206,6 +206,10 @@ export const en: Dict = {
     meBody: 'All your data is erased and can’t be recovered.',
   },
   form: {
+    // A date field, day first in every language (issue #206).
+    datePlaceholder: 'dd/mm/yyyy',
+    invalidDate: 'Not a valid date',
+    pickDate: 'Pick from the calendar',
     split: 'Split into several parts',
     splitHelp: 'One payment on the account, one part per category.',
     addPart: 'Add a part',

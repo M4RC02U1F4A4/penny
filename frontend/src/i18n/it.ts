@@ -208,6 +208,10 @@ export const it = {
     meBody: 'Tutti i tuoi dati vengono cancellati e non si possono recuperare.',
   },
   form: {
+    // A date field, day first in every language (issue #206).
+    datePlaceholder: 'gg/mm/aaaa',
+    invalidDate: 'Data non valida',
+    pickDate: 'Scegli dal calendario',
     split: 'Dividi in più spese',
     splitHelp: 'Un solo pagamento sul conto, una spesa per categoria.',
     addPart: 'Aggiungi una parte',

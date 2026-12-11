@@ -205,6 +205,10 @@ export const fr: Dict = {
     meBody: 'Toutes tes données sont effacées et ne peuvent pas être récupérées.',
   },
   form: {
+    // A date field, day first in every language (issue #206).
+    datePlaceholder: 'jj/mm/aaaa',
+    invalidDate: 'Date non valide',
+    pickDate: 'Choisir dans le calendrier',
     split: 'Diviser en plusieurs dépenses',
     splitHelp: 'Un seul paiement sur le compte, une dépense par catégorie.',
     addPart: 'Ajouter une part',

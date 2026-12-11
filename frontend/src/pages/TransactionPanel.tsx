@@ -16,6 +16,7 @@ import { formatCents, parseEuro } from '../lib/money'
 import { splitParts, type PartDraft } from '../lib/splits'
 import { matchingShares, owedRows, type OwedDraft } from '../lib/owed'
 import { OwedBox, PersonDot } from './owed/OwedBox'
+import { DateField } from '../components/DateField'
 
 type Kind = 'expense' | 'income' | 'transfer'
 
@@ -392,7 +393,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                 <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
               </Field>
               <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
-                <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+                <DateField id="tp-date" value={date} onChange={setDate} required />
               </Field>
             </div>
             <div className="row2">
@@ -431,7 +432,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                   none={isDraft ? ui.tx.noAccount : undefined} />
               </Field>
               <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
-                <input id="tp-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+                <DateField id="tp-date" value={date} onChange={setDate} required />
               </Field>
             </div>
             {fromAcc?.kind === 'investment' && (
@@ -524,7 +525,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                       </div>
                       <Field label={ui.form.cashbackDate} htmlFor="tp-cbdate" error={fieldErr('cashback_date') ?? local.cashbackDate}>
                         <span className="cashback-date">
-                          <input id="tp-cbdate" type="date" className="input" value={cashbackDate} min={date || undefined} onChange={(e) => setCashbackDate(e.target.value)} />
+                          <DateField id="tp-cbdate" value={cashbackDate} min={date || undefined} onChange={setCashbackDate} />
                           {cashbackDate && (
                             <button type="button" className="icon-btn" aria-label={ui.form.cashbackDateClear} onClick={() => setCashbackDate('')}>
                               <X />

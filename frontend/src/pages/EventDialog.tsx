@@ -13,6 +13,7 @@ import { accountName } from '../lib/accounts'
 import { formatDayMonth, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { useDebounced } from '../lib/useDebounced'
+import { DateField } from '../components/DateField'
 
 /** The icons an event can take. */
 export const EVENT_ICONS = ['plane', 'house', 'car', 'gift', 'heart', 'utensils', 'shirt', 'tag']
@@ -91,11 +92,11 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
         <div className="row2">
           <div className="field">
             <label htmlFor="e-from">{ui.events.from}</label>
-            <input id="e-from" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
+            <DateField id="e-from" value={start} onChange={setStart} />
           </div>
           <div className="field">
             <label htmlFor="e-to">{ui.events.to}</label>
-            <input id="e-to" type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <DateField id="e-to" value={end} onChange={setEnd} />
             {err('end') && <span className="field-error">{err('end')}</span>}
           </div>
         </div>
@@ -168,11 +169,11 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
       <div className="row2">
         <div className="field">
           <label htmlFor="ep-from">{ui.events.pickFrom}</label>
-          <input id="ep-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField id="ep-from" value={from} onChange={setFrom} />
         </div>
         <div className="field">
           <label htmlFor="ep-to">{ui.events.pickTo}</label>
-          <input id="ep-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField id="ep-to" value={to} onChange={setTo} />
         </div>
       </div>
       <div className="ev-pick">

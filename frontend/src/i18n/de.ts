@@ -200,6 +200,10 @@ export const de: Dict = {
     meBody: 'Alle deine Daten werden gelöscht und lassen sich nicht wiederherstellen.',
   },
   form: {
+    // A date field, day first in every language (issue #206).
+    datePlaceholder: 'TT.MM.JJJJ',
+    invalidDate: 'Kein gültiges Datum',
+    pickDate: 'Im Kalender wählen',
     split: 'In mehrere Ausgaben aufteilen',
     splitHelp: 'Eine einzige Zahlung auf dem Konto, eine Ausgabe pro Kategorie.',
     addPart: 'Teil hinzufügen',

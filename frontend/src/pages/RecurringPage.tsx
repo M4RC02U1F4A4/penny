@@ -18,6 +18,7 @@ import { useConfirm } from '../components/Confirm'
 import { Page, useCustomPanel } from './panels'
 import { RecurringCostsCard } from './RecurringCosts'
 import '../styles/recurring.css'
+import { DateField } from '../components/DateField'
 
 
 export function seriesTitle(s: Series, accounts: Account[]) {
@@ -87,7 +88,7 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
         {error && <small className="down">{error}</small>}
       </div>
       <input className="input num rc-amount" aria-label={ui.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <input className="input rc-date" type="date" aria-label={ui.form.date} value={date} onChange={(e) => setDate(e.target.value)} />
+      <DateField className="rc-date" aria-label={ui.form.date} value={date} onChange={setDate} />
       <button type="button" className="btn" disabled={skip.isPending} onClick={() => skip.mutate(undefined, { onError: fail })}>
         {ui.recurring.skip}
       </button>
@@ -325,12 +326,12 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
         <div className="row2">
           <div className="field">
             <label htmlFor="s-start">{ui.recurring.start}</label>
-            <input id="s-start" type="date" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
+            <DateField id="s-start" value={start} onChange={setStart} />
             {slot('start_date', 'anchor_date')}
           </div>
           <div className="field">
             <label htmlFor="s-end">{ui.recurring.end}</label>
-            <input id="s-end" type="date" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <DateField id="s-end" value={end} onChange={setEnd} />
             {err('end_date') && <span className="field-error">{err('end_date')}</span>}
           </div>
         </div>

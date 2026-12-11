@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal'
 import { errorText, ui } from '../i18n'
 import { addDays, formatDayMonth, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
+import { DateField } from '../components/DateField'
 
 /** "Aggiorna valore" (frame 14): the value of an investment at the end of a
  * day, with what changed since the last valuation. */
@@ -73,7 +74,7 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
         <div className="row2">
           <div className="field">
             <label htmlFor="v-date">{ui.form.date}</label>
-            <input id="v-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField id="v-date" value={date} onChange={setDate} />
           </div>
           <div className="field">
             <label htmlFor="v-value">{ui.account.valueOfAccount}</label>

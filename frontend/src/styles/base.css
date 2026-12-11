@@ -166,6 +166,17 @@ select.input {
 input.input[type='date'] { display: flex; align-items: center; text-align: left; min-height: 40px; }
 input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .input::placeholder { color: var(--t); }
+/* A date field, day first in every language (issue #206): the calendar
+   button inside it on the right; under it the browser's own date field,
+   invisible, only so its calendar opens there. */
+.datefield { position: relative; display: block; min-width: 0; }
+.datefield > .input { padding-right: 42px; }
+.datefield-pick { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--s); cursor: pointer; }
+@media (hover: hover) { .datefield-pick:hover { background: var(--inset); color: var(--p); } }
+.datefield-pick svg { width: 16px; height: 16px; }
+.datefield-native { position: absolute; left: 0; top: 0; width: 100%; height: 40px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.datefield > .field-error { display: block; margin-top: 6px; }
+.cashback-date .datefield { flex: 1; }
 .input[aria-invalid='true'] { box-shadow: 0 0 0 1px var(--red); }
 .field-error { font-size: 12px; color: var(--red); }
 .field-help { font-size: 12px; line-height: 1.4; }

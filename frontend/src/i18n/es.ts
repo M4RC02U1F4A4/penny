@@ -200,6 +200,10 @@ export const es: Dict = {
     meBody: 'Todos tus datos se borran y no se pueden recuperar.',
   },
   form: {
+    // A date field, day first in every language (issue #206).
+    datePlaceholder: 'dd/mm/aaaa',
+    invalidDate: 'Fecha no válida',
+    pickDate: 'Elegir en el calendario',
     split: 'Dividir en varios gastos',
     splitHelp: 'Un solo pago en la cuenta, un gasto por categoría.',
     addPart: 'Añadir una parte',

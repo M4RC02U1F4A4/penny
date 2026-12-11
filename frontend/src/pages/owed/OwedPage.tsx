@@ -18,6 +18,7 @@ import { Page } from '../panels'
 import { AccountSelect } from '../TransactionPanel'
 import { PersonDot } from './OwedBox'
 import '../../styles/owed.css'
+import { DateField } from '../../components/DateField'
 
 const total = (items: OwedItem[]) => items.reduce((n, i) => n + i.amount, 0)
 const what = (i: OwedItem) => i.expense.merchant_name || i.expense.description || formatDayMonth(i.expense.date)
@@ -218,7 +219,7 @@ function ReceiveDialog({ person, shares, partly, onClose }: { person: string; sh
         </div>
         <div className="field">
           <label htmlFor="ow-date">{ui.form.date}</label>
-          <input id="ow-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField id="ow-date" value={date} onChange={setDate} />
         </div>
         <div className="owed-note">
           {ui.owed.refunds(one.length)}{' '}

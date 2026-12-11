@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
+import { DateField } from '../components/DateField'
 
 const SUBTYPES: Record<'cash' | 'investment', string[]> = {
   cash: ['current', 'credit_card', 'cash', 'savings'],
@@ -115,7 +116,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
         <div className="row2">
           <div className="field">
             <label htmlFor="a-open">{ui.account.openingDate}</label>
-            <input id="a-open" type="date" className="input" value={opening} onChange={(e) => setOpening(e.target.value)} />
+            <DateField id="a-open" value={opening} onChange={setOpening} />
             {err('opening_date') && <span className="field-error">{err('opening_date')}</span>}
           </div>
           <div className="field">

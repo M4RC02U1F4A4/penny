@@ -11,6 +11,7 @@ import { nextPeriodStart, periodStartOf, withAmount, type Amount, type BudgetPer
 import { formatMonthYear, parse, shortMonth, today } from '../lib/dates'
 import { BudgetHistoryChart, BudgetSuggestionBox } from './BudgetInsights'
 import { formatCents, parseEuro } from '../lib/money'
+import { DateField } from '../components/DateField'
 
 const PERIODS: BudgetPeriod[] = ['month', 'quarter', 'year', 'custom']
 
@@ -163,7 +164,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
             {period === 'custom' ? (
               <div className="field">
                 <label htmlFor="b-from">{ui.budget.fromPeriod.custom}</label>
-                <input id="b-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+                <DateField id="b-from" value={from} onChange={setFrom} />
               </div>
             ) : (
               <div className="field">
@@ -177,7 +178,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         {!budget && period === 'custom' && (
           <div className="field">
             <label htmlFor="b-to">{ui.budget.to}</label>
-            <input id="b-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DateField id="b-to" value={to} onChange={setTo} />
             {err('end') && <span className="field-error">{err('end')}</span>}
           </div>
         )}
