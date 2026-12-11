@@ -10,7 +10,7 @@
 
 /* Four tiles: the period on ink, on track on lilac, above the pace on
    white, over on pink. */
-.card.bud-strip { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 12px; padding: 0; background: transparent; border-radius: 0; }
+.card.bud-strip { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 12px; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
 .bud-strip > div { padding: 12px 15px; border-radius: 18px; background: var(--container); min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .bud-strip > div:nth-child(1) { background: var(--hero); color: var(--hero-p); }
 .bud-strip > div:nth-child(2) { background: var(--lav); color: #15151c; }
@@ -256,3 +256,10 @@
 .bud-legend i.today { width: 2px; height: 12px; border-radius: 1px; background: var(--p); }
 .bud-legend i.avl { height: 0; border-top: 2px dotted var(--p); border-radius: 0; }
 .ev-title > .icon-btn { width: 34px; height: 34px; background: var(--container); color: var(--p); flex: none; }
+
+/* A desktop window too narrow for four tiles in a row (issue #205): the
+   period on a row of its own, as on a phone. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .card.bud-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bud-strip > div:first-child { grid-column: 1 / -1; }
+}

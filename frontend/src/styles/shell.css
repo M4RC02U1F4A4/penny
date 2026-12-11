@@ -204,3 +204,18 @@
 .notice .icon-btn { width: 24px; height: 24px; margin-left: 4px; color: inherit; }
 /* A tag beside a title (the kind of an account) keeps the text's own type. */
 .top h1 .tag, .top .tag { font-family: var(--font); letter-spacing: 0; font-size: 12px; vertical-align: middle; }
+
+/* A desktop window narrower than 1180 px (issue #205): the search gives up
+   its room first, «Nuovo movimento» keeps only its + (the label stays its
+   name for a screen reader), and buttons that still do not fit go to a
+   second line under the title. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .top { flex-wrap: wrap; row-gap: 10px; }
+  .top .search { width: auto; flex: 0 1 240px; min-width: 150px; }
+  .top .btn.new-tx { font-size: 0; gap: 0; padding: 0 11px; }
+  .top .btn.new-tx svg { margin: 0; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .top .search { min-width: 0; flex-basis: 180px; }
+  .top .search kbd { display: none; }
+}

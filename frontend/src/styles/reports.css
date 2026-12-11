@@ -62,3 +62,10 @@
 /* Per categoria (D3, issue #171): the expense cells of the top categories
    shaded in lilac by size. */
 .rep-table td.heat { background: color-mix(in srgb, var(--lav) calc(var(--k) * 75%), transparent); }
+
+/* A desktop window narrower than 960 px (issue #205): four tiles do not
+   fit in a row, two by two they do. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .rep-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rep-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

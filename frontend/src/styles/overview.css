@@ -143,3 +143,22 @@ button.row { cursor: pointer; }
 .row .m small { color: var(--s); font-size: 12px; }
 .hero .muted { color: var(--hero-s); }
 .hero .down { color: #ff9c87; }
+
+/* A desktop window too narrow for two columns (issue #205): the net worth
+   over the month tiles, now in a row; the cards at the foot one under the
+   other; the expenses table without the six months and the share bar. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .ov-top { grid-template-columns: minmax(0, 1fr); }
+  .month { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; }
+  .ov-bottom { grid-template-columns: minmax(0, 1fr); }
+  .exp-table th:nth-child(3), .exp-table td:nth-child(3), .exp-table th:nth-child(5), .exp-table td:nth-child(5) { display: none; }
+}
+/* Narrower still: the Liquidità / Investimenti split under the figure, the
+   tiles without their small charts. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .nw-hd { flex-wrap: wrap; }
+  .nw-side { flex-direction: row-reverse; align-items: center; width: 100%; justify-content: space-between; }
+  .exp-body { grid-template-columns: 180px minmax(0, 1fr); gap: 20px; }
+  .mtile .spark { display: none; }
+  .mtile .vs { padding-right: 0; }
+}

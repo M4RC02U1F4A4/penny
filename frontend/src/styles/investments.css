@@ -30,3 +30,12 @@
 .ret.neg { background: color-mix(in srgb, var(--red) var(--tint), var(--container)); color: var(--red); }
 .footnote { margin-top: 16px; font-size: 12px; color: var(--s); line-height: 1.5; }
 .card-hd .link { font-size: 12px; }
+
+/* A desktop window narrower than 1180 px (issue #205): the five tiles in
+   two rows, the value across two of three columns as on a phone; the
+   yearly returns over their table. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .inv-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .inv-cards > .card:first-child { grid-column: span 2; }
+  .inv-grid { grid-template-columns: minmax(0, 1fr); }
+}
