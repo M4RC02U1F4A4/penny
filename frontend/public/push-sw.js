@@ -20,15 +20,35 @@ self.addEventListener('push', (event) => {
   )
 })
 
+// Where a tap goes: a page of Penny's own, anything else (another site, a
+// script URL, nonsense) opens the home page (issue #220).
+function pageOf(raw) {
+  const home = new URL('/', self.location.origin)
+  try {
+    const u = new URL(raw || '/', self.location.origin)
+    return u.origin === home.origin ? u : home
+  } catch {
+    return home
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href
+  const url = pageOf(event.notification.data && event.notification.data.url)
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      for (const w of windows) {
-        if ('focus' in w) return w.focus().then((f) => (f && 'navigate' in f ? f.navigate(url) : f))
-      }
-      return self.clients.openWindow(url)
+      // A window already on that page comes forward as it is; any other is
+      // left alone, as it may hold an open form, and a new one opens.
+      const same = windows.find((w) => {
+        try {
+          const at = new URL(w.url)
+          return at.origin === url.origin && at.pathname === url.pathname
+        } catch {
+          return false
+        }
+      })
+      if (same && 'focus' in same) return same.focus()
+      return self.clients.openWindow(url.href)
     }),
   )
 })
