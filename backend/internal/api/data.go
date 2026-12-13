@@ -1,10 +1,7 @@
 package api
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
 	"mime"
 	"net/http"
 
@@ -35,25 +32,21 @@ func (a *api) importDoc(w http.ResponseWriter, r *http.Request, c *Caller) error
 	default:
 		return problem(http.StatusConflict, codeImportInProgress, "another import is running, try again later")
 	}
-	body, err := io.ReadAll(r.Body)
+	// One pass over the body, which stops at the first list past its
+	// limit (issue #209); the answers are the ones of a whole decoding.
+	doc, err := exportdoc.Decode(r.Body)
 	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	var tooLong *exportdoc.LimitError
+	switch {
+	case errors.As(err, &tooLarge):
 		return problem(http.StatusRequestEntityTooLarge, codePayloadTooLarge, "the document is too large")
-	}
-	if err != nil {
-		return err
-	}
-	var h exportdoc.Header
-	if err := json.Unmarshal(body, &h); err != nil {
+	case errors.Is(err, exportdoc.ErrNotObject):
 		return problem(http.StatusBadRequest, codeInvalidRequest, "the body is not a JSON object")
-	}
-	if h.Format != exportdoc.Format || h.Version != exportdoc.Version {
+	case errors.Is(err, exportdoc.ErrVersion):
 		return problem(http.StatusUnprocessableEntity, "export_version_unsupported", "this server reads penny documents of version 1")
-	}
-	var doc exportdoc.Document
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&doc); err != nil {
+	case errors.As(err, &tooLong):
+		return invalid(FieldError{Field: tooLong.Path, Code: tooLong.Code})
+	case err != nil:
 		return problem(http.StatusBadRequest, codeInvalidRequest, "the document is not the expected JSON: "+err.Error())
 	}
 	if ps := exportdoc.Validate(doc); len(ps) > 0 {
