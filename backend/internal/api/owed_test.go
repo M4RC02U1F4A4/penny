@@ -120,11 +120,11 @@ func TestOwedReceivedInPart(t *testing.T) {
 	}
 }
 
-// An income typed by hand ("Satispay da Carla") is linked to the share it
+// An income typed by hand ("Bonifico da Carla") is linked to the share it
 // pays back: it moves into the expense's category.
 func TestOwedLinkedToAnIncome(t *testing.T) {
 	_, alice, conto, cats, cena := owedWorld(t)
-	in := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-25", "amount": 4000, "description": "Satispay da Carla"})
+	in := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-25", "amount": 4000, "description": "Bonifico da Carla"})
 	big := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-25", "amount": 4500})
 	exp := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-25", "amount": -4000})
 	carla := "/owed/" + cena.Owed[0].ID + "/link"
@@ -132,7 +132,7 @@ func TestOwedLinkedToAnIncome(t *testing.T) {
 	alice.wantProblem(http.MethodPost, carla, map[string]any{"transaction_id": exp.ID}, http.StatusUnprocessableEntity, "owed_not_income")
 	var got store.Transaction
 	alice.must(http.MethodPost, carla, map[string]any{"transaction_id": in.ID}, http.StatusOK, &got)
-	if *got.CategoryID != cats["ristoranti"] || got.NeedsReview || got.Description != "Satispay da Carla" {
+	if *got.CategoryID != cats["ristoranti"] || got.NeedsReview || got.Description != "Bonifico da Carla" {
 		t.Fatalf("linked %+v", got)
 	}
 	if c := alice.tx(cena.ID); c.Owed[0].Status != store.OwedReceived || *c.Owed[0].RefundID != in.ID {
