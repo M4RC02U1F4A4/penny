@@ -138,7 +138,7 @@ func demoDocument() Document {
 		first := civil.New(2025, 10+0, 1).AddMonths(m, 1)
 		y, mo, _ := first.YMD()
 		day := func(n int) string { return civil.New(y, mo, n).String() }
-		last := civil.DaysIn(first)
+		_, _, last := civil.EndOfMonth(first).YMD()
 
 		occur("treno", civil.New(y, mo, 1), d.txn("corrente", day(1), -5800, "Abbonamento treno", "trasporti", "treno"), "")
 		occur("telefono", civil.New(y, mo, 5), d.txn("carta", day(5), -1199, "Telefono", "abbonamenti", "telefono"), "")

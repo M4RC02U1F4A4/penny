@@ -77,9 +77,6 @@ func daysIn(y int, m time.Month) int {
 	return time.Date(y, m+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-// DaysIn is the number of days of the month d is in.
-func DaysIn(d Date) int { y, m, _ := d.YMD(); return daysIn(y, m) }
-
 // DaysBetween is b − a in days.
 func DaysBetween(a, b Date) int { return int(b - a) }
 

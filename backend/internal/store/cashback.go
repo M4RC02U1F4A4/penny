@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -99,14 +98,4 @@ func checkCashbackDate(expense civil.Date, cashback *civil.Date) error {
 		return invalid("cashback_date", "cashback_before_expense", "a cashback cannot come in before its expense")
 	}
 	return nil
-}
-
-// cashbackOf is the expense a transaction is the cashback of, or "".
-func cashbackOf(ctx context.Context, q querier, userID, id string) (string, error) {
-	var of sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT cashback_of FROM transactions WHERE id = $1 AND user_id = $2`, id, userID).Scan(&of)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return of.String, err
 }
