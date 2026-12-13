@@ -72,9 +72,9 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	if b.MerchantID.Set {
 		in.MerchantID = b.MerchantID.Value
 	}
+	var merchantErrs []FieldError
 	if b.Merchant != nil {
-		name := strings.TrimSpace(*b.Merchant)
-		in.MerchantName = &name
+		in.MerchantName, merchantErrs = merchantName(b.Merchant, b.MerchantID.Set)
 		in.MerchantID = nil
 	}
 	if b.Amount != nil {
@@ -145,8 +145,10 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	if in.EndDate != nil && *in.EndDate < in.StartDate {
 		fs = append(fs, field("end_date", "before_start"))
 	}
-	if in.MerchantName != nil && !limits.ValidName(*in.MerchantName) {
-		fs = append(fs, field("merchant", "invalid"))
+	// Both merchant and merchant_id are refused whatever the kind; a bad
+	// name only when the series keeps it (a transfer drops it).
+	if in.MerchantName != nil || b.MerchantID.Set {
+		fs = append(fs, merchantErrs...)
 	}
 	if len(fs) > 0 {
 		return in, invalid(fs...)
