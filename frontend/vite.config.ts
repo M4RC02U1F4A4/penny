@@ -11,8 +11,8 @@ const DEFAULT_API_TARGET = 'http://localhost:8080'
 // service worker answers with the app shell when they are opened. Anything
 // else goes to the network, where the server still serves the shell for an
 // unknown path: online nothing changes, offline only these open. A new
-// top-level route in App.tsx goes here too.
-const APP_ROUTES = ['movimenti', 'investimenti', 'categorie', 'resoconti', 'impostazioni', 'ricorrenze', 'esercenti', 'conti', 'budget']
+// top-level route in App.tsx goes here too (src/routes.test.ts checks).
+const APP_ROUTES = ['movimenti', 'investimenti', 'categorie', 'resoconti', 'impostazioni', 'ricorrenze', 'da-ricevere', 'esercenti', 'conti', 'budget']
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_')
