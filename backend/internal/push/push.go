@@ -205,6 +205,12 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte) (go
 	req.Header.Set("Authorization", authz)
 	res, err := s.Client.Do(req)
 	if err != nil {
+		// The endpoint is a capability URL: the error names its host
+		// only, never its path or query (issue #210).
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = fmt.Errorf("%s %s: %w", ue.Op, req.URL.Host, ue.Err)
+		}
 		return false, err
 	}
 	defer res.Body.Close()

@@ -179,3 +179,24 @@ func TestSendDoesNotFollowRedirects(t *testing.T) {
 		t.Fatalf("redirect followed %v, err %v", followed, err)
 	}
 }
+
+// Issue #210: an endpoint is a capability URL; a failed send names its
+// host, never its path or query.
+func TestSendErrorHidesTheEndpointPath(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	host := srv.Listener.Addr().String()
+	client := srv.Client()
+	srv.Close() // nothing answers there any more
+	ua, _ := ecdh.P256().GenerateKey(nil)
+	keys, _ := NewKeys()
+	s := &Sender{Keys: keys, Client: client, Now: time.Now}
+	sub := Subscription{Endpoint: "https://" + host + "/push/secret-device-token?k=secret-query", P256dh: base64.RawURLEncoding.EncodeToString(ua.PublicKey().Bytes()),
+		Auth: base64.RawURLEncoding.EncodeToString(make([]byte, 16)), Origin: "https://penny.example.org"}
+	_, err := s.Send(context.Background(), sub, []byte("x"))
+	if err == nil {
+		t.Fatal("sent to a closed server")
+	}
+	if msg := err.Error(); strings.Contains(msg, "secret") || !strings.Contains(msg, host) {
+		t.Fatalf("error %q", msg)
+	}
+}

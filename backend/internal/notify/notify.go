@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net/url"
 	"sync"
 	"time"
 
@@ -219,7 +220,8 @@ func (n *Notifier) send(ctx context.Context, u store.PushUser, kind, ref string,
 				n.Log.Error("push: forget device", "error", err.Error())
 			}
 		case err != nil:
-			n.Log.Warn("push: not delivered", "error", err.Error())
+			// The host only: the endpoint's path is a capability (issue #210).
+			n.Log.Warn("push: not delivered", "host", endpointHost(d.Endpoint), "error", err.Error())
 		default:
 			sent = true
 		}
@@ -230,4 +232,13 @@ func (n *Notifier) send(ctx context.Context, u store.PushUser, kind, ref string,
 	if _, err := n.Store.MarkPushSent(ctx, u.UserID, kind, ref, today); err != nil {
 		n.Log.Error("push: record", "error", err.Error())
 	}
+}
+
+// endpointHost is the push service's host of an endpoint.
+func endpointHost(endpoint string) string {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return ""
+	}
+	return u.Host
 }
