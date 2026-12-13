@@ -200,13 +200,7 @@ func (s *Store) UpdateEvent(ctx context.Context, userID, id string, merge func(c
 		if err != nil {
 			return err
 		}
-		archived := cur.ArchivedOn
-		switch {
-		case in.Archived && archived == nil:
-			archived = &today
-		case !in.Archived:
-			archived = nil
-		}
+		archived := archivedOn(cur.ArchivedOn, in.Archived, today)
 		_, err = tx.ExecContext(ctx, `UPDATE events SET name = $1, amount = $2, start = $3, end_date = $4, icon = $5, color = $6, archived_on = $7,
 			updated_at = $8 WHERE id = $9 AND user_id = $10`, in.Name, in.Amount, in.Start, in.End, in.Icon, in.Color, archived, s.stamp(), id, userID)
 		return err

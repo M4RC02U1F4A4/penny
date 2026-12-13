@@ -246,13 +246,7 @@ func (s *Store) UpdateBudget(ctx context.Context, userID, id string, merge func(
 		if err := checkBudget(ctx, tx, userID, id, in, today); err != nil {
 			return err
 		}
-		archived := cur.ArchivedOn
-		switch {
-		case in.Archived && archived == nil:
-			archived = &today
-		case !in.Archived:
-			archived = nil
-		}
+		archived := archivedOn(cur.ArchivedOn, in.Archived, today)
 		if _, err := tx.ExecContext(ctx, `UPDATE budgets SET carry = $1, archived_on = $2, updated_at = $3 WHERE id = $4 AND user_id = $5`,
 			b2i(in.Carry), archived, s.stamp(), id, userID); err != nil {
 			return err
@@ -334,4 +328,17 @@ func (s *Store) LoadBudgets(ctx context.Context, userID string, today civil.Date
 		return nil
 	})
 	return defs, due, err
+}
+
+// archivedOn is the archive date of an event or budget after an edit that
+// wants it archived or not: the date it already has, today when it is
+// archived now, nil when it is not.
+func archivedOn(cur *civil.Date, archived bool, today civil.Date) *civil.Date {
+	switch {
+	case archived && cur == nil:
+		return &today
+	case !archived:
+		return nil
+	}
+	return cur
 }
