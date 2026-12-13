@@ -1,5 +1,5 @@
 import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeftRight, ArrowRight, Check, History, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Check, History, Plus, Trash2 } from 'lucide-react'
 import { ApiError, del, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
@@ -9,6 +9,7 @@ import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { seriesTitle } from '../lib/series'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
@@ -20,18 +21,6 @@ import { RecurringCostsCard } from './RecurringCosts'
 import '../styles/recurring.css'
 import { DateField } from '../components/DateField'
 
-
-export function seriesTitle(s: Series, accounts: Account[]) {
-  if (s.kind === 'transfer')
-    return (
-      <span className="rc-transfer">
-        {accountName(accounts, s.account_id)}
-        <ArrowRight />
-        {accountName(accounts, s.to_account_id)}
-      </span>
-    )
-  return s.description || ui.tx.uncategorised
-}
 
 function SeriesIcon({ s, accounts, categories }: { s: Series; accounts: Account[]; categories: Category[] }) {
   if (s.kind === 'transfer') {

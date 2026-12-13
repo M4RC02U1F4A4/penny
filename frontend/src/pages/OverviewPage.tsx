@@ -2,7 +2,7 @@ import { useEffect, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowLeftRight, Eye, EyeOff, Plus, Undo2 } from 'lucide-react'
 import { useAccounts, useCategories, useCategoryReport, useFirstOpening, useNetWorth, useNetWorthFull, useSeries, useSummary, useSummaryMonths, useTransactions } from '../api/queries'
-import type { Account, Series, Transaction } from '../api/types'
+import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
@@ -21,6 +21,7 @@ import { groupDays, withFeesUnderTransfers } from '../lib/days'
 import { foldLateCashbacks } from '../lib/cashback'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { seriesTitle } from '../lib/series'
 import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
@@ -270,13 +271,6 @@ function ExpensesCard() {
   )
 }
 
-function seriesTitle(s: Series, accounts: Account[]): string {
-  if (s.kind === 'transfer') {
-    return `${accountName(accounts, s.account_id)} → ${accountName(accounts, s.to_account_id)}`
-  }
-  return s.description
-}
-
 function RecurringCard() {
   // A due date opens its series' edit panel over the page (issue #130).
   const panel = useCustomPanel()
@@ -312,7 +306,7 @@ function RecurringCard() {
                 <b>{Number(date.slice(8, 10))}</b>
               </span>
               <div className="m">
-                <b>{seriesTitle(s, accounts)}</b>
+                <b>{seriesTitle(s, accounts, true)}</b>
                 <small>
                   {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
                 </small>

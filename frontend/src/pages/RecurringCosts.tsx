@@ -6,7 +6,7 @@ import { categoryColor } from '../components/CategoryPill'
 import { ui } from '../i18n'
 import { formatBP, formatCents } from '../lib/money'
 import { recurringSummary, type SeriesCost } from '../lib/recurringCosts'
-import { seriesTitle } from './RecurringPage'
+import { seriesTitle } from '../lib/series'
 
 const useRecurringCosts = () =>
   useQuery({ queryKey: ['recurring', 'costs'], queryFn: () => get<{ items: SeriesCost[] }>('/recurring/costs').then((r) => r.items) })
