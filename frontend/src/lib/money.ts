@@ -13,6 +13,9 @@ export interface FormatOptions {
   /** Add the euro sign where the language puts it: " €" after, with a
    * no-break space so it never wraps alone, or "€" before. */
   currency?: boolean
+  /** Leave the cents out: 'ifAny' when they are zero (an axis), 'none'
+   * always, cut rather than rounded (a value over a bar). */
+  cents?: 'ifAny' | 'none'
 }
 
 function group(n: bigint): string {
@@ -28,7 +31,9 @@ function group(n: bigint): string {
 export function formatCents(cents: number, opts: FormatOptions = {}): string {
   const negative = cents < 0
   const abs = BigInt(Math.abs(Math.trunc(cents)))
-  const text = `${group(abs / 100n)}${ui.format.decimal}${(abs % 100n).toString().padStart(2, '0')}`
+  const rest = abs % 100n
+  const whole = opts.cents === 'none' || (opts.cents === 'ifAny' && rest === 0n)
+  const text = whole ? group(abs / 100n) : `${group(abs / 100n)}${ui.format.decimal}${rest.toString().padStart(2, '0')}`
   const sign = negative ? MINUS : opts.sign && cents > 0 ? '+' : ''
   if (!opts.currency) return sign + text
   return ui.format.currencyBefore ? `${sign}€${text}` : `${sign}${text}\u00a0€`
@@ -78,11 +83,13 @@ export function parseEuro(input: string): number | null {
   return negative ? -cents : cents
 }
 
-/** A percentage in basis points as text: 476 → "4,8%" in Italian. */
-export function formatBP(bp: number | null | undefined, opts: { sign?: boolean } = {}): string {
+/** A percentage in basis points as text: 476 → "4,8%" in Italian; with
+ * `whole`, a round one without its ",0": 500 → "5%". */
+export function formatBP(bp: number | null | undefined, opts: { sign?: boolean; whole?: boolean } = {}): string {
   if (bp === null || bp === undefined) return '—'
   const v = Math.abs(bp) / 100
-  const text = v.toLocaleString(ui.format.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const digits = opts.whole && Math.round(v * 10) % 10 === 0 ? 0 : 1
+  const text = v.toLocaleString(ui.format.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const sign = bp < 0 ? MINUS : opts.sign && bp > 0 ? '+' : ''
   return `${sign}${text}%`
 }

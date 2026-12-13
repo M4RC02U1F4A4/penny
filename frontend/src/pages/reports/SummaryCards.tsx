@@ -23,7 +23,7 @@ export function SummaryCards({ s }: { s: Summary }) {
       <div className="card">
         <div className="lbl">{ui.reports.leftOver}</div>
         <div className={`big num ${s.left_over >= 0 ? 'up' : 'down'}`}>
-          {formatCents(s.left_over, { currency: true })} <span className="pct">{formatBP(s.left_over_bp).replace(',0%', '%')}</span>
+          {formatCents(s.left_over, { currency: true })} <span className="pct">{formatBP(s.left_over_bp, { whole: true })}</span>
         </div>
       </div>
     </div>

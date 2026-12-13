@@ -4,7 +4,7 @@ import { get } from '../api/client'
 import type { Account, Category, Series } from '../api/types'
 import { categoryColor } from '../components/CategoryPill'
 import { ui } from '../i18n'
-import { formatCents } from '../lib/money'
+import { formatBP, formatCents } from '../lib/money'
 import { recurringSummary, type SeriesCost } from '../lib/recurringCosts'
 import { seriesTitle } from './RecurringPage'
 
@@ -51,7 +51,7 @@ export function RecurringCostsCard({ series, accounts, categories, onOpen }: {
             <div><span className="muted">{ui.recurring.costs.income}</span><span className="num up">{formatCents(k(r.income), { sign: true })}</span></div>
             <div><span className="muted">{ui.recurring.costs.invested}</span><span className="num">{formatCents(k(r.invested))}</span></div>
             {r.income > 0 && (
-              <div><span className="muted">{ui.recurring.costs.weight}</span><span className="num">{((r.expenses / r.income) * 100).toFixed(1).replace('.', ',')}%</span></div>
+              <div><span className="muted">{ui.recurring.costs.weight}</span><span className="num">{formatBP(Math.round((r.expenses / r.income) * 10000))}</span></div>
             )}
           </div>
         </div>

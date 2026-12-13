@@ -63,7 +63,7 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
   const path = line<Point>().x((_, i) => x(i)).y((p) => y(p.value)).curve(curveLinear)(points) ?? ''
   const area_ = area<Point>().x((_, i) => x(i)).y0(height).y1((p) => y(p.value)).curve(curveLinear)(points) ?? ''
   const last = points[points.length - 1]!
-  const ticks = yTicks(lo, hi).map((t) => ({ t, label: formatCents(t).replace(/,\d\d$/, '') }))
+  const ticks = yTicks(lo, hi).map((t) => ({ t, label: formatCents(t, { cents: 'none' }) }))
   // The labels are placed absolutely: the gutter takes the width of the
   // longest (mono figures, about 6.5px each).
   const gutter = Math.max(28, ...ticks.map((k) => k.label.length * 6.5))

@@ -543,7 +543,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                       </Field>
                       {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (cashbackDate || date) && (
                         <p className="cashback-result">
-                          {ui.form.cashback} <span className="num up">+{formatCents(cashbackCents)} €</span> {ui.form.cashbackOnDay(cashbackDest.name, formatDayMonth(cashbackDate || date))}
+                          {ui.form.cashback} <span className="num up">{formatCents(cashbackCents, { sign: true, currency: true })}</span> {ui.form.cashbackOnDay(cashbackDest.name, formatDayMonth(cashbackDate || date))}
                           {cashbackDest.kind === 'investment' && <span className="tag capital">{ui.tx.capitalIn}</span>}
                         </p>
                       )}

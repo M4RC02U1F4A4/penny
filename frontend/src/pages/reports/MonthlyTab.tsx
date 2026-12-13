@@ -42,7 +42,7 @@ function MonthlyChart({ months }: { months: MonthSummary[] }) {
         <g key={t}>
           <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke="var(--inset)" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" className="axis">
-            {formatCents(t).replace(/,00$/, '')}
+            {formatCents(t, { cents: 'ifAny' })}
           </text>
         </g>
       ))}

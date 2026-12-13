@@ -178,7 +178,7 @@ function ReceiveDialog({ person, shares, partly, onClose }: { person: string; sh
               <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
               <small className="muted">{formatDayMonth(t.date)} · {accounts.find((a) => a.id === t.account_id)?.name}</small>
             </span>
-            <b className="num up">+{formatCents(t.amount)}</b>
+            <b className="num up">{formatCents(t.amount, { sign: true })}</b>
           </button>
         ))}
       </Modal>

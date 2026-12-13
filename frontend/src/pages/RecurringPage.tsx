@@ -67,7 +67,7 @@ function scheduleLine(s: Series, accounts: Account[]): ReactNode {
 }
 
 function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; accounts: Account[]; categories: Category[] }) {
-  const [amount, setAmount] = useState(formatCents(s.amount) + ' €')
+  const [amount, setAmount] = useState(formatCents(s.amount, { currency: true }))
   const [date, setDate] = useState(o.due_date)
   const [error, setError] = useState<string | null>(null)
   const confirm = useWrite(async () => {

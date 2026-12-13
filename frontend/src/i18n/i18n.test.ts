@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it as test } from 'vitest'
-import { formatCents, parseEuro } from '../lib/money'
+import { formatBP, formatCents, parseEuro } from '../lib/money'
+import { axisK } from '../pages/reports/NetWorthTab'
 import { formatDayHeading, formatDayMonth } from '../lib/dates'
 import { describeSchedule } from '../lib/schedule'
 import { toCSV, csvAmount } from '../lib/csv'
@@ -106,5 +107,38 @@ describe('words by a server code (issue #217)', () => {
     }
     expect(errorText('not_found')).toBe(dictionary('it').errors.not_found)
     expect(systemCategoryName('cashback')).toBe('Cashback')
+  })
+})
+
+describe('numbers without cents follow the language (issue #220)', () => {
+  test('Italian', () => {
+    expect(formatCents(1500000, { cents: 'ifAny' })).toBe('15.000')
+    expect(formatCents(150050, { cents: 'ifAny' })).toBe('1.500,50')
+    expect(formatCents(-129999, { sign: true, cents: 'none' })).toBe('−1.299')
+    expect(formatCents(-50, { cents: 'none' })).toBe('−0')
+    expect(formatCents(123400, { sign: true, cents: 'none' })).toBe('+1.234')
+    expect(formatBP(500, { whole: true })).toBe('5%')
+    expect(formatBP(476, { whole: true })).toBe('4,8%')
+    expect(axisK(-125000)).toBe('−1,25k')
+    expect(axisK(150000000)).toBe('1.500k')
+  })
+  test('English', () => {
+    setLanguage('en')
+    expect(formatCents(1500000, { cents: 'ifAny' })).toBe('15,000')
+    expect(formatCents(150050, { cents: 'ifAny' })).toBe('1,500.50')
+    expect(formatCents(-129999, { cents: 'none' })).toBe('−1,299')
+    expect(formatCents(1250, { sign: true, currency: true })).toBe('+€12.50')
+    expect(formatBP(500, { whole: true })).toBe('5%')
+    expect(formatBP(476, { whole: true })).toBe('4.8%')
+    expect(axisK(-125000)).toBe('−1.25k')
+    expect(axisK(150000000)).toBe('1,500k')
+  })
+  test('German', () => {
+    setLanguage('de')
+    expect(formatCents(1500000, { cents: 'ifAny' })).toBe('15.000')
+    expect(formatCents(-129999, { cents: 'none' })).toBe('−1.299')
+    expect(formatCents(1250, { sign: true, currency: true })).toBe('+12,50\u00a0€')
+    expect(formatBP(476, { whole: true })).toBe('4,8%')
+    expect(axisK(50000)).toBe('0,5k')
   })
 })

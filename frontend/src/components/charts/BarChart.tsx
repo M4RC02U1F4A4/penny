@@ -23,7 +23,7 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
   const y = (v: number) => top + ((max - v) / (max - min)) * plotH
   const ticks: number[] = []
   for (let v = min; v <= max + 1; v += step) ticks.push(v)
-  const tick = (v: number) => formatCents(v).replace(/,00$/, '')
+  const tick = (v: number) => formatCents(v, { cents: 'ifAny' })
   // Room for the longest tick label, in the 11px mono of .axis (about 7
   // units a character): a fixed margin cut "15.000" to ".000" (issue #132).
   const left = Math.max(36, 12 + 7 * Math.max(...ticks.map((t) => tick(t).length)))
@@ -49,7 +49,7 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
             <rect x={x} y={y0} width={bw} height={Math.max(h, 1)} rx={4} fill={fill} opacity={b.partial ? 0.75 : i === bars.length - 1 ? 1 : 0.55}
               strokeDasharray={b.partial ? '4 3' : undefined} stroke={b.partial ? fill : undefined} />
             <text x={x + bw / 2} y={y0 - 8} textAnchor="middle" className="bar-value">
-              {formatCents(b.value, { sign: true }).replace(/,\d\d$/, '')}
+              {formatCents(b.value, { sign: true, cents: 'none' })}
             </text>
             <text x={x + bw / 2} y={height - bottom + 18} textAnchor="middle" className="bar-label">
               {b.label}
