@@ -4,6 +4,19 @@ package schedule
 
 import "github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 
+// Kinds of a series: it posts a transaction or a transfer.
+const (
+	SeriesTransaction = "transaction"
+	SeriesTransfer    = "transfer"
+)
+
+// States of a stored occurrence of a series.
+const (
+	OccurrencePending = "pending"
+	OccurrencePosted  = "posted"
+	OccurrenceSkipped = "skipped"
+)
+
 // Units of a schedule.
 const (
 	Day   = "day"

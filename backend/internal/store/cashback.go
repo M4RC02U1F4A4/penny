@@ -21,8 +21,8 @@ import (
 // of the product, like the names of the system categories.
 const cashbackDescription = "Cashback"
 
-// MaxCashbackBP is 100 %.
-const MaxCashbackBP = 10000
+// MaxCashbackBP is 100 % (ledger.MaxCashbackBP).
+const MaxCashbackBP = ledger.MaxCashbackBP
 
 // CashbackAmount is the cashback of an expense (negative amount) at bp
 // basis points, rounded down to the cent.

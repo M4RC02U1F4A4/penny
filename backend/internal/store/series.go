@@ -13,8 +13,8 @@ import (
 
 // Series kinds.
 const (
-	SeriesTransaction = "transaction"
-	SeriesTransfer    = "transfer"
+	SeriesTransaction = schedule.SeriesTransaction
+	SeriesTransfer    = schedule.SeriesTransfer
 )
 
 // Occurrence states. The first three are stored; upcoming and none are
@@ -22,9 +22,9 @@ const (
 // being stored (before the series existed, or beyond what a run catches
 // up), which only a person can post.
 const (
-	OccurrencePending  = "pending"
-	OccurrencePosted   = "posted"
-	OccurrenceSkipped  = "skipped"
+	OccurrencePending  = schedule.OccurrencePending
+	OccurrencePosted   = schedule.OccurrencePosted
+	OccurrenceSkipped  = schedule.OccurrenceSkipped
 	OccurrenceUpcoming = "upcoming"
 	OccurrenceNone     = "none"
 )

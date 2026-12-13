@@ -33,6 +33,9 @@ func ValidSubtype(k Kind, s string) bool {
 // the products of the return calculation stay inside int64.
 const MaxAmount int64 = 1_000_000_000_000
 
+// MaxCashbackBP is the largest cashback rate, 100 % in basis points.
+const MaxCashbackBP = 10000
+
 // ValidAmount reports whether a amount is inside ±MaxAmount.
 func ValidAmount(a int64) bool { return a >= -MaxAmount && a <= MaxAmount }
 

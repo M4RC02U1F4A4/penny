@@ -9,6 +9,7 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 )
 
@@ -445,7 +446,7 @@ func Validate(d Document) []Problem {
 		ref(merchants, t.MerchantKey, "transactions[%d].merchant_key", i)
 		ref(accounts, t.FeeCostAccountKey, "transactions[%d].fee_cost_account_key", i)
 		ref(accounts, t.CashbackAccountKey, "transactions[%d].cashback_account_key", i)
-		if t.CashbackBP != nil && (*t.CashbackBP < 1 || *t.CashbackBP > 10000) {
+		if t.CashbackBP != nil && (*t.CashbackBP < 1 || *t.CashbackBP > ledger.MaxCashbackBP) {
 			bad("transactions[%d].cashback_bp", "invalid", i)
 		}
 		if t.Amount == 0 || !ledger.ValidAmount(t.Amount) {
@@ -504,10 +505,10 @@ func Validate(d Document) []Problem {
 		ref(accounts, s.FeeCostAccountKey, "series[%d].fee_cost_account_key", i)
 		ref(categories, s.CategoryKey, "series[%d].category_key", i)
 		ref(merchants, s.MerchantKey, "series[%d].merchant_key", i)
-		if s.Kind != "transaction" && s.Kind != "transfer" {
+		if s.Kind != schedule.SeriesTransaction && s.Kind != schedule.SeriesTransfer {
 			bad("series[%d].kind", "invalid", i)
 		}
-		if s.Kind == "transfer" && s.ToAccountKey == nil {
+		if s.Kind == schedule.SeriesTransfer && s.ToAccountKey == nil {
 			bad("series[%d].to_account_key", "required", i)
 		}
 		if s.EveryN < 1 || s.EveryN > limits.MaxEveryN {
@@ -516,7 +517,7 @@ func Validate(d Document) []Problem {
 		if !schedule.ValidUnit(s.Unit) {
 			bad("series[%d].unit", "invalid", i)
 		}
-		if (s.Kind == "transfer" && s.Amount <= 0) || s.Amount == 0 || s.Fee < 0 || !ledger.ValidAmount(s.Amount) || !ledger.ValidAmount(s.Fee) {
+		if (s.Kind == schedule.SeriesTransfer && s.Amount <= 0) || s.Amount == 0 || s.Fee < 0 || !ledger.ValidAmount(s.Amount) || !ledger.ValidAmount(s.Fee) {
 			bad("series[%d].amount", "invalid", i)
 		}
 		if s.EndDate != nil && *s.EndDate < s.StartDate {
@@ -531,7 +532,7 @@ func Validate(d Document) []Problem {
 		ref(series, &k, "occurrences[%d].series_key", i)
 		ref(transactions, o.TransactionKey, "occurrences[%d].transaction_key", i)
 		ref(transfers, o.TransferKey, "occurrences[%d].transfer_key", i)
-		if o.State != "pending" && o.State != "posted" && o.State != "skipped" {
+		if o.State != schedule.OccurrencePending && o.State != schedule.OccurrencePosted && o.State != schedule.OccurrenceSkipped {
 			bad("occurrences[%d].state", "invalid", i)
 		}
 		due := k + "|" + o.DueDate.String()
@@ -544,12 +545,12 @@ func Validate(d Document) []Problem {
 		k := b.CategoryKey
 		ref(categories, &k, "budgets[%d].category_key", i)
 		switch b.Period {
-		case "month", "quarter", "year":
+		case report.BudgetMonth, report.BudgetQuarter, report.BudgetYear:
 			// A repeating budget has no end (issue #151).
 			if b.End != nil {
 				bad("budgets[%d].end", "invalid", i)
 			}
-		case "custom":
+		case report.BudgetCustom:
 			if b.End == nil || *b.End < b.Start || civil.DaysBetween(b.Start, *b.End) >= limits.BudgetCustomDays {
 				bad("budgets[%d].end", "invalid", i)
 			}
