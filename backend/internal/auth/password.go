@@ -28,9 +28,10 @@ var b64 = base64.RawStdEncoding
 
 // maxArgonRuns bounds the argon2 runs going on at once (issue #208): each
 // takes 64 MiB, so the bound is a fixed number, not the core count of a
-// host whose container may have a slice of it. Extra callers wait their
-// turn in argonSlots, as long as their request lasts.
-const maxArgonRuns = 2
+// host whose container may have a slice of it. One at a time: with two, a
+// burst of sign-ins sometimes kept a third block resident. Extra callers
+// wait their turn in argonSlots, as long as their request lasts.
+const maxArgonRuns = 1
 
 var argonSlots = make(chan struct{}, maxArgonRuns)
 
@@ -48,9 +49,10 @@ func argonKey(ctx context.Context, pw, salt []byte, t, m uint32, p uint8, keyLen
 	defer func() { <-argonSlots }()
 	key := idKey(pw, salt, t, m, p, keyLen)
 	// The run's 64 MiB are garbage now. Left to the collector's pace, the
-	// heap grows to twice the live runs (two dead blocks beside two live
-	// ones) before they are reused; collecting them before the slot is
-	// given back lets the next run take their place (issue #208).
+	// heap grows to twice the live runs before they are reused; collecting
+	// the block before the slot is given back lets the next run take its
+	// place. The worst case is still one live block and one freed but not
+	// yet reused (issue #208).
 	runtime.GC()
 	return key, nil
 }

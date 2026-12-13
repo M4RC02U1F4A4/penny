@@ -98,9 +98,9 @@ Environment variables only; `.env.example` lists them with comments.
   in front of it wrote. With a chain of proxies, have the closest one put
   the real client last. Set it only when Penny is reachable through the
   proxy alone, or a client could write the header itself.
-- **Memory.** A password check takes 64 MiB and at most two run at once:
-  a burst of parallel sign-ins peaks at about 160 MiB of resident memory.
-  Give the container no less than 256 MiB.
+- **Memory.** A password check takes 64 MiB and they run one at a time:
+  a burst of 30 parallel sign-ins peaks at 152 MiB of resident memory at
+  most. Give the container no less than 256 MiB.
 - **One replica.** The server posts recurring payments itself, at startup
   and daily at `PENNY_RECURRING_TIME`; a restart catches up missed days
   (up to 400 back). Run a single replica.

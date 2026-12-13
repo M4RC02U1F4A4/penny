@@ -68,8 +68,8 @@ func TestAPITokenShape(t *testing.T) {
 	}
 }
 
-// Issues #81 and #208: at most maxArgonRuns argon2 runs at a time, whatever
-// the core count, since each takes 64 MiB.
+// Issues #81 and #208: one argon2 run at a time, whatever the core count,
+// since each takes 64 MiB.
 func TestArgonRunsAreBounded(t *testing.T) {
 	ctx := t.Context()
 	var mu sync.Mutex
@@ -100,8 +100,8 @@ func TestArgonRunsAreBounded(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if most > 2 {
-		t.Fatalf("%d argon2 runs at once, want at most 2", most)
+	if most > maxArgonRuns || maxArgonRuns != 1 {
+		t.Fatalf("%d argon2 runs at once, bound %d, want one at a time", most, maxArgonRuns)
 	}
 }
 
