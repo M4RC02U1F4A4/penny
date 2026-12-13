@@ -125,12 +125,21 @@ export function cashflowCSV(data: Cashflow, categories: Category[]): string {
   return toCSV([ui.reports.csvHeader, ...data.links.map((l) => [name(l.source), name(l.target), csvAmount(l.value)])])
 }
 
+/** The dates a CSV covers. */
+type CsvWindow = { from: string; to: string }
+
+/** The name of a tab's CSV, with the dates it covers. */
+export function csvName(tab: string, w: CsvWindow): string {
+  return `penny-${tab}-${w.from}-${w.to}.csv`
+}
+
 export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('cashflow')
   // The CSV of the tab on screen, set by the tab once its data is there and
   // cleared when it changes or goes, so the button never saves another's.
-  const [csv, setCSV] = useState<(() => string) | null>(null)
-  const onCSV = useCallback((f: (() => string) | null) => setCSV(() => f), [])
+  // A tab with a period of its own names the file with it (issue #220).
+  const [csv, setCSV] = useState<{ text: () => string; window?: CsvWindow } | null>(null)
+  const onCSV = useCallback((f: (() => string) | null, window?: CsvWindow) => setCSV(f ? { text: f, window } : null), [])
   const [period, setPeriod] = usePeriodState(currentYear, 'reports')
   const range = periodRange(period)
   const cashflow = useCashflow(range)
@@ -138,8 +147,8 @@ export function ReportsPage() {
   const categories = useCategories().data ?? []
   const label = periodLabel(period)
   const exportCSV = () => {
-    const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.()
-    if (text) downloadFile(`penny-${tab}-${range.from}-${range.to}.csv`, csvBlob(text))
+    const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.text()
+    if (text) downloadFile(csvName(tab, (tab !== 'cashflow' && csv?.window) || range), csvBlob(text))
   }
   return (
     <Page

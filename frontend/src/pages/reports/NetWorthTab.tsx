@@ -151,7 +151,7 @@ export function netWorthCSV(points: Point[]): string {
 
 /** Patrimonio: the period is the chart's own range, the overview's picker
  * (issue #174); the cards and the tables follow it. */
-export function NetWorthTab({ onCSV }: { onCSV: (csv: (() => string) | null) => void }) {
+export function NetWorthTab({ onCSV }: { onCSV: (csv: (() => string) | null, window?: { from: string; to: string }) => void }) {
   const now = today()
   const first = useFirstOpening()
   const [range, setRange] = useChartRange(now, 'reports')
@@ -164,9 +164,10 @@ export function NetWorthTab({ onCSV }: { onCSV: (csv: (() => string) | null) => 
   const accounts = useAccounts(true).data ?? []
   useEffect(() => {
     if (!data) return
-    onCSV(() => netWorthCSV(data.items))
+    // The file is named with the chart's window, not the page's period.
+    onCSV(() => netWorthCSV(data.items), { from: period.from, to })
     return () => onCSV(null)
-  }, [data, onCSV])
+  }, [data, onCSV, period.from, to])
   if (q.isError) return <LoadError error={q.error} className="card" />
   if (!data) return null
   const days = daysBetween(period.from, to) + 1
