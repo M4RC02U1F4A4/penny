@@ -6,6 +6,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/schedule"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
@@ -226,26 +227,18 @@ func (a *api) deleteSeries(w http.ResponseWriter, r *http.Request, c *Caller) er
 	return nil
 }
 
+// maxOccurrenceDays bounds the range of a series' occurrences (about ten
+// years).
+const maxOccurrenceDays = 3660
+
 func (a *api) listOccurrences(w http.ResponseWriter, r *http.Request, c *Caller) error {
-	var fs []FieldError
 	today := a.today()
-	from := dateParam(r, "from", &fs)
-	to := dateParam(r, "to", &fs)
-	if len(fs) > 0 {
-		return invalid(fs...)
+	// Not ordered: this route has never refused a to before from.
+	p, err := dateRange(r, report.Period{From: today.AddMonths(-12, 1), To: today.AddMonths(3, 31)}, maxOccurrenceDays, false)
+	if err != nil {
+		return err
 	}
-	if from == nil {
-		d := today.AddMonths(-12, 1)
-		from = &d
-	}
-	if to == nil {
-		d := today.AddMonths(3, 31)
-		to = &d
-	}
-	if civil.DaysBetween(*from, *to) > 3660 {
-		return invalid(field("to", "range_too_long"))
-	}
-	os, err := a.store.ListOccurrences(r.Context(), c.UserID(), r.PathValue("id"), *from, *to, today)
+	os, err := a.store.ListOccurrences(r.Context(), c.UserID(), r.PathValue("id"), p.From, p.To, today)
 	if err != nil {
 		return err
 	}

@@ -14,24 +14,32 @@ const maxReportDays = 18300
 
 // period reads from and to, the current month by default.
 func (a *api) period(r *http.Request) (report.Period, error) {
+	today := a.today()
+	return dateRange(r, report.Period{From: civil.StartOfMonth(today), To: civil.EndOfMonth(today)}, maxReportDays, true)
+}
+
+// dateRange reads the query's from and to, those of def when absent. A date
+// that does not parse is invalid for its field; when ordered, a to before
+// from is before_from; a range longer than maxDays is range_too_long, both
+// on to.
+func dateRange(r *http.Request, def report.Period, maxDays int, ordered bool) (report.Period, error) {
 	var fs []FieldError
 	from := dateParam(r, "from", &fs)
 	to := dateParam(r, "to", &fs)
 	if len(fs) > 0 {
 		return report.Period{}, invalid(fs...)
 	}
-	today := a.today()
-	p := report.Period{From: civil.StartOfMonth(today), To: civil.EndOfMonth(today)}
+	p := def
 	if from != nil {
 		p.From = *from
 	}
 	if to != nil {
 		p.To = *to
 	}
-	if p.To < p.From {
+	if ordered && p.To < p.From {
 		return p, invalid(field("to", "before_from"))
 	}
-	if civil.DaysBetween(p.From, p.To) > maxReportDays {
+	if civil.DaysBetween(p.From, p.To) > maxDays {
 		return p, invalid(field("to", "range_too_long"))
 	}
 	return p, nil
