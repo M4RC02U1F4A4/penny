@@ -8,6 +8,7 @@ import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
 import { language, resolveLanguage, setLanguage, ui } from './i18n'
+import { forgetThisDevice } from './lib/push'
 import { AccountPage } from './pages/AccountPage'
 import { ApiDocsPage } from './pages/ApiDocsPage'
 import { AccountDialog } from './pages/AccountPanel'
@@ -78,9 +79,13 @@ export function App() {
   useAuthConfig()
   const qc = useQueryClient()
   const signedOut = me.error instanceof ApiError && me.error.status === 401
-  // The session is over (expired, disabled, deleted): its data goes with it.
+  // The session is over (expired, disabled, deleted): its data goes with
+  // it, and this browser stops receiving its notifications; the server's
+  // list can no longer be reached (issue #218).
   useEffect(() => {
-    if (signedOut) dropUserData(qc)
+    if (!signedOut) return
+    dropUserData(qc)
+    void forgetThisDevice(false)
   }, [signedOut, qc])
   // The account's language, or the browser's before signing in or until one
   // is chosen (issue #154). Every page reads `ui` as it draws, and a new

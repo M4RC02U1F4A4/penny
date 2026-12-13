@@ -8,6 +8,7 @@ import type { Account } from '../api/types'
 import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
+import { forgetThisDevice } from '../lib/push'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { LoadError } from './LoadError'
@@ -16,6 +17,10 @@ import { Avatar } from './Avatar'
 export function useLogout() {
   const qc = useQueryClient()
   return async () => {
+    // First this browser stops receiving the user's notifications, while
+    // the session can still remove the device (issue #218): best effort,
+    // a failure or no connection never keeps anyone signed in.
+    await forgetThisDevice(true)
     try {
       await post('/auth/logout')
     } catch (x) {

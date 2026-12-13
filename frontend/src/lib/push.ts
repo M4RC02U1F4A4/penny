@@ -67,3 +67,45 @@ export async function disablePush(id: string | undefined): Promise<void> {
   if (sub) await sub.unsubscribe()
   if (id) await del(`/push/subscriptions/${id}`)
 }
+
+/** What forgetting a device needs of the server: this user's devices and
+ * the way to remove one (GET and DELETE /push/subscriptions). */
+export interface DeviceList {
+  list: () => Promise<{ id: string; endpoint: string }[]>
+  remove: (id: string) => Promise<void>
+}
+
+/** At most `ms` of `p`; null when it fails or takes longer. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))])
+}
+
+/** This browser stops receiving the user's notifications (issue #218):
+ * the server forgets the device, when `server` is given (the session is
+ * still open), and the browser forgets the subscription. Best effort:
+ * never throws, and each step waits at most `ms`. */
+export async function forgetDevice(sub: PushSubscription, server: DeviceList | null, ms: number): Promise<void> {
+  if (server) {
+    await within(
+      (async () => {
+        const mine = (await server.list()).find((d) => d.endpoint === sub.endpoint)
+        if (mine) await server.remove(mine.id)
+      })(),
+      ms,
+    )
+  }
+  await within(sub.unsubscribe(), ms)
+}
+
+/** Before signing out, or once the session is over (`signedIn` false):
+ * this browser's subscription, if any, goes. Never throws nor blocks for
+ * more than a few seconds, offline included. */
+export async function forgetThisDevice(signedIn: boolean, ms = 2000): Promise<void> {
+  const sub = await within(currentSubscription(), ms)
+  if (!sub) return
+  const server: DeviceList = {
+    list: () => get<{ items: { id: string; endpoint: string }[] }>('/push/subscriptions').then((r) => r.items),
+    remove: (id) => del(`/push/subscriptions/${encodeURIComponent(id)}`),
+  }
+  await forgetDevice(sub, signedIn ? server : null, ms)
+}
