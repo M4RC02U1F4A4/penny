@@ -66,6 +66,32 @@ updates:
           - "minor"
           - "patch"
 
+  # The generator of frontend/src/api/schema.d.ts (npm run gen:api): a
+  # project of its own because openapi-typescript needs TypeScript 5 while
+  # the app is on 7. Nothing of it ships, hence `chore`. A TypeScript major
+  # waits for openapi-typescript to accept it.
+  - package-ecosystem: "npm"
+    directory: "/frontend/tools/gen-api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      gen-api-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   # Base images of the Dockerfile (tag and digest).
   - package-ecosystem: "docker"
     directory: "/"
