@@ -135,14 +135,14 @@ can only point at its owner's account, category and merchant.
   method. A token reaches the user's data, never the account itself:
   changing password or email, managing tokens and deleting the account
   need a browser session.
-- **Administrator**: manages users (create, disable, delete, give a
-  one-time code to reset a password, open or close self-registration). The
-  administrator has **no way to read another user's data**: no endpoint
-  returns it, every data query is filtered by the caller's own `user_id`
-  taken from the session or token, never from the request, and the
-  administrator never sets or learns a user's password: a reset is a code
-  valid 24 hours, which the user spends to choose a new password; every
-  session and API token of the user then ends (issue #101).
+- **Administrator**: manages users (create, disable, delete, open or close
+  self-registration). The administrator has **no way to read another
+  user's data**: no endpoint returns it, every data query is filtered by
+  the caller's own `user_id` taken from the session or token, never from
+  the request, and after creating a user the administrator never sets or
+  learns their password. There is no password reset (the one-time codes
+  of issue #101 went with issue #207): a user who has lost the password is
+  deleted by the administrator and signs up again.
 
 ### Accounts
 
@@ -501,8 +501,7 @@ full list is the builder's, kept in one place in the code, in
 
 - Passwords hashed with Argon2id; login rate-limited per IP and per user.
 - Fixed-lifetime sessions, revoked on logout and on password change; a
-  password change can revoke the API tokens too, a reset by code always
-  does.
+  password change can revoke the API tokens too.
 - Every data query filtered by the authenticated user; a test suite tries
   every endpoint with a second user's ids and expects 404.
 - Logs: method, route template, status, duration, user id. Never amounts,
