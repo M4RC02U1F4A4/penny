@@ -43,14 +43,15 @@ func (a *api) putAvatar(w http.ResponseWriter, r *http.Request, c *Caller) error
 }
 
 // getAvatar serves the caller's own picture. The web app asks for it with
-// ?v=<avatar_at>, so a long private cache is safe.
+// ?v=<avatar_at>, so a private cache is safe; it lasts a day, not longer,
+// for a browser someone else may use after a logout (issue #210).
 func (a *api) getAvatar(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	av, err := a.store.UserAvatar(r.Context(), c.UserID())
 	if err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", av.ContentType)
-	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, err = w.Write(av.Data)
 	return err

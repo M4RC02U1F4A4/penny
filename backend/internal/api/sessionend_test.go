@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"net/http"
 	"testing"
 )
@@ -19,5 +20,22 @@ func TestDisablingAUserDeletesTheirPushSubscriptions(t *testing.T) {
 	}
 	if n := ts.count(`SELECT COUNT(*) FROM push_subscriptions WHERE user_id = $1`, admin.user.ID); n != 1 {
 		t.Fatalf("the administrator has %d subscriptions, want 1", n)
+	}
+}
+
+// Issue #210: whoever uses the browser after a logout does not find the
+// picture in its cache: logout asks the browser to drop its cache, and the
+// picture is kept there a day at most.
+func TestLogoutClearsTheCacheAndThePictureIsShortLived(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	alice.must(http.MethodPut, "/me/avatar", map[string]any{"image": base64.StdEncoding.EncodeToString(tinyPNG(t))}, http.StatusNoContent, nil)
+	r := alice.must(http.MethodGet, "/me/avatar", nil, http.StatusOK, nil)
+	if got := r.header.Get("Cache-Control"); got != "private, max-age=86400" {
+		t.Fatalf("picture Cache-Control %q", got)
+	}
+	r = alice.must(http.MethodPost, "/auth/logout", nil, http.StatusNoContent, nil)
+	if got := r.header.Get("Clear-Site-Data"); got != `"cache"` {
+		t.Fatalf("logout Clear-Site-Data %q", got)
 	}
 }

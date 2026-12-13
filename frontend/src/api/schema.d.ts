@@ -164,7 +164,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Signed out */
+                /** @description Signed out; `Clear-Site-Data: "cache"` asks the browser to drop what it cached of the site */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -299,7 +299,7 @@ export interface paths {
         };
         /**
          * The caller's own profile picture
-         * @description JPEG, PNG or WebP as stored; cached privately for a long time, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
+         * @description JPEG, PNG or WebP as stored; cached privately for a day, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
          */
         get: {
             parameters: {

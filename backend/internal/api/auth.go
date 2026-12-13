@@ -219,6 +219,9 @@ func (a *api) logout(w http.ResponseWriter, r *http.Request, c *Caller) error {
 		}
 	}
 	a.clearSessionCookie(w)
+	// The browser drops what it cached for the site, the picture included,
+	// for whoever uses it next (issue #210).
+	w.Header().Set("Clear-Site-Data", `"cache"`)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

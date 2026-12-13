@@ -119,7 +119,7 @@ paths:
       summary: End the current session
       security: []
       responses:
-        "204": { description: Signed out }
+        "204": { description: "Signed out; `Clear-Site-Data: \"cache\"` asks the browser to drop what it cached of the site" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /me:
@@ -184,7 +184,7 @@ paths:
     get:
       tags: [session]
       summary: The caller's own profile picture
-      description: JPEG, PNG or WebP as stored; cached privately for a long time, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
+      description: JPEG, PNG or WebP as stored; cached privately for a day, so ask with ?v=<avatar_at>. Nobody can fetch someone else's.
       responses:
         "200":
           description: The picture
