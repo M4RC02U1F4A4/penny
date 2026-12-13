@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, Merge, Plus, Store } from 'lucide-react'
-import { ApiError, patch, post } from '../api/client'
+import { patch, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useTransactions, useWrite } from '../api/queries'
 import type { Merchant } from '../api/types'
 import { LoadError } from '../components/LoadError'
@@ -24,7 +24,7 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
   const recent = useTransactions({ merchant: m?.id }, 3, !!m).data?.pages[0]
   const categories = useCategories().data ?? []
   const accounts = useAccounts(true).data ?? []
-  const fail = (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : undefined))
+  const fail = (e: unknown) => setError(errorText(e))
   const save = useWrite(() => (m ? patch(`/merchants/${m.id}`, { name: name.trim() }) : post('/merchants', { name: name.trim() })))
   const merge = useWrite(() => post(`/merchants/${m!.id}/merge`, { into }))
   const ask = useConfirm()

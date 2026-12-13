@@ -1,3 +1,4 @@
+import { ApiError } from '../api/client'
 import { afterEach, describe, expect, it as test } from 'vitest'
 import { formatBP, formatCents, parseEuro } from '../lib/money'
 import { axisK } from '../pages/reports/NetWorthTab'
@@ -140,5 +141,13 @@ describe('numbers without cents follow the language (issue #220)', () => {
     expect(formatCents(1250, { sign: true, currency: true })).toBe('+12,50\u00a0€')
     expect(formatBP(476, { whole: true })).toBe('4,8%')
     expect(axisK(50000)).toBe('0,5k')
+  })
+})
+
+describe('errorText of any error', () => {
+  test('an ApiError by its code, anything else by the general words', () => {
+    expect(errorText(new ApiError(404, 'not_found', ''))).toBe(errorText('not_found'))
+    expect(errorText(new Error('not_found'))).toBe(errorText(undefined))
+    expect(errorText(null)).toBe(errorText(undefined))
   })
 })

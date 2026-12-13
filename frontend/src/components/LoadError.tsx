@@ -1,4 +1,3 @@
-import { ApiError } from '../api/client'
 import { errorText } from '../i18n'
 
 /** What a card or a list shows when its data did not arrive: the problem's
@@ -6,7 +5,7 @@ import { errorText } from '../i18n'
 export function LoadError({ error, className = '' }: { error: unknown; className?: string }) {
   return (
     <div className={`empty ${className}`.trim()} role="alert">
-      {errorText(error instanceof ApiError ? error.code : undefined)}
+      {errorText(error)}
     </div>
   )
 }

@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Scale } from 'lucide-react'
-import { ApiError } from '../api/client'
 import { useAccounts, useCapitalFlows, useValuations, useWrite, writes } from '../api/queries'
 import type { Account } from '../api/types'
 import { Icon } from '../components/Icon'
@@ -31,7 +30,7 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (cents === null) return setError(ui.fields.invalid!)
-    save.mutate({ account: accountId, date, value: cents }, { onSuccess: onClose, onError: (x) => setError(errorText(x instanceof ApiError ? x.code : undefined)) })
+    save.mutate({ account: accountId, date, value: cents }, { onSuccess: onClose, onError: (x) => setError(errorText(x)) })
   }
   return (
     <form onSubmit={submit} noValidate>

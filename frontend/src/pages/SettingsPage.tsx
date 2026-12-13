@@ -116,7 +116,7 @@ function ProfileSection({ me }: { me: User }) {
       // /me now answers 401: the login page comes back and the data goes (App).
       await qc.invalidateQueries({ queryKey: ['me'] })
     } catch (x) {
-      setDelErr(errorText(x instanceof ApiError ? x.code : undefined))
+      setDelErr(errorText(x))
     }
   }
   return (
@@ -240,7 +240,7 @@ function UserRow({ u, me }: { u: User; me: User }) {
   const ask = useConfirm()
   const [err, setErr] = useState<string | null>(null)
   const name = u.display_name || u.username
-  const onError = (x: Error) => setErr(errorText(x instanceof ApiError ? x.code : undefined))
+  const onError = (x: Error) => setErr(errorText(x))
   // The username is what the person signs in with: always shown, the email
   // after it (issue #207).
   const who = u.email ? `${u.username} · ${u.email}` : u.username
@@ -709,7 +709,7 @@ function LanguageCard() {
     try {
       qc.setQueryData(['me'], await patch<User>('/me', { language: code }))
     } catch (x) {
-      setError(errorText(x instanceof ApiError ? x.code : undefined))
+      setError(errorText(x))
     }
   }
   return (

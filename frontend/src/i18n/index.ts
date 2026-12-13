@@ -3,6 +3,7 @@
 // i18n.test.ts. `ui` is a live binding: setLanguage swaps it, and the app
 // draws itself again (App keys its pages on the language).
 
+import { ApiError } from '../api/client'
 import { de } from './de'
 import { en } from './en'
 import { es } from './es'
@@ -66,7 +67,10 @@ function word(words: Record<string, string>, key: string | undefined | null): st
   return key && Object.hasOwn(words, key) ? words[key] : undefined
 }
 
-export function errorText(code: string | undefined): string {
+/** The words for an error: an ApiError by its code, or a code itself; the
+ * general words for anything else. */
+export function errorText(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : typeof error === 'string' ? error : undefined
   return word(ui.errors, code) || ui.errors.fallback!
 }
 

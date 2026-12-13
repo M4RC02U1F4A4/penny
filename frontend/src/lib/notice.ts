@@ -1,7 +1,6 @@
 // The error line of an action that has no form of its own to show it in (a
 // delete, a toggle, a download): one at a time, until closed or replaced.
 import { useSyncExternalStore } from 'react'
-import { ApiError } from '../api/client'
 import { errorText } from '../i18n'
 
 export interface Notice {
@@ -20,7 +19,7 @@ function set(n: Notice | null) {
 
 /** Shows the text of what went wrong; it goes away by itself after a while. */
 export function showError(e: unknown): void {
-  set({ id: (current?.id ?? 0) + 1, text: errorText(e instanceof ApiError ? e.code : undefined) })
+  set({ id: (current?.id ?? 0) + 1, text: errorText(e) })
   clearTimeout(timer)
   timer = setTimeout(dismissError, 8000)
 }

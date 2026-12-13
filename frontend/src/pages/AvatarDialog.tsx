@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ImageIcon } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ApiError, api } from '../api/client'
+import { api } from '../api/client'
 import { Modal } from '../components/Modal'
 import { errorText, ui } from '../i18n'
 import { clampOffset, cropToBase64 } from '../lib/avatar'
@@ -54,7 +54,7 @@ export function AvatarDialog({ file, onClose }: { file: File; onClose: () => voi
       await qc.invalidateQueries({ queryKey: ['me'] })
       onClose()
     } catch (x) {
-      setError(errorText(x instanceof ApiError ? x.code : undefined))
+      setError(errorText(x))
       setBusy(false)
     }
   }

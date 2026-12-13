@@ -65,7 +65,7 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
     return post(`/occurrences/${o.id}/confirm`, { amount: s.kind === 'transfer' ? Math.abs(cents) : cents, date })
   })
   const skip = useWrite(() => post(`/occurrences/${o.id}/skip`))
-  const fail = (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : undefined))
+  const fail = (e: unknown) => setError(errorText(e))
   return (
     <div className="rc-confirm">
       <SeriesIcon s={s} accounts={accounts} categories={categories} />
