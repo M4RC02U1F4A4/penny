@@ -528,6 +528,14 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		} else if refund && ((p.Amount != nil && *p.Amount != cur.Amount) || (p.CategorySet && !sameID(p.CategoryID, cur.CategoryID)) ||
 			(p.Draft != nil && *p.Draft) || (p.FeeCostSet && p.FeeCostID != nil) || (p.CapitalFlow != nil && *p.CapitalFlow)) {
 			return errOwedRefundReadOnly()
+		} else if refund && p.AccountSet && p.AccountID != nil {
+			// A refund stays on a cash account, where it lowers its
+			// expense's category.
+			if a, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
+				return err
+			} else if a.Kind != ledger.Cash {
+				return errOwedRefundReadOnly()
+			}
 		}
 		oldCategory := cur.CategoryID
 		if p.AccountSet {

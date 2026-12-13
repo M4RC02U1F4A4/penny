@@ -4290,7 +4290,7 @@ export interface components {
             cashback_date?: string | null;
             /** @description puts the transaction in an event; only an income or expense of a cash account that is not a management cost nor a cashback, linked or in the Cashback category (event_not_allowed); null takes it out */
             event_id?: string | null;
-            /** @description the shares others owe back of this expense (issue #200); on PATCH they replace the open ones, and the received or let go stay. Only on a plain expense that is not a draft, a capital flow, a management cost or a part (owed_not_expense, also when a PATCH would make it one of those); all of them together no more than the expense (owed_over_amount). The amount and category of a refund follow its share (owed_refund_read_only); a new category on the expense moves its refunds; deleting a refund opens its share again */
+            /** @description the shares others owe back of this expense (issue #200); on PATCH they replace the open ones, and the received or let go stay. Only on a plain expense of a cash account that is not a draft, a capital flow, a management cost or a part (owed_not_expense, also when a PATCH would make it one of those); all of them together no more than the expense (owed_over_amount). The amount and category of a refund follow its share, and it stays on a cash account (owed_refund_read_only); a new category on the expense moves its refunds; deleting a refund opens its share again */
             owed?: components["schemas"]["OwedInput"][];
         };
         OwedInput: {

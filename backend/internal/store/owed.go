@@ -159,10 +159,11 @@ func isRefund(ctx context.Context, q querier, userID, id string) (bool, error) {
 }
 
 // owedExpense is true for a transaction that can carry shares: a plain
-// expense that counts, not a draft, a transfer leg, a part of a split, a
-// capital flow or a management cost.
-func owedExpense(t Transaction) bool {
-	return t.Amount < 0 && !t.Draft && t.TransferID == nil && t.SplitID == nil && t.CashbackOf == nil && !t.CapitalFlow && t.FeeCostAccountID == nil
+// expense that counts, on a cash account (kind is its account's), not a
+// draft, a transfer leg, a part of a split, a capital flow or a management
+// cost.
+func owedExpense(t Transaction, kind ledger.Kind) bool {
+	return kind == ledger.Cash && t.Amount < 0 && !t.Draft && t.TransferID == nil && t.SplitID == nil && t.CashbackOf == nil && !t.CapitalFlow && t.FeeCostAccountID == nil
 }
 
 // writeOwed replaces the open shares of the expense id with in, after the
@@ -196,10 +197,19 @@ func checkOwed(ctx context.Context, q querier, userID string, t Transaction) err
 		userID, t.ID).Scan(&n, &sum); err != nil {
 		return err
 	}
-	switch {
-	case n == 0:
+	if n == 0 {
 		return nil
-	case !owedExpense(t):
+	}
+	var kind ledger.Kind
+	if t.AccountID != nil {
+		a, err := getAccount(ctx, q, userID, *t.AccountID)
+		if err != nil {
+			return err
+		}
+		kind = a.Kind
+	}
+	switch {
+	case !owedExpense(t, kind):
 		return invalid("owed", "owed_not_expense", "only a plain expense can have shares others owe back")
 	case sum > -t.Amount:
 		return invalid("owed", "owed_over_amount", "the shares others owe back are more than the expense")
