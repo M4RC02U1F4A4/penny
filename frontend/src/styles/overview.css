@@ -73,7 +73,6 @@
 /* A negative total is red, like every expense (issue #178). */
 .mtile .v.down { color: var(--red); }
 .mtile.ink .v.down { color: #ff9c87; }
-.bar-hd { display: flex; justify-content: space-between; font-size: 13px; color: var(--s); }
 .strong { font-weight: 600; }
 .ink { color: var(--p); }
 .track { height: 8px; background: var(--inset); border-radius: 99px; margin-top: 6px; overflow: hidden; }
