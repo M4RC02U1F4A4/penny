@@ -77,7 +77,7 @@ point of the product, an API good enough to be the only way in.
 
 ## Decided by the maintainer
 
-- Name **Penny**; personal project, private repository.
+- Name **Penny**; personal project, public repository.
 - API first: no built-in integrations, "a well-made API is enough".
 - Multi-user from the start; **each user has their own resources and
   nothing is shared**.

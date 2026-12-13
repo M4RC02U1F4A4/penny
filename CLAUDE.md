@@ -24,7 +24,8 @@ What counts as real data, and so never goes in:
 - anything about where an installation runs: domains, hostnames, IPs,
   cluster or server names, names of private repositories.
 
-How to work with that:
+How to work with that. The repository is **public**: whatever is pushed,
+history included, is published the moment it lands.
 
 1. **Invented data only.** Every example, fixture, seed and screenshot uses
    obviously invented values: `Conto corrente`, `Carta di credito`,
@@ -114,10 +115,10 @@ their code.
 - `.github/workflows/verify-secrets.yml` scans the whole history with
   Gitleaks on every pull request and on every release (the release waits
   for it). `.gitleaks.toml` adds two rule-zero tripwires to the default
-  rules, for IBAN and card-number shapes. GitHub's secret scanning is not
-  available on this private repository. Gitleaks finds secrets and those
-  two shapes, not financial data in general: it is no substitute for rule
-  zero.
+  rules, for IBAN and card-number shapes. GitHub's secret scanning and
+  push protection are on as well; Gitleaks stays for the history scan and
+  the two tripwires. Neither finds financial data in general: they are no
+  substitute for rule zero.
 - `.githooks/pre-commit` runs before every commit once it is turned on
   (`git config core.hooksPath .githooks`, once per clone): it refuses a
   staged file that `.gitignore`'s data patterns cover and an added line
