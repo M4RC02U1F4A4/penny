@@ -83,4 +83,4 @@
 
 ### Task 5: docs and canvas
 
-- [ ] README feature list and design spec mention the analysis; Doop frame 56 renamed «in produzione»; push, release, kube bump.
+- [ ] README feature list and design spec mention the analysis; Doop frame 56 renamed «in produzione»; push, release, bump the image in the deployment's own repository.

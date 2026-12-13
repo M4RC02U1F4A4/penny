@@ -72,8 +72,9 @@ Two ways to build it were considered:
   twice), and the Sankey, side panels and filters need substantial
   JavaScript anyway.
 
-**Chosen: A** (maintainer, "in the style of IPMaze"). B works against the
-point of the product, an API good enough to be the only way in.
+**Chosen: A** (maintainer, in the style of another of their projects). B
+works against the point of the product, an API good enough to be the only
+way in.
 
 ## Decided by the maintainer
 
