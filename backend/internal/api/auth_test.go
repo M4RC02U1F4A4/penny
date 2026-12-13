@@ -173,27 +173,14 @@ func TestUserRoutesNeedAdmin(t *testing.T) {
 	adminToken.wantProblem(http.MethodGet, "/users", nil, http.StatusForbidden, codeSessionRequired)
 }
 
-func TestAdminCreatesAndResetsUsers(t *testing.T) {
+func TestAdminCreatesUsers(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
 	var carol store.User
 	alice.must(http.MethodPost, "/users", map[string]any{"username": "carol", "password": testPassword}, http.StatusCreated, &carol)
-	carolBrowser := ts.browser()
-	carolBrowser.must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": testPassword}, http.StatusOK, nil)
-	// The administrator cannot set a password (issue #101) …
+	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": testPassword}, http.StatusOK, nil)
+	// The administrator cannot set a password (issue #101).
 	alice.wantProblem(http.MethodPatch, "/users/"+carol.ID, map[string]any{"password": "password temporanea"}, http.StatusBadRequest, codeInvalidRequest)
-	// … but gives a one-time code, which carol spends to choose her own.
-	var reset struct {
-		Code      string `json:"code"`
-		ExpiresAt string `json:"expires_at"`
-	}
-	alice.must(http.MethodPost, "/users/"+carol.ID+"/reset-code", nil, http.StatusCreated, &reset)
-	if len(reset.Code) != 14 || reset.ExpiresAt != "2026-12-01T10:00:00Z" {
-		t.Fatalf("%+v", reset)
-	}
-	ts.browser().must(http.MethodPost, "/auth/reset", map[string]any{"username": "carol", "code": strings.ToLower(reset.Code), "new_password": "password nuova di carol"}, http.StatusOK, nil)
-	carolBrowser.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
-	ts.browser().must(http.MethodPost, "/auth/login", map[string]any{"username": "carol", "password": "password nuova di carol"}, http.StatusOK, nil)
 	var list struct{ Items []map[string]any }
 	alice.must(http.MethodGet, "/users", nil, http.StatusOK, &list)
 	if len(list.Items) != 2 {
@@ -361,31 +348,25 @@ func loginFrom(t *testing.T, ts *testServer, from, username, password string) in
 	return res.StatusCode
 }
 
-// Issue #101: a reset code is spent once, expires after 24 hours, revokes
-// the user's tokens, and only an administrator can make one.
-func TestResetCode(t *testing.T) {
+// Issue #207: there are no reset codes any more; the administrator deletes
+// a user, who can then sign up again under the same name.
+func TestAdminDeletesUser(t *testing.T) {
 	ts := newTestServer(t)
 	alice := ts.register("alice")
 	bob := ts.register("bob")
-	script := bob.tokenClient("read")
-	bob.wantProblem(http.MethodPost, "/users/"+alice.user.ID+"/reset-code", nil, http.StatusForbidden, codeForbidden)
-	var reset struct{ Code string }
-	alice.must(http.MethodPost, "/users/"+bob.user.ID+"/reset-code", nil, http.StatusCreated, &reset)
 	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": "ZZZZ-ZZZZ-ZZZZ", "new_password": "una password nuova"},
-		http.StatusUnauthorized, "reset_code_invalid")
-	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "nessuno", "code": reset.Code, "new_password": "una password nuova"},
-		http.StatusUnauthorized, "reset_code_invalid")
-	b := ts.browser()
-	b.must(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "una password nuova"}, http.StatusOK, nil)
-	b.must(http.MethodGet, "/me", nil, http.StatusOK, nil)
-	script.wantProblem(http.MethodGet, "/accounts", nil, http.StatusUnauthorized, codeUnauthorized)
-	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "un'altra password"},
-		http.StatusUnauthorized, "reset_code_invalid")
+		http.StatusNotFound, codeNotFound)
+	alice.wantProblem(http.MethodPost, "/users/"+bob.user.ID+"/reset-code", nil, http.StatusNotFound, codeNotFound)
 
-	alice.must(http.MethodPost, "/users/"+bob.user.ID+"/reset-code", nil, http.StatusCreated, &reset)
-	ts.clock.Advance(25 * time.Hour)
-	ts.browser().wantProblem(http.MethodPost, "/auth/reset", map[string]any{"username": "bob", "code": reset.Code, "new_password": "una password nuova"},
-		http.StatusUnauthorized, "reset_code_invalid")
+	alice.must(http.MethodPatch, "/settings/registration", map[string]any{"open": true}, http.StatusOK, nil)
+	ts.browser().wantProblem(http.MethodPost, "/auth/register", map[string]any{"username": "Bob", "password": testPassword}, http.StatusConflict, "username_taken")
+	bob.wantProblem(http.MethodDelete, "/users/"+alice.user.ID, nil, http.StatusForbidden, codeForbidden)
+	alice.must(http.MethodDelete, "/users/"+bob.user.ID, nil, http.StatusNoContent, nil)
+	bob.wantProblem(http.MethodGet, "/me", nil, http.StatusUnauthorized, codeUnauthorized)
+	alice.wantProblem(http.MethodDelete, "/users/"+bob.user.ID, nil, http.StatusNotFound, codeNotFound)
+	ts.browser().must(http.MethodPost, "/auth/register", map[string]any{"username": "bob", "password": testPassword}, http.StatusCreated, nil)
+	// The only administrator cannot delete themselves this way.
+	alice.wantProblem(http.MethodDelete, "/users/"+alice.user.ID, nil, http.StatusConflict, "last_admin")
 }
 
 // Issue #101: a password change revokes the API tokens only when asked.

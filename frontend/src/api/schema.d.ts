@@ -145,62 +145,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choose a new password with a one-time code from the administrator, and sign in
-         * @description Every session of the user ends and every API token is revoked; this
-         *     browser gets a new session. A wrong or expired code answers 401
-         *     `reset_code_invalid`, and counts like a wrong password (429
-         *     `rate_limited` past the limit).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    /**
-                     * @example {
-                     *       "username": "bob",
-                     *       "code": "K7QM-4TPX-9RHC",
-                     *       "new_password": "una password nuova lunga"
-                     *     }
-                     */
-                    "application/json": {
-                        username: string;
-                        /** @description as given, e.g. K7QM-4TPX-9RHC; case, dashes and spaces do not matter */
-                        code: string;
-                        new_password: string;
-                    };
-                };
-            };
-            responses: {
-                200: components["responses"]["User"];
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Problem"];
-                403: components["responses"]["Forbidden"];
-                413: components["responses"]["PayloadTooLarge"];
-                422: components["responses"]["Problem"];
-                429: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -912,7 +856,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a user and everything they own */
+        /** Delete a user and everything they own (accounts, movements, tokens, sessions); the username is free again */
         delete: {
             parameters: {
                 query?: never;
@@ -941,7 +885,7 @@ export interface paths {
         head?: never;
         /**
          * Change role, disable; never leaves the installation without an active administrator
-         * @description An administrator cannot set a user's password (they would know it); POST /users/{id}/reset-code gives a one-time code instead.
+         * @description An administrator cannot set a user's password (they would know it). A user who has lost theirs is deleted and signs up again.
          */
         patch: {
             parameters: {
@@ -979,60 +923,6 @@ export interface paths {
                 422: components["responses"]["Problem"];
             };
         };
-        trace?: never;
-    };
-    "/users/{id}/reset-code": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * A one-time code, valid 24 hours, for the user to choose a new password at POST /auth/reset
-         * @description A new code replaces the previous one. Only its hash is stored; the administrator never learns the password.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: components["parameters"]["id"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The code, shown once */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "code": "K7QM-4TPX-9RHC",
-                         *       "expires_at": "2026-12-01T18:00:00Z"
-                         *     }
-                         */
-                        "application/json": {
-                            code: string;
-                            /** Format: date-time */
-                            expires_at: string;
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/settings/registration": {
@@ -4129,7 +4019,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "reset_code_invalid" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed" | "too_many" | "owed_not_expense" | "owed_over_amount" | "owed_closed" | "owed_refund_read_only" | "owed_already_linked" | "owed_account_not_cash" | "owed_amount_too_large" | "owed_not_income";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed" | "too_many" | "owed_not_expense" | "owed_over_amount" | "owed_closed" | "owed_refund_read_only" | "owed_already_linked" | "owed_account_not_cash" | "owed_amount_too_large" | "owed_not_income";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */

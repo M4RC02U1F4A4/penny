@@ -117,3 +117,11 @@ func (s *Store) TokenUser(ctx context.Context, hash string) (User, Token, error)
 	})
 	return u, t, err
 }
+
+// RevokeTokens deletes every API token of a user.
+func (s *Store) RevokeTokens(ctx context.Context, userID string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE user_id = $1`, userID)
+		return err
+	})
+}

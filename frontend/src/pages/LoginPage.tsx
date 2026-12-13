@@ -6,7 +6,7 @@ import { dropUserData, useAuthConfig } from '../api/queries'
 import { fieldText, formErrorText, ui } from '../i18n'
 import '../styles/login.css'
 
-type Mode = 'login' | 'register' | 'reset'
+type Mode = 'login' | 'register'
 
 function PasswordInput({ id, value, onChange, placeholder, autoComplete }: {
   id: string
@@ -36,23 +36,18 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [code, setCode] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
   if (!config) return null
 
   const first = config.registration === 'first_user'
   const registering = first || mode === 'register'
-  // Frame 27: a one-time code from the administrator to choose a new
-  // password, which also signs in.
-  const resetting = !first && mode === 'reset'
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
       if (registering) await post('/auth/register', { username: username.trim(), password, email: email.trim() || undefined })
-      else if (resetting) await post('/auth/reset', { username: username.trim(), code: code.trim(), new_password: password })
       else await post('/auth/login', { username: username.trim(), password })
       // Nothing of a previous session may show, not even for a moment.
       dropUserData(qc)
@@ -64,10 +59,10 @@ export function LoginPage() {
     }
   }
   const fieldErr = (f: string) => {
-    const c = error?.fieldCode(f) ?? (f === 'password' ? error?.fieldCode('new_password') : undefined)
+    const c = error?.fieldCode(f)
     return c ? fieldText(c) : undefined
   }
-  const message = error?.code === 'unauthorized' ? ui.login.wrong : formErrorText(error, ['username', 'email', 'password', 'new_password'])
+  const message = error?.code === 'unauthorized' ? ui.login.wrong : formErrorText(error, ['username', 'email', 'password'])
   const go = (m: Mode) => {
     setMode(m)
     setError(null)
@@ -80,22 +75,14 @@ export function LoginPage() {
         <b>{ui.app}</b>
       </div>
       <form className="card login-card" onSubmit={submit} noValidate>
-        <h1>{first ? ui.login.firstTitle : registering ? ui.login.registerTitle : resetting ? ui.login.resetTitle : ui.login.title}</h1>
+        <h1>{first ? ui.login.firstTitle : registering ? ui.login.registerTitle : ui.login.title}</h1>
         {first && <p className="muted">{ui.login.firstHelp}</p>}
         {!first && registering && <p className="muted">{ui.login.registerHelp}</p>}
-        {resetting && <p className="muted">{ui.login.resetHelp}</p>}
         <div className="field">
           <label htmlFor="l-user">{ui.settings.username}</label>
           <input id="l-user" className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />
           {fieldErr('username') && <span className="field-error">{fieldErr('username')}</span>}
         </div>
-        {resetting && (
-          <div className="field">
-            <label htmlFor="l-code">{ui.login.code}</label>
-            <input id="l-code" className="input code-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code"
-              autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX" />
-          </div>
-        )}
         {registering && (
           <div className="field">
             <label htmlFor="l-email">{ui.settings.email}</label>
@@ -104,10 +91,10 @@ export function LoginPage() {
           </div>
         )}
         <div className="field">
-          <label htmlFor="l-pw">{resetting ? ui.login.newPassword : ui.settings.password}</label>
-          <PasswordInput id="l-pw" value={password} onChange={setPassword} autoComplete={registering || resetting ? 'new-password' : 'current-password'}
+          <label htmlFor="l-pw">{ui.settings.password}</label>
+          <PasswordInput id="l-pw" value={password} onChange={setPassword} autoComplete={registering ? 'new-password' : 'current-password'}
             placeholder={registering && !first ? ui.login.minLength : undefined} />
-          {(first || resetting) && !fieldErr('password') && <span className="faint small">{ui.login.minLength}.</span>}
+          {first && !fieldErr('password') && <span className="faint small">{ui.login.minLength}.</span>}
           {fieldErr('password') && <span className="field-error">{fieldErr('password')}</span>}
         </div>
         {message && (
@@ -117,24 +104,12 @@ export function LoginPage() {
           </div>
         )}
         <button type="submit" className="btn dark wide" disabled={busy}>
-          {registering ? ui.login.create : resetting ? ui.login.resetSubmit : ui.login.submit}
+          {registering ? ui.login.create : ui.login.submit}
         </button>
         {first && <div className="note-box">{ui.login.firstNote}</div>}
-        {!first && mode === 'login' && (
-          <button type="button" className="link-btn center" onClick={() => go('reset')}>
-            {ui.login.haveCode}
-          </button>
-        )}
       </form>
       <p className="login-foot muted">
-        {first ? null : resetting ? (
-          <>
-            {ui.login.remember}{' '}
-            <button type="button" className="link-btn" onClick={() => go('login')}>
-              {ui.login.submit}
-            </button>
-          </>
-        ) : registering ? (
+        {first ? null : registering ? (
           <>
             {ui.login.haveAccount}{' '}
             <button type="button" className="link-btn" onClick={() => go('login')}>

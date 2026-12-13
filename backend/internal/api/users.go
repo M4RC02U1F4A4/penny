@@ -80,7 +80,7 @@ func (a *api) patchUser(w http.ResponseWriter, r *http.Request, c *Caller) error
 		return problem(http.StatusConflict, "cannot_disable_self", "an administrator cannot disable themselves")
 	}
 	// No password here: an administrator who set it would know it and could
-	// read the user's data (issue #101); POST /users/{id}/reset-code instead.
+	// read the user's data (issue #101).
 	p := store.UserPatch{DisplayName: b.DisplayName, Email: b.Email, Role: b.Role, Disabled: b.Disabled}
 	u, err := a.store.UpdateUser(r.Context(), id, p)
 	if err != nil {

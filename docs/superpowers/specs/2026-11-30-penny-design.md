@@ -433,7 +433,7 @@ Resources (the exact shapes are the builder's, following the model above):
 
 | Area | Endpoints |
 |---|---|
-| Session | `POST /auth/login`, `POST /auth/logout`, `POST /auth/reset`, `GET /me`, `PATCH /me`, `POST /me/password` |
+| Session | `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/password` |
 | Tokens | `GET/POST /tokens`, `DELETE /tokens/{id}` |
 | Users (admin) | `GET/POST /users`, `PATCH/DELETE /users/{id}`, `GET/PATCH /settings/registration` |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `GET/POST /accounts/{id}/valuations`, `PATCH/DELETE /valuations/{id}` |

@@ -93,7 +93,7 @@ var crossUserCases = map[string]struct {
 	"POST /events/{id}/transactions":   {"event", map[string]any{"ids": []string{"x"}}},
 }
 
-var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true, "POST /users/{id}/reset-code": true}
+var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}
 
 // snapshot is everything a user owns, as text, to see that nothing changed.
 func snapshot(t *testing.T, ts *testServer, userID string) string {

@@ -54,8 +54,7 @@ docker run -d --name penny \
 Put it behind a reverse proxy with HTTPS, open it, and create the first
 account: it becomes the administrator and self-registration closes. Do this
 before exposing the instance. The administrator manages accounts (create,
-disable, one-time password reset codes, open registration) but can never
-see anyone's data.
+disable, delete, open registration) but can never see anyone's data.
 
 ## Configuration
 

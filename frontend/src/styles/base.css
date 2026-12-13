@@ -17,8 +17,7 @@ html {
   -webkit-touch-callout: none;
 }
 /* What is meant to be typed or copied still selects: fields, a new API
-   token, the examples on the API page (the reset code selects whole, in
-   settings.css). */
+   token, the examples on the API page. */
 input, textarea, [contenteditable], .token-box code, .docs pre, .docs code {
   -webkit-user-select: text;
   user-select: text;
