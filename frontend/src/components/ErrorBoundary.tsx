@@ -4,6 +4,8 @@ import { ui } from '../i18n'
 interface Props {
   /** The page drawn: a new one draws again instead of the fallback. */
   resetKey?: string
+  /** What the fallback is drawn in: a page's frame, inside the shell. */
+  frame?: (fallback: ReactNode) => ReactNode
   children: ReactNode
 }
 
@@ -29,7 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
-    return (
+    const fallback = (
       <div className="card empty" role="alert">
         <p>{ui.errors.fallback}</p>
         <button type="button" className="btn" onClick={() => window.location.reload()}>
@@ -37,5 +39,6 @@ export class ErrorBoundary extends Component<Props, State> {
         </button>
       </div>
     )
+    return this.props.frame ? this.props.frame(fallback) : fallback
   }
 }

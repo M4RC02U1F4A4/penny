@@ -49,7 +49,7 @@ function Shell() {
       {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
       <ErrorNotice />
       <main className="main">
-        <ErrorBoundary resetKey={pathname}>
+        <ErrorBoundary resetKey={pathname} frame={(fallback) => <Page title={ui.app} phone={{}}>{fallback}</Page>}>
           <Routes>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/movimenti" element={<TransactionsPage />} />
