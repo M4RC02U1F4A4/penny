@@ -108,21 +108,17 @@ func (h accountHistory) flowsUpTo(day civil.Date) int64 {
 	return h.sums[sort.Search(len(h.flows), func(i int) bool { return h.flows[i].Date > day })]
 }
 
-// value is ledger.Value of the account on a day: the latest valuation on
-// or before it plus the flows after that valuation, or, without one, the
-// opening balance (from the opening date) plus the flows.
+// value is ledger.Value of the account on a day, with its valuation found
+// by a binary search.
 func (h accountHistory) value(on civil.Date) (int64, *civil.Date) {
+	var last *ledger.Valuation
 	if h.acc.Kind == ledger.Investment {
 		if i := sort.Search(len(h.vals), func(i int) bool { return h.vals[i].Date > on }); i > 0 {
-			v := h.vals[i-1]
-			return v.Value + h.flowsUpTo(on) - h.flowsUpTo(v.Date), &v.Date
+			last = &h.vals[i-1]
 		}
 	}
-	var total int64
-	if on >= h.acc.OpeningDate {
-		total = h.acc.OpeningBalance
-	}
-	return total + h.flowsUpTo(on), nil
+	acc := ledger.Account{Kind: h.acc.Kind, OpeningDate: h.acc.OpeningDate, OpeningBalance: h.acc.OpeningBalance}
+	return ledger.ValueOn(acc, last, h.flowsUpTo, on)
 }
 
 // NetWorth is the sum of every account's value on each sample date,

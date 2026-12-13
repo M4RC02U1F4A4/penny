@@ -67,3 +67,35 @@ func TestValidAmount(t *testing.T) {
 		t.Fatal("limits")
 	}
 }
+
+// Issue #212: the opening balance enters on the opening date, also when the
+// value rests on a valuation dated before it.
+func TestValuationBeforeOpening(t *testing.T) {
+	acc := Account{Kind: Investment, OpeningDate: d("2026-12-01"), OpeningBalance: 5000000}
+	vals := []Valuation{{d("2025-12-31"), 4500000}}
+	flows := []Flow{{d("2026-12-05"), 100000}}
+	cases := []struct {
+		on   string
+		want int64
+	}{
+		{"2025-12-30", 0},
+		{"2025-12-31", 4500000},
+		{"2026-11-30", 4500000},
+		{"2026-12-01", 9500000},
+		{"2026-12-13", 9600000},
+	}
+	for _, c := range cases {
+		v, last := Value(acc, vals, flows, d(c.on))
+		if v != c.want {
+			t.Errorf("%s: %d, want %d", c.on, v, c.want)
+		}
+		if c.on >= "2025-12-31" && (last == nil || *last != d("2025-12-31")) {
+			t.Errorf("%s: last %v", c.on, last)
+		}
+	}
+	// A valuation on the opening date already holds the opening balance.
+	vals = []Valuation{{d("2026-12-01"), 5000000}}
+	if v, _ := Value(acc, vals, nil, d("2026-12-13")); v != 5000000 {
+		t.Fatalf("valuation on the opening date: %d", v)
+	}
+}

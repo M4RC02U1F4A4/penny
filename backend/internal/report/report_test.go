@@ -895,3 +895,36 @@ func TestReturnsAll(t *testing.T) {
 		t.Fatalf("total %+v", all.Total)
 	}
 }
+
+// Issue #212: a valuation dated before the opening date. Opened on
+// 2026-12-01 with 50.000,00; valued 45.000,00 on 2025-12-31. 2025 gains the
+// valuation (nothing was paid in); 2026 starts from it, is paid the opening
+// balance and ends at 95.000,00, so it gains nothing.
+func TestValuationBeforeOpening(t *testing.T) {
+	b := investmentBook("2026-12-01", 5000000)
+	b.valuation("titoli", "2025-12-31", 4500000)
+	today := d("2026-12-13")
+	r := Returns(b.Data, "titoli", today)
+	if len(r.Years) != 2 {
+		t.Fatalf("years %+v", r.Years)
+	}
+	y25, y26 := yearOf(r, 2025), yearOf(r, 2026)
+	if y25.From.String() != "2025-12-31" || y25.StartValue != 0 || y25.NetPaidIn != 0 || y25.EndValue != 4500000 || y25.Gain != 4500000 || y25.ReturnBP != nil {
+		t.Fatalf("2025 %+v", y25)
+	}
+	if y26.StartValue != 4500000 || y26.NetPaidIn != 5000000 || y26.EndValue != 9500000 || y26.Gain != 0 || y26.ReturnBP == nil || *y26.ReturnBP != 0 {
+		t.Fatalf("2026 %+v", y26)
+	}
+	if r.Total.Value != 9500000 || r.Total.NetPaidIn != 5000000 || r.Total.Gain != 4500000 {
+		t.Fatalf("total %+v", r.Total)
+	}
+	nw := NetWorth(b.Data, Period{d("2026-11-30"), today})
+	if nw[0].Investment != 4500000 || nw[len(nw)-1].Investment != 9500000 {
+		t.Fatalf("net worth %+v %+v", nw[0], nw[len(nw)-1])
+	}
+	for _, v := range AccountValues(b.Data, Period{d("2026-12-01"), today}) {
+		if v.AccountID == "titoli" && (v.Start != 4500000 || v.End != 9500000 || v.ChangeBP == nil || *v.ChangeBP != 0) {
+			t.Fatalf("account value %+v", v)
+		}
+	}
+}

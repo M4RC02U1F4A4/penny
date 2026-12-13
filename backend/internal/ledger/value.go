@@ -66,6 +66,11 @@ type Valuation struct {
 // value to what it really is; before its first valuation it holds the
 // opening balance plus its flows. Nothing is held before the opening date
 // but the flows dated before it, if any.
+//
+// The opening balance is money that enters on the opening date (issue
+// #212): a valuation on or after that date already holds it, while a value
+// resting on a valuation dated before it adds it from the opening date on,
+// like a flow of that day.
 func Value(acc Account, vals []Valuation, flows []Flow, on civil.Date) (int64, *civil.Date) {
 	var last *Valuation
 	if acc.Kind == Investment {
@@ -76,24 +81,34 @@ func Value(acc Account, vals []Valuation, flows []Flow, on civil.Date) (int64, *
 			}
 		}
 	}
-	var total int64
-	if last != nil {
-		total = last.Value
+	flowsUpTo := func(day civil.Date) int64 {
+		var total int64
 		for _, f := range flows {
-			if f.Date > last.Date && f.Date <= on {
+			if f.Date <= day {
 				total += f.Amount
 			}
 		}
-		date := last.Date
-		return total, &date
+		return total
 	}
+	return ValueOn(acc, last, flowsUpTo, on)
+}
+
+// ValueOn is Value for a caller that has already found the valuation the
+// value rests on (last: the latest one on or before on, nil when none or
+// for a cash account) and can total the flows dated on or before a day
+// (flowsUpTo): the one rule behind balances, net worth and returns.
+func ValueOn(acc Account, last *Valuation, flowsUpTo func(civil.Date) int64, on civil.Date) (int64, *civil.Date) {
+	opening := int64(0)
 	if on >= acc.OpeningDate {
-		total = acc.OpeningBalance
+		opening = acc.OpeningBalance
 	}
-	for _, f := range flows {
-		if f.Date <= on {
-			total += f.Amount
-		}
+	if last == nil {
+		return opening + flowsUpTo(on), nil
 	}
-	return total, nil
+	total := last.Value + flowsUpTo(on) - flowsUpTo(last.Date)
+	if last.Date < acc.OpeningDate {
+		total += opening
+	}
+	date := last.Date
+	return total, &date
 }
