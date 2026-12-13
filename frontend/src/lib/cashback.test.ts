@@ -9,6 +9,11 @@ describe('cashbackCents', () => {
   it('is nothing on an income', () => {
     expect(cashbackCents(500, 100)).toBe(0)
   })
+  it('rounds down odd shares, as the transaction panel shows them', () => {
+    expect(cashbackCents(-1, 10000)).toBe(1)
+    expect(cashbackCents(-3333, 150)).toBe(49)
+    expect(cashbackCents(-99, 100)).toBe(0)
+  })
 })
 
 describe('lateCashback', () => {

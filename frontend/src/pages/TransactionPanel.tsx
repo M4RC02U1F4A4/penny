@@ -11,6 +11,7 @@ import { categoryFromMerchant } from '../lib/merchants'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { cashbackCents } from '../lib/cashback'
 import { formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { splitParts, type PartDraft } from '../lib/splits'
@@ -308,7 +309,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const lastCashback = useTransactions({ account, cashback: true }, 1, canCashback && !!account).data?.pages[0]?.items[0]
   const cashbackBP = parsePercent(cashbackPct)
   const cents = parseEuro(amount)
-  const cashbackCents = cashbackBP !== null && cents ? Math.floor((Math.abs(cents) * cashbackBP) / 10000) : null
+  // The form takes the amount without its sign: as an expense, it is negative.
+  const cashbackDue = cashbackBP !== null && cents ? cashbackCents(-Math.abs(cents), cashbackBP) : null
   const cashbackDest = allAccounts.find((a) => a.id === cashbackTo)
   const toggleCashback = (on: boolean) => {
     setCashbackOn(on)
@@ -541,9 +543,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                         </span>
                         <small className="muted field-help">{ui.form.cashbackDateHelp}</small>
                       </Field>
-                      {cashbackCents !== null && cashbackCents > 0 && cashbackDest && (cashbackDate || date) && (
+                      {cashbackDue !== null && cashbackDue > 0 && cashbackDest && (cashbackDate || date) && (
                         <p className="cashback-result">
-                          {ui.form.cashback} <span className="num up">{formatCents(cashbackCents, { sign: true, currency: true })}</span> {ui.form.cashbackOnDay(cashbackDest.name, formatDayMonth(cashbackDate || date))}
+                          {ui.form.cashback} <span className="num up">{formatCents(cashbackDue, { sign: true, currency: true })}</span> {ui.form.cashbackOnDay(cashbackDest.name, formatDayMonth(cashbackDate || date))}
                           {cashbackDest.kind === 'investment' && <span className="tag capital">{ui.tx.capitalIn}</span>}
                         </p>
                       )}
