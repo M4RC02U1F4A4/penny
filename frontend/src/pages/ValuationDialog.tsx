@@ -1,13 +1,13 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Scale } from 'lucide-react'
 import { ApiError } from '../api/client'
-import { useAccounts, useTransactions, useValuations, useWrite, writes } from '../api/queries'
+import { useAccounts, useCapitalFlows, useValuations, useWrite, writes } from '../api/queries'
 import type { Account } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { errorText, ui } from '../i18n'
 import { addDays, formatDayMonth, today } from '../lib/dates'
-import { formatCents, parseEuro } from '../lib/money'
+import { formatCents, formatMaybe, parseEuro } from '../lib/money'
 import { DateField } from '../components/DateField'
 
 /** "Aggiorna valore" (frame 14): the value of an investment at the end of a
@@ -21,15 +21,13 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
   // the money moved in or out between the two (newest valuation first):
   // transfer legs and capital flows.
   const last = useValuations(accountId || undefined).data?.find((v) => v.date < date)
-  const after = useTransactions({ account: accountId, from: last ? addDays(last.date, 1) : undefined, to: date }, 200, !!last && !!date)
-  const flows = last
-    ? (after.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => t.transfer_id !== null || t.capital_flow).reduce((s, t) => s + t.amount, 0)
-    : 0
+  const after = useCapitalFlows(accountId, last ? addDays(last.date, 1) : undefined, date, !!last && !!date)
+  const flows = after?.reduce((s, t) => s + t.amount, 0) ?? null
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const save = useWrite(writes.createValuation)
   const cents = parseEuro(value)
-  const gain = last && cents !== null ? cents - last.value - flows : null
+  const gain = last && cents !== null && flows !== null ? cents - last.value - flows : null
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (cents === null) return setError(ui.fields.invalid!)
@@ -89,7 +87,7 @@ export function ValuationDialog({ account, onClose }: { account?: Account; onClo
             </div>
             <div>
               <span>{ui.account.flowsAfter}</span>
-              <b className="num">{formatCents(flows, { currency: true })}</b>
+              <b className="num">{formatMaybe(flows, { currency: true })}</b>
             </div>
             {gain !== null && (
               <div>

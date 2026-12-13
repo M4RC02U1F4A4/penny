@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, CircleAlert, ListChecks, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
 import { del } from '../api/client'
-import { useAccounts, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
+import { useAccounts, useCapitalFlows, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { useConfirm } from '../components/Confirm'
@@ -149,10 +149,9 @@ function Valuations({ account }: { account: Account }) {
   const oldest = vals[vals.length - 1]?.date
   // Money paid in or taken out between two valuations: transfer legs and
   // capital flows; the account's other movements are part of the gain.
-  const moves = useTransactions({ account: account.id, from: oldest }, 200, !!oldest)
+  const flows = useCapitalFlows(account.id, oldest, undefined, !!oldest)
   const remove = useWrite((id: string) => del(`/valuations/${id}`))
   const ask = useConfirm()
-  const flows = (moves.data?.pages.flatMap((p) => p.items) ?? []).filter((t) => t.transfer_id !== null || t.capital_flow)
   return (
     <div className="card acc-card">
       <div className="card-hd pad">
@@ -162,8 +161,8 @@ function Valuations({ account }: { account: Account }) {
       <div className="val-list">
         {vals.map((v, i) => {
           const prev = vals[i + 1]
-          const between = prev ? flows.filter((f) => f.date > prev.date && f.date <= v.date).reduce((s, f) => s + f.amount, 0) : 0
-          const diff = prev ? v.value - prev.value - between : null
+          const between = prev && flows ? flows.filter((f) => f.date > prev.date && f.date <= v.date).reduce((s, f) => s + f.amount, 0) : 0
+          const diff = prev && flows ? v.value - prev.value - between : null
           return (
             <div className="val-row" key={v.id}>
               <span className="val-date">

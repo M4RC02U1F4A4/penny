@@ -1,6 +1,6 @@
 // Data hooks. Every write invalidates everything but the caller: the data
 // of one person is small, and stale totals are worse than a refetch.
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions, type QueryClient } from '@tanstack/react-query'
 import { systemCategoryName } from '../i18n'
 import { setTimeZone } from '../lib/dates'
@@ -152,6 +152,21 @@ export const useTransactions = (f: TransactionFilter, limit = 50, enabled = true
     queryFn: ({ pageParam }) => get<TransactionPage>('/transactions' + qs({ ...f, limit, cursor: pageParam })),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   })
+
+/** The money paid into or taken out of an investment account between two
+ * days: its transfer legs and capital flows; its other movements are part
+ * of the gain. Every page of them (issue #220): null until all are here,
+ * so a gain is never shown from part of them. */
+export function useCapitalFlows(account: string, from: string | undefined, to: string | undefined, enabled: boolean): Transaction[] | null {
+  const q = useTransactions({ account, from, to }, 200, enabled)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
+  const pages = q.data?.pages.length ?? 0
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, pages])
+  if (!q.data || hasNextPage) return null
+  return q.data.pages.flatMap((p) => p.items).filter((t) => t.transfer_id !== null || t.capital_flow)
+}
 
 export const useReviewCount = () =>
   useQuery({
