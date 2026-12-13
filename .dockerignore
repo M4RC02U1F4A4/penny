@@ -5,9 +5,14 @@
 !backend
 !frontend
 
-# Builds and dependencies are made inside the image.
+# Builds and dependencies are made inside the image; test output and logs
+# never belong in it.
 **/node_modules
 frontend/dist
+**/*.tsbuildinfo
+**/coverage
+**/coverage.out
+**/*.log
 # Fixtures for the tests; the image never runs them.
 **/testdata
 
@@ -17,24 +22,44 @@ frontend/dist
 **/*.db.*
 **/*.sqlite*
 
-# Exports, statements and dumps.
+# Exports, statements, dumps, accounting books, archives and backups.
 **/*.csv
 **/*.tsv
 **/*.xls*
 **/*.ods
+**/*.fods
+**/*.numbers
 **/*.ofx
 **/*.qfx
+**/*.qbo
 **/*.qif
 **/*.mt940
 **/*.sta
+**/*.camt
 **/*.xml
 **/*.pdf
 **/*.ndjson
 **/*.dump
-**/*.zip
+**/*.dmp
 **/*export*.json
+**/*.beancount
+**/*.ledger
+**/*.hledger
+**/*.gnucash
+**/*.kmy
+**/*.zip
+**/*.7z
+**/*.rar
+**/*.tar
+**/*.tgz
+**/*.gz
+**/*.bz2
+**/*.xz
+**/*.zst
+**/*.bak
+**/*.backup
+**/*.old
 **/*.sql
-**/*.sql.gz
 !backend/internal/store/migrations/*.sql
 
 # Secrets, local notes, tool leftovers.
@@ -42,3 +67,5 @@ frontend/dist
 **/.env.*
 **/local
 **/.playwright-mcp
+**/.superpowers
+**/*.har

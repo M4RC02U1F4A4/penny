@@ -1,5 +1,8 @@
-# Local working files: notes, real data, anything personal. Never committed.
-/local/
+# The data patterns go together with .dockerignore's: change both.
+
+# Local working files: notes, real data, anything personal. Never committed,
+# at any depth.
+local/
 
 # Databases, their journals and any copy of them.
 *.db
@@ -13,18 +16,25 @@
 *.sqlite-shm
 *.sqlite-journal
 *.sqlite3
+*.sqlite3-*
 
 # Exports, statements and dumps: real financial data never enters git.
 *.csv
 *.tsv
 *.xls
 *.xlsx
+*.xlsm
+*.xlsb
 *.ods
+*.fods
+*.numbers
 *.ofx
 *.qfx
+*.qbo
 *.qif
 *.mt940
 *.sta
+*.camt
 # CAMT statements are XML; nothing in the repository is.
 *.xml
 *.pdf
@@ -32,23 +42,48 @@
 *.sql
 *.sql.gz
 *.dump
+*.dmp
+*export*.json
+# Plain-text and desktop accounting books.
+*.beancount
+*.ledger
+*.hledger
+*.gnucash
+*.kmy
+# Archives and backups, which can hold any of the above.
 *.zip
-penny-export*.json
+*.7z
+*.rar
+*.tar
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.zst
+*.bak
+*.backup
+*.old
 # The schema migrations are the only SQL that belongs here.
 !backend/internal/store/migrations/*.sql
-# Invented fixtures live under testdata/ and are JSON only. Another type
-# gets its own exception here, never `git add -f`.
-!**/testdata/**/*.json
+# Invented fixtures live in backend/testdata/ and are JSON only. Another
+# folder or type gets its own exception here, never `git add -f`.
+!/backend/testdata/*.json
 
 # Secrets and configuration
 .env
 .env.*
 !.env.example
 
-# Builds
+# Builds, test output, logs
 /bin/
 node_modules/
 /frontend/dist/
+*.tsbuildinfo
+coverage/
+coverage.out
+*.log
 
-# Browser automation leftovers
+# Tool leftovers: browser automation, network captures, agent working files
 .playwright-mcp/
+.superpowers/
+*.har
