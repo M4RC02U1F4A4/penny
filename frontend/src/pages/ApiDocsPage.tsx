@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
-import { API } from '../api/client'
+import { API, ApiError, get } from '../api/client'
+import { LoadError } from '../components/LoadError'
 import { ui } from '../i18n'
 import { Page } from './panels'
 import '../styles/apidocs.css'
@@ -45,7 +46,7 @@ export interface Entry {
 /** Every operation of the document, grouped by its first tag, in order. */
 export function operations(doc: Doc): Map<string, Entry[]> {
   const groups = new Map<string, Entry[]>()
-  const resolve = (p: Param) => (p.$ref ? doc.components.parameters?.[p.$ref.split('/').pop()!] ?? p : p)
+  const resolve = (p: Param) => (p.$ref ? doc.components?.parameters?.[p.$ref.split('/').pop()!] ?? p : p)
   for (const [path, item] of Object.entries(doc.paths)) {
     const shared = ((item.parameters as Param[] | undefined) ?? []).map(resolve)
     for (const method of METHODS) {
@@ -67,8 +68,17 @@ function typeOf(p: Param): string {
   return p.schema?.format ? `${base} (${p.schema.format})` : base
 }
 
+/** The server's OpenAPI document; a problem in its place is an error the
+ * page shows, not a document (issue #217). */
+async function readDoc(): Promise<Doc> {
+  const doc = await get<Doc | undefined>('/openapi.json')
+  if (!doc || typeof doc.paths !== 'object' || doc.paths === null) throw new ApiError(0, 'internal', 'not an OpenAPI document')
+  return doc
+}
+
 export function ApiDocsPage() {
-  const doc = useQuery({ queryKey: ['openapi'], queryFn: () => fetch(API + '/openapi.json').then((r) => r.json() as Promise<Doc>), staleTime: Infinity }).data
+  const query = useQuery({ queryKey: ['openapi'], queryFn: readDoc, staleTime: Infinity })
+  const doc = query.data
   const groups = doc ? operations(doc) : new Map<string, Entry[]>()
   return (
     <Page
@@ -93,6 +103,7 @@ export function ApiDocsPage() {
           </a>
         </nav>
         <div className="docs-main">
+          {query.isError && <LoadError error={query.error} className="card" />}
           {doc?.info.description && (
             <div className="card docs-intro">
               {doc.info.description.split('\n').filter(Boolean).map((l, i) => (
