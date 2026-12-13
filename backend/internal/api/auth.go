@@ -115,7 +115,7 @@ func (a *api) register(w http.ResponseWriter, r *http.Request, _ *Caller) error 
 		return err
 	}
 	if reg == store.RegistrationClosed {
-		return problem(http.StatusConflict, "registration_closed", "registration is closed")
+		return problem(http.StatusConflict, store.CodeRegistrationClosed, "registration is closed")
 	}
 	in, err := b.check()
 	if err != nil {

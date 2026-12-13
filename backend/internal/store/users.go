@@ -88,6 +88,10 @@ const (
 	RegistrationClosed    Registration = "closed"
 )
 
+// CodeRegistrationClosed is the code of the answer to a registration
+// while it is closed.
+const CodeRegistrationClosed = "registration_closed"
+
 const settingRegistration = "registration_open"
 
 // Registration returns the state of self-registration.
@@ -148,7 +152,7 @@ func (s *Store) Register(ctx context.Context, in NewUser) (User, error) {
 		case RegistrationOpen:
 			in.Role = RoleUser
 		default:
-			return conflict("registration_closed", "registration is closed")
+			return conflict(CodeRegistrationClosed, "registration is closed")
 		}
 		u, err = s.createUser(ctx, tx, in)
 		return err
