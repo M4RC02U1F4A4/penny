@@ -7,6 +7,7 @@ import { csvAmount, toCSV } from '../../lib/csv'
 import { shortMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
+import { monthShown } from '../../lib/reports'
 import { SummaryCards } from './SummaryCards'
 
 const COLORS = { income: 'var(--green)', expenses: 'var(--p)', invested: '#0d9488', left: 'var(--blue)' }
@@ -88,11 +89,10 @@ export function monthlyCSV(months: MonthSummary[]): string {
   ])
 }
 
-/** The months shown: those up to today, and any later one with movements,
- * so the columns always add up to the totals (the whole period's). */
+/** The months of the table (monthShown). */
 export function shownMonths(months: MonthSummary[], now: string): MonthSummary[] {
   const s = (m: MonthSummary) => m.summary
-  return months.filter((m) => m.start <= now || [s(m).income, s(m).expenses, s(m).invested, s(m).investment_fees].some((v) => v !== 0))
+  return months.filter((m) => monthShown(m.start, now, [s(m).income, s(m).expenses, s(m).invested, s(m).investment_fees].some((v) => v !== 0)))
 }
 
 export function MonthlyTab({ period, onCSV }: { period: Period; onCSV: (csv: (() => string) | null) => void }) {

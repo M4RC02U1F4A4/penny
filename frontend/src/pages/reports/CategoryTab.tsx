@@ -8,6 +8,7 @@ import { ui } from '../../i18n'
 import { csvAmount, defuse, toCSV } from '../../lib/csv'
 import { addMonths, shortMonth, startOfMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
+import { monthShown } from '../../lib/reports'
 import type { Period } from '../../api/queries'
 
 export interface Row {
@@ -77,13 +78,11 @@ export function heat(value: number, max: number): number {
   return Math.min(1, Math.abs(value) / max)
 }
 
-/** The months of the table: those up to today, and any later one with
- * movements, so the columns always add up to the totals (which are the
- * whole period's). */
+/** The months of the table (monthShown), or the first one when none is. */
 export function monthStarts(p: Period, rows: CategoryRow[], now = today()): string[] {
   const out: string[] = []
   for (let d = startOfMonth(p.from); d <= p.to; d = addMonths(d, 1)) {
-    if (d <= now || rows.some((r) => r.buckets.some((b) => b.start === d && b.net !== 0))) out.push(d)
+    if (monthShown(d, now, rows.some((r) => r.buckets.some((b) => b.start === d && b.net !== 0)))) out.push(d)
   }
   return out.length ? out : [startOfMonth(p.from)]
 }
