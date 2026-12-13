@@ -250,8 +250,10 @@ jobs:
           build-args: |
             VERSION=${{ needs.version.outputs.version }}
             SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
-          # `source` connects the GHCR package to this repository: its page
-          # shows the README, and visibility and access follow the repo.
+          # `source` links the GHCR package to this repository: its page
+          # shows the README, and it can take its access rights from the
+          # repository. Its visibility (public or private) is a setting of
+          # the package itself, whatever the repository's is.
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.version }}

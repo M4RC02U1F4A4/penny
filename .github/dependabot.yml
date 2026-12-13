@@ -1,12 +1,12 @@
 # Weekly dependency updates. Minor and patch updates land as one grouped PR
 # per ecosystem, majors one PR each. Every ecosystem waits 7 days after a
 # release before proposing it: a hijacked release is usually pulled within
-# days. Until backend/, frontend/ and the Dockerfile exist, Dependabot reports
-# their manifests as missing; that is expected.
+# days.
 #
 # Commit prefixes follow what the update changes: `ci` for the workflows'
 # actions, `fix` (giving fix(deps):) for Go modules, npm packages and base
-# images, which all end up in the shipped image.
+# images, which all end up in the shipped image; `chore` for the API types
+# generator, which does not.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
