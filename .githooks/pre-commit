@@ -1,0 +1,99 @@
+#!/bin/sh
+# Rule zero (CLAUDE.md), checked before the commit exists. Turn it on once
+# per clone:
+#
+#     git config core.hooksPath .githooks
+#
+# It refuses a commit that
+#   1. stages a file matching the data patterns of .gitignore (databases,
+#      exports, statements, .env, local/), however it was added;
+#   2. adds a line shaped like an IBAN or a payment card number: the two
+#      tripwires of .gitleaks.toml, which the CI scan runs on the whole
+#      history. The patterns below are the same regexes in POSIX ERE (\b
+#      spelled out); change both files together.
+#
+# It names the file and the line, never the value it matched: the terminal,
+# a CI log or a screen share must not show it again. Like Gitleaks, it is a
+# tripwire for two shapes, not a check of every diff: read
+# `git diff --cached` anyway.
+set -eu
+export LC_ALL=C
+
+# \b of Go's regexp, as an ERE: a non-word character or the end of the line.
+B='(^|[^0-9A-Za-z_])'
+E='([^0-9A-Za-z_]|$)'
+# rule-zero-iban: uppercase with optional separators, lowercase compact or
+# grouped by four, and the Italian printed layout (IT60 X 05428 11101 ...).
+IBAN="$B([A-Z]{2}[0-9]{2}([ .-]?[A-Z0-9]{4}){2,7}([ .-]?[A-Z0-9]{1,3})?|[a-z]{2}[0-9]{2}([a-z0-9]{11,30}|([ .-][a-z0-9]{4}){2,7}([ .-][a-z0-9]{1,3})?)|[Ii][Tt][ .-]?[0-9]{2}[ .-]?[A-Za-z][ .-]?[0-9]{5}[ .-]?[0-9]{5}[ .-]?[A-Za-z0-9]{12})$E"
+# rule-zero-card-number: 16 to 19 digits from the issuer prefixes of Visa,
+# Mastercard, Maestro, Discover, UnionPay, JCB, Mir; American Express 4-6-5;
+# Diners 14 digits. Groups together or with spaces, dashes or dots.
+CARD="$B((4[0-9]{3}|5[0-9]{3}|6[0-9]{3}|2[2-7][0-9]{2}|35[0-9]{2})([ .-]?[0-9]{4}){3}([ .-]?[0-9]{1,3})?|3[47][0-9]{2}[ .-]?[0-9]{6}[ .-]?[0-9]{5}|3(0[0-5]|[689][0-9])[0-9]([ .-]?[0-9]{6}[ .-]?[0-9]{4}|[ .-]?[0-9]{4}[ .-]?[0-9]{4}[ .-]?[0-9]{2}))$E"
+# Paths Gitleaks skips (its default allowlist, the ones that occur here) and
+# the line .gitleaks.toml allows.
+SKIP_PATHS='(^|/)(\.?gitleaks\.toml|package-lock\.json|go\.(mod|sum))$|(^|/)node_modules/'
+SKIP_LINES='=[[:space:]]*argon2\.IDKey[[:space:]]*$'
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failed=0
+
+# 1. Staged files the ignore patterns cover (--no-index: also when the file
+#    is already tracked or was added with -f).
+git diff --cached --name-only --diff-filter=ACMR >"$tmp/files"
+if [ -s "$tmp/files" ]; then
+  rc=0
+  git check-ignore --no-index --stdin <"$tmp/files" >"$tmp/ignored" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "pre-commit: git check-ignore failed" >&2
+    exit 1
+  fi
+  while IFS= read -r f; do
+    echo "pre-commit: ${f} matches an ignore pattern for data files (.gitignore): unstage it (git rm --cached)" >&2
+    failed=1
+  done <"$tmp/ignored"
+fi
+
+# 2. Added lines. awk writes each one to `lines` and its file:line to
+#    `where`, in step; grep -n then finds the shapes and only the line
+#    numbers come back out.
+export SKIP_PATHS
+git diff --cached -U0 --no-color --no-ext-diff --no-textconv \
+  --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMR |
+  awk -v lines="$tmp/lines" -v where="$tmp/where" '
+    BEGIN { skip = ENVIRON["SKIP_PATHS"] }
+    /^diff --git / { header = 1; file = ""; next }
+    header && /^\+\+\+ / { file = ($0 == "+++ /dev/null") ? "" : substr($0, 7); next }
+    /^@@ / {
+      header = 0
+      n = $3; sub(/^\+/, "", n); sub(/,.*/, "", n); n = n + 0
+      next
+    }
+    !header && /^\+/ {
+      if (file != "" && file !~ skip) {
+        print substr($0, 2) > lines
+        print file ":" n > where
+      }
+      n++
+    }
+  '
+if [ -s "$tmp/lines" ]; then
+  for rule in IBAN CARD; do
+    eval "re=\$$rule"
+    grep -nE "$re" "$tmp/lines" | grep -vE "$SKIP_LINES" | cut -d: -f1 >"$tmp/hits" || true
+    while IFS= read -r i; do
+      at=$(sed -n "${i}p" "$tmp/where")
+      case $rule in
+        IBAN) what="an IBAN" ;;
+        CARD) what="a payment card number" ;;
+      esac
+      echo "pre-commit: ${at}: something shaped like ${what}. Real financial data never enters the repository (CLAUDE.md, rule zero); a false positive is fixed by narrowing the pattern in .gitleaks.toml and .githooks/pre-commit." >&2
+      failed=1
+    done <"$tmp/hits"
+  done
+fi
+
+if [ "$failed" -ne 0 ]; then
+  echo "pre-commit: commit refused." >&2
+  exit 1
+fi

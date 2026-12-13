@@ -118,6 +118,11 @@ their code.
   available on this private repository. Gitleaks finds secrets and those
   two shapes, not financial data in general: it is no substitute for rule
   zero.
+- `.githooks/pre-commit` runs before every commit once it is turned on
+  (`git config core.hooksPath .githooks`, once per clone): it refuses a
+  staged file that `.gitignore`'s data patterns cover and an added line
+  shaped like an IBAN or a card number (the same two regexes as
+  `.gitleaks.toml`, kept in step), naming file and line, never the value.
 - Actions are pinned by commit SHA with the version in a comment; base
   images by digest. Dependabot moves both. The govulncheck and Gitleaks
   versions and the Dockerfile's `# syntax=` frontend (by digest) are pinned
