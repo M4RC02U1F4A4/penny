@@ -179,6 +179,8 @@ export const de: Dict = {
     deviceBody: 'Dieses Gerät erhält keine Benachrichtigungen mehr; sie werden dort wieder aktiviert.',
     disableUser: (name: string): string => `«${name}» deaktivieren?`,
     disableUserBody: 'Kann sich nicht mehr anmelden und die Tokens funktionieren nicht mehr; die Daten bleiben. Du kannst es wieder aktivieren.',
+    deleteUser: (name: string): string => `Benutzer «${name}» löschen?`,
+    deleteUserBody: (username: string): string => `Alle Konten, Buchungen, Kategorien, Daueraufträge, Budgets und Tokens werden mitgelöscht. Das lässt sich nicht rückgängig machen. Der Name «${username}» ist danach wieder frei.`,
     disable: 'Deaktivieren',
     movement: 'Buchung löschen?',
     movementBody: (what: string, amount: string, day: string, account: string) => `${what} · ${amount} € vom ${day}, auf ${account}.`,

@@ -231,9 +231,14 @@ function ProfileSection({ me }: { me: User }) {
 
 function UserRow({ u, me }: { u: User; me: User }) {
   const update = useWrite(writes.updateUser)
+  const remove = useWrite(writes.deleteUser)
   const ask = useConfirm()
   const [err, setErr] = useState<string | null>(null)
   const name = u.display_name || u.username
+  const onError = (x: Error) => setErr(errorText(x instanceof ApiError ? x.code : undefined))
+  // The username is what the person signs in with: always shown, the email
+  // after it (issue #207).
+  const who = u.email ? `${u.username} · ${u.email}` : u.username
   return (
     <div className="set-row stack">
       <div className="av" style={{ background: avatarColor(u.username) }}>
@@ -242,28 +247,43 @@ function UserRow({ u, me }: { u: User; me: User }) {
       <div className="set-main">
         <b>{name}</b>
         <small>
-          {u.email || u.username} · {u.id === me.id ? ui.settings.you : u.last_login_at ? ui.settings.lastLogin(ago(u.last_login_at)!) : ui.settings.neverLogged}
+          {who} · {u.id === me.id ? ui.settings.you : u.last_login_at ? ui.settings.lastLogin(ago(u.last_login_at)!) : ui.settings.neverLogged}
         </small>
         {err && <small className="down">{err}</small>}
       </div>
       {u.id === me.id ? (
         <span className="btn">{ui.settings.admin}</span>
       ) : (
-        <select
-          className="btn"
-          aria-label={ui.settings.role}
-          value={u.disabled ? 'disabled' : u.role}
-          onChange={async (e) => {
-            const v = e.target.value
-            setErr(null)
-            if (v === 'disabled' && !(await ask({ title: ui.confirm.disableUser(name), body: ui.confirm.disableUserBody, action: ui.confirm.disable, icon: 'user' }))) return
-            update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v as User['role'], disabled: false }) }, { onError: (x) => setErr(errorText(x instanceof ApiError ? x.code : undefined)) })
-          }}
-        >
-          <option value="admin">{ui.settings.admin}</option>
-          <option value="user">{ui.settings.user}</option>
-          <option value="disabled">{ui.settings.disabled}</option>
-        </select>
+        <>
+          <select
+            className="btn"
+            aria-label={ui.settings.role}
+            value={u.disabled ? 'disabled' : u.role}
+            onChange={async (e) => {
+              const v = e.target.value
+              setErr(null)
+              if (v === 'disabled' && !(await ask({ title: ui.confirm.disableUser(name), body: ui.confirm.disableUserBody, action: ui.confirm.disable, icon: 'user' }))) return
+              update.mutate({ id: u.id, ...(v === 'disabled' ? { disabled: true } : { role: v as User['role'], disabled: false }) }, { onError })
+            }}
+          >
+            <option value="admin">{ui.settings.admin}</option>
+            <option value="user">{ui.settings.user}</option>
+            <option value="disabled">{ui.settings.disabled}</option>
+          </select>
+          <button
+            type="button"
+            className="btn"
+            title={ui.actions.delete}
+            aria-label={ui.actions.delete}
+            onClick={async () => {
+              setErr(null)
+              if (await ask({ title: ui.confirm.deleteUser(name), body: ui.confirm.deleteUserBody(u.username) })) remove.mutate(u.id, { onError })
+            }}
+          >
+            <Trash2 />
+            <span className="d-only">{ui.actions.delete}</span>
+          </button>
+        </>
       )}
     </div>
   )

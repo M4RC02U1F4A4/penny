@@ -187,6 +187,8 @@ export const it = {
     deviceBody: 'Quel dispositivo non riceve più notifiche; si riattivano da lì.',
     disableUser: (name: string): string => `Disattivare «${name}»?`,
     disableUserBody: 'Non può più entrare e i suoi token smettono di funzionare; i suoi dati restano. Puoi riattivarlo.',
+    deleteUser: (name: string): string => `Eliminare l’utente «${name}»?`,
+    deleteUserBody: (username: string): string => `Spariscono tutti i suoi conti, movimenti, categorie, ricorrenze, budget e token. Non si può annullare. Il nome «${username}» torna libero.`,
     disable: 'Disattiva',
     movement: 'Eliminare il movimento?',
     movementBody: (what: string, amount: string, day: string, account: string) => `${what} · ${amount} € del ${day}, su ${account}.`,

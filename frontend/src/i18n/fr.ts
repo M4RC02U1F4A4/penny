@@ -184,6 +184,8 @@ export const fr: Dict = {
     deviceBody: 'Cet appareil ne reçoit plus de notifications ; on les réactive depuis l’appareil.',
     disableUser: (name: string): string => `Désactiver «${name}» ?`,
     disableUserBody: 'Il ne peut plus se connecter et ses jetons cessent de fonctionner ; ses données restent. Vous pouvez le réactiver.',
+    deleteUser: (name: string): string => `Supprimer l’utilisateur «${name}» ?`,
+    deleteUserBody: (username: string): string => `Tous ses comptes, mouvements, catégories, récurrences, budgets et jetons disparaissent. C’est irréversible. Le nom «${username}» redevient libre.`,
     disable: 'Désactiver',
     movement: 'Supprimer l’opération ?',
     movementBody: (what: string, amount: string, day: string, account: string) => `${what} · ${amount} € du ${day}, sur ${account}.`,

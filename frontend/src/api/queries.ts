@@ -296,6 +296,7 @@ export const writes = {
   deleteToken: (id: string) => del(`/tokens/${id}`),
   createUser: (body: NewUser) => post<User>('/users', body),
   updateUser: ({ id, ...body }: WithId<UserUpdate>) => patch<User>(`/users/${id}`, body),
+  deleteUser: (id: string) => del(`/users/${id}`),
   setRegistration: (open: boolean) => patch<{ open: boolean }>('/settings/registration', { open }),
 }
 

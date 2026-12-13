@@ -185,6 +185,8 @@ export const en: Dict = {
     deviceBody: 'That device gets no more notifications; they are turned back on from there.',
     disableUser: (name: string): string => `Disable «${name}»?`,
     disableUserBody: 'They can no longer sign in and their tokens stop working; their data stays. You can enable them again.',
+    deleteUser: (name: string): string => `Delete the user «${name}»?`,
+    deleteUserBody: (username: string): string => `All their accounts, movements, categories, recurring series, budgets and tokens go with them. This cannot be undone. The name «${username}» becomes free again.`,
     disable: 'Disable',
     movement: 'Delete this transaction?',
     movementBody: (what: string, amount: string, day: string, account: string) => `${what} · €${amount} on ${day}, from ${account}.`,
