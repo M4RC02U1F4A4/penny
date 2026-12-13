@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts a Penny image the way production runs it and checks it works:
 #   1. read-only root, no capabilities, /data on a tmpfs owned by the runtime
-#      user: it logs the expected version, /healthz answers, the page and an
+#      user: it logs the expected version, /healthz answers (and so does
+#      `penny healthcheck`, the image's HEALTHCHECK), the page and an
 #      app route are served, the API answers 401 as problem+json with
 #      no-store, the first user can register and sign in, and a transaction
 #      can be written and read back;
@@ -51,6 +52,9 @@ esac
 
 docker logs "$name" 2>&1 | grep -q "\"msg\":\"listening\".*\"version\":\"${version}\"" \
   || fail "the start line does not report version ${version}"
+
+docker exec "$name" /penny healthcheck || fail "/penny healthcheck failed inside the container"
+echo "healthcheck command: ok"
 
 page=$(curl -fsS "${base}/") || fail "GET / failed"
 case "$page" in

@@ -102,6 +102,7 @@ Environment variables only; `.env.example` lists them with comments.
 - **Probes.** `GET /healthz` answers `{"status":"ok","version":…}` while the
   process runs; `GET /readyz` also checks the database (503 when it does
   not answer). Neither reads user data.
+  The image's `HEALTHCHECK` runs `/penny healthcheck`, which asks `/healthz`.
 - **Privacy.** Logs are JSON lines with method, route, status, duration and
   user id: never amounts, descriptions, merchants or bodies. The app loads
   nothing from outside the installation. The only outbound traffic is push

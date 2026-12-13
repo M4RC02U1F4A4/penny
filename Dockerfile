@@ -51,4 +51,9 @@ ENV PENNY_LISTEN=:8080 \
 USER 65532:65532
 EXPOSE 8080
 VOLUME /data
+# No shell or curl in here: the binary probes itself (GET /healthz on
+# PENNY_LISTEN, 3 s timeout, exit 0 or 1). The start period leaves time for
+# migrations. Orchestrators with their own probes ignore this.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["/penny", "healthcheck"]
 ENTRYPOINT ["/penny"]
