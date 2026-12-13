@@ -12,7 +12,9 @@
 #      the amd64 one the way production does (smoke-test.sh) — when nothing
 #      that ends up in the image changed, the previous release is retagged
 #      instead;
-#   4. tag it <version> and latest;
+#   4. tag it <version> and latest, but only while this commit is still the
+#      head of main (a late re-run of an older run must not move `latest`
+#      back);
 #   5. only once the image is published, create and push the git tag
 #      <version> (no "v" prefix), then the GitHub Release.
 #
@@ -312,12 +314,50 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      contents: read    # read where main points
       packages: write   # tag the image on ghcr.io
+    outputs:
+      current: ${{ steps.head.outputs.current }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
       PREV: ${{ needs.version.outputs.previous }}
       DIGEST: ${{ needs.build.outputs.digest }}
     steps:
+      # `version` checked this when the run started, but a re-run of failed
+      # jobs reuses its outputs: re-running an old run's publish after newer
+      # releases would move `latest` back to an older image, and tag an old
+      # commit with a version newer releases never saw. So check again, here,
+      # before anything is tagged. Runs are queued one at a time (the
+      # concurrency group), so a newer push cannot publish between this check
+      # and the tagging below.
+      #
+      # main moved forward: the newer commit's run releases this one too,
+      # exactly as when `version` skips; nothing is published and `tag` does
+      # not run (it needs `current`). This commit no longer on main at all
+      # (history rewritten): an error. The API cannot answer: an error too,
+      # with nothing published; re-run it.
+      - name: Is this commit still the head of main?
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          head=$(gh api "repos/${REPO}/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=$(gh api "repos/${REPO}/compare/${GITHUB_SHA}...${head}" --jq .status)
+          if [ "$status" = "ahead" ]; then
+            echo "::notice::main has moved on to ${head}: its release covers ${GITHUB_SHA}. Nothing published, latest not moved."
+            echo "main has moved on to \`${head}\`: nothing published, its release covers this commit." >> "$GITHUB_STEP_SUMMARY"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::${GITHUB_SHA} is no longer on main (head ${head}, ${status}): not publishing it"
+          exit 1
+
       - name: Compute lowercase image name
         run: echo "IMAGE=ghcr.io/${REPO,,}" >> "$GITHUB_ENV"
         env:
@@ -347,6 +387,7 @@ jobs:
       # same platform images: tagging them again changes nothing. Any other
       # image under an existing version is refused.
       - name: Tag ${{ needs.version.outputs.version }} and latest
+        if: steps.head.outputs.current == 'true'
         run: |
           set -eu
           if [ -n "$DIGEST" ]; then
@@ -399,7 +440,7 @@ jobs:
     needs: [version, publish]
     if: >-
       !cancelled() && needs.version.outputs.skip != 'true' &&
-      needs.publish.result == 'success'
+      needs.publish.result == 'success' && needs.publish.outputs.current == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
