@@ -250,3 +250,38 @@ func TestBudgetSuggestionAndHistory(t *testing.T) {
 		t.Fatalf("one period %+v", hist.Items)
 	}
 }
+
+// Issue #224: the fee of a transfer posted by a series is recurring like
+// its other legs, for the budget pace (a known payment, not extrapolated)
+// and for the movements report's origin filter.
+func TestRecurringTransferFeeIsRecurring(t *testing.T) {
+	ts := newTestServer(t)
+	ts.clock.Advance(48 * time.Hour) // 2026-12-02, the second of 31 days
+	alice := ts.register("alice")
+	corrente := alice.account("Conto corrente", "cash", "current", 0)
+	risparmio := alice.account("Conto risparmio", "cash", "savings", 0)
+	banca := alice.category("Banca", "")
+	alice.series(map[string]any{"kind": "transfer", "account_id": corrente.ID, "to_account_id": risparmio.ID, "amount": 20000, "fee": 100,
+		"start_date": "2026-12-02", "note": "Risparmio"})
+	var page store.TransferPage
+	alice.must(http.MethodGet, "/transfers", nil, http.StatusOK, &page)
+	if len(page.Items) != 1 || page.Items[0].Fee != 100 {
+		t.Fatalf("transfers %+v", page.Items)
+	}
+	alice.must(http.MethodPatch, "/transfers/"+page.Items[0].ID, map[string]any{"fee_category_id": banca.ID}, http.StatusOK, nil)
+	alice.budget(monthlyBody(banca.ID, "2026-12-01", 500))
+
+	got := alice.budgetReport("")
+	if len(got) != 1 || got[0].Spent != 100 || got[0].Projected == nil || *got[0].Projected != 100 || got[0].Status != report.BudgetOnTrack {
+		t.Fatalf("budget %+v", got)
+	}
+	var r report.MovementReport
+	alice.must(http.MethodGet, "/reports/movements?from=2026-12-01&to=2026-12-31&origin=recurring", nil, http.StatusOK, &r)
+	if r.Total != 100 || r.Count != 1 {
+		t.Fatalf("recurring %+v", r)
+	}
+	alice.must(http.MethodGet, "/reports/movements?from=2026-12-01&to=2026-12-31&origin=manual", nil, http.StatusOK, &r)
+	if r.Total != 0 || r.Count != 0 {
+		t.Fatalf("manual %+v", r)
+	}
+}

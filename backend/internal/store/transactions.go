@@ -758,9 +758,11 @@ const (
 )
 
 // fromSeries is true for a transaction posted by an occurrence, or a leg
-// of a transfer posted by one.
-const fromSeries = `EXISTS (SELECT 1 FROM occurrences o WHERE o.user_id = t.user_id
-	AND (o.transaction_id = t.id OR (t.transfer_id IS NOT NULL AND o.transfer_id = t.transfer_id)))`
+// of a transfer posted by one. The list's origin filter and the reports'
+// Txn.Recurring both use it (issue #224). Two lookups, one per index of
+// occurrences, so that it costs little on every row of a report.
+const fromSeries = `(EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = t.id AND o.user_id = t.user_id)
+	OR (t.transfer_id IS NOT NULL AND EXISTS (SELECT 1 FROM occurrences o WHERE o.transfer_id = t.transfer_id AND o.user_id = t.user_id)))`
 
 // isCashback is true for a cashback: linked to its expense, or typed by
 // hand in the Cashback system category.

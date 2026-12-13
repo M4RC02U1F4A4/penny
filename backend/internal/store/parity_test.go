@@ -153,10 +153,8 @@ func TestMovementFilterParity(t *testing.T) {
 		{name: "no merchant", store: TransactionFilter{MerchantID: "none"}, rep: report.MovementFilter{Merchant: "none"}},
 		{name: "event", store: TransactionFilter{EventID: "gita"}, rep: report.MovementFilter{Event: "gita"}},
 		{name: "amount", store: TransactionFilter{AmountMin: &lo, AmountMax: &hi}, rep: report.MovementFilter{AmountMin: &lo, AmountMax: &hi}},
-		{name: "recurring", store: TransactionFilter{Origin: OriginRecurring}, rep: report.MovementFilter{Origin: OriginRecurring},
-			disagree: "the fee leg of a transfer posted by a series is recurring in SQL (fromSeries), not in report data (Txn.Recurring)"},
-		{name: "manual", store: TransactionFilter{Origin: OriginManual}, rep: report.MovementFilter{Origin: OriginManual},
-			disagree: "the fee leg of a transfer posted by a series is recurring in SQL (fromSeries), not in report data (Txn.Recurring)"},
+		{name: "recurring", store: TransactionFilter{Origin: OriginRecurring}, rep: report.MovementFilter{Origin: OriginRecurring}},
+		{name: "manual", store: TransactionFilter{Origin: OriginManual}, rep: report.MovementFilter{Origin: OriginManual}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

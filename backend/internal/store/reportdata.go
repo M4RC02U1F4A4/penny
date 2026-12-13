@@ -35,6 +35,8 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			return err
 		}
 
+		// Recurring is the list's origin filter, fromSeries, so the two
+		// agree on every leg of a transfer posted by a series (issue #224).
 		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
 			var cat, tr, cost, merchant, event sql.NullString
@@ -43,9 +45,9 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 			t.CategoryID, t.TransferID, t.CapitalFlow, t.FeeCostAccount = strPtr(cat), strPtr(tr), capital == 1, strPtr(cost)
 			t.Recurring, t.MerchantID, t.EventID = recurring == 1, strPtr(merchant), strPtr(event)
 			return t, err
-		}, `SELECT id, account_id, date, amount, category_id, transfer_id, COALESCE(leg, ''), capital_flow, fee_cost_account_id,
-			EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = transactions.id), merchant_id, description, event_id
-			FROM transactions WHERE user_id = $1 AND date <= $2 AND draft = 0`, userID, to)
+		}, `SELECT t.id, t.account_id, t.date, t.amount, t.category_id, t.transfer_id, COALESCE(t.leg, ''), t.capital_flow, t.fee_cost_account_id,
+			`+fromSeries+`, t.merchant_id, t.description, t.event_id
+			FROM transactions t WHERE t.user_id = $1 AND t.date <= $2 AND t.draft = 0`, userID, to)
 		if err != nil {
 			return err
 		}
