@@ -57,6 +57,8 @@ export function OverviewOwedCard() {
 function PersonMenu({ person, items, onPartly }: { person: string; items: OwedItem[]; onPartly: () => void }) {
   const { open, setOpen, ref } = usePopover()
   const ask = useConfirm()
+  // One share after the other: the first failure stops the rest and is
+  // shown, and the list reloads with what was let go (issue #219).
   const forgive = useWrite(async (ids: string[]) => {
     for (const id of ids) await writes.forgiveOwed(id)
   })
