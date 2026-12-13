@@ -1,5 +1,5 @@
 // The icons accounts and categories can carry: a fixed set, so the bundle
-// holds only these. Unknown names fall back to a tag.
+// holds only these. Any other name falls back to a tag.
 import {
   Baby, Banknote, Bike, BookOpen, Briefcase, Bus, Car, Coffee, Coins, CreditCard, Dog, Dumbbell, Film, Fuel,
   Gamepad2, Gift, GraduationCap, Heart, House, Landmark, Laptop, type LucideIcon, Music, Percent, Phone, PiggyBank, Pill,
@@ -29,6 +29,8 @@ export const COLORS = [
 ]
 
 export function Icon({ name, size }: { name: string; size?: number }) {
-  const C = ICONS[name] ?? Tag
+  // Only the set's own names: a name like `constructor` or `toString`
+  // would find the object's own members instead (issue #217).
+  const C = (Object.hasOwn(ICONS, name) && ICONS[name]) || Tag
   return <C size={size} aria-hidden />
 }

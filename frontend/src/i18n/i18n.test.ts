@@ -3,7 +3,7 @@ import { formatCents, parseEuro } from '../lib/money'
 import { formatDayHeading, formatDayMonth } from '../lib/dates'
 import { describeSchedule } from '../lib/schedule'
 import { toCSV, csvAmount } from '../lib/csv'
-import { LANGUAGES, dictionary, resolveLanguage, setLanguage, type Dict } from './index'
+import { LANGUAGES, dictionary, errorText, fieldText, resolveLanguage, setLanguage, systemCategoryName, type Dict } from './index'
 
 /** Every key of a dictionary, as paths: "nav.overview", "dates.months". */
 function keys(d: unknown, prefix = ''): string[] {
@@ -94,5 +94,17 @@ describe('resolveLanguage', () => {
     expect(resolveLanguage(null, ['pt-BR', 'fr-CA', 'en'])).toBe('fr')
     expect(resolveLanguage(null, ['pt-BR'])).toBe('it')
     expect(resolveLanguage('xx', [])).toBe('it')
+  })
+})
+
+describe('words by a server code (issue #217)', () => {
+  test('only the dictionary’s own keys', () => {
+    for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(errorText(code)).toBe(errorText(undefined))
+      expect(fieldText(code)).toBe(fieldText(undefined))
+      expect(systemCategoryName(code)).toBeUndefined()
+    }
+    expect(errorText('not_found')).toBe(dictionary('it').errors.not_found)
+    expect(systemCategoryName('cashback')).toBe('Cashback')
   })
 })

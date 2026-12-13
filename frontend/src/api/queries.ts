@@ -2,7 +2,7 @@
 // of one person is small, and stale totals are worse than a refetch.
 import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOptions, type QueryClient } from '@tanstack/react-query'
-import { ui } from '../i18n'
+import { systemCategoryName } from '../i18n'
 import { setTimeZone } from '../lib/dates'
 import { showError } from '../lib/notice'
 import { del, get, patch, post, qs } from './client'
@@ -86,7 +86,10 @@ export function useFirstOpening(): string | undefined {
 /** The categories the server creates carry the name of the language they
  * were made in: they show in the interface's (issue #154). */
 export function withSystemNames<C extends { name: string; system_key?: string | null }>(items: C[]): C[] {
-  return items.map((c) => (c.system_key && ui.systemCategories[c.system_key] ? { ...c, name: ui.systemCategories[c.system_key]! } : c))
+  return items.map((c) => {
+    const name = systemCategoryName(c.system_key)
+    return name ? { ...c, name } : c
+  })
 }
 
 export const useCategories = () =>

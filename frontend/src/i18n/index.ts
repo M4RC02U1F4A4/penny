@@ -59,12 +59,24 @@ export function resolveLanguage(saved: string | null | undefined, browser: reado
   return 'it'
 }
 
+/** A word of a dictionary by a key that comes from outside (the server's
+ * codes): only the dictionary's own keys, never what every object has, like
+ * `constructor` (issue #217). */
+function word(words: Record<string, string>, key: string | undefined | null): string | undefined {
+  return key && Object.hasOwn(words, key) ? words[key] : undefined
+}
+
 export function errorText(code: string | undefined): string {
-  return (code && ui.errors[code]) || ui.errors.fallback!
+  return word(ui.errors, code) || ui.errors.fallback!
 }
 
 export function fieldText(code: string | undefined): string {
-  return (code && (ui.fields[code] || ui.errors[code])) || ui.fields.invalid!
+  return word(ui.fields, code) || word(ui.errors, code) || ui.fields.invalid!
+}
+
+/** The interface's name of a category the server creates, by its key. */
+export function systemCategoryName(key: string | undefined | null): string | undefined {
+  return word(ui.systemCategories, key)
 }
 
 /** The message on top of a form: the error's own text; for a validation
