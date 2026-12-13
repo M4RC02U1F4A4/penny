@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -380,14 +379,14 @@ func (s *Store) LinkOwed(ctx context.Context, userID, id, txID string) (Transact
 	return t, err
 }
 
-// ForgiveOwed lets the share id go: it stays at the user's charge.
-func (s *Store) ForgiveOwed(ctx context.Context, userID, id string) (OwedShare, error) {
+// ForgiveOwed lets the share id go on today, the installation's date: it
+// stays at the user's charge.
+func (s *Store) ForgiveOwed(ctx context.Context, userID, id string, today civil.Date) (OwedShare, error) {
 	var sh OwedShare
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if _, err := openOwed(ctx, tx, userID, id); err != nil {
 			return err
 		}
-		today := civil.Today(time.UTC, s.now())
 		if _, err := tx.ExecContext(ctx, `UPDATE owed_shares SET forgiven_on = $1 WHERE id = $2 AND user_id = $3`, today, id, userID); err != nil {
 			return err
 		}

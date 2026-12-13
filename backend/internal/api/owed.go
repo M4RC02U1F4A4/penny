@@ -109,7 +109,7 @@ func (a *api) linkOwed(w http.ResponseWriter, r *http.Request, c *Caller) error 
 }
 
 func (a *api) forgiveOwed(w http.ResponseWriter, r *http.Request, c *Caller) error {
-	sh, err := a.store.ForgiveOwed(r.Context(), c.UserID(), r.PathValue("id"))
+	sh, err := a.store.ForgiveOwed(r.Context(), c.UserID(), r.PathValue("id"), a.today())
 	if err != nil {
 		return err
 	}

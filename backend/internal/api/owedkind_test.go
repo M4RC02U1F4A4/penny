@@ -3,6 +3,9 @@ package api
 import (
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
 // Issue #214: shares sit only on an expense that counts, so never on an
@@ -26,4 +29,17 @@ func TestOwedOnlyOnCashAccounts(t *testing.T) {
 	carta := alice.account("Carta di credito", "cash", "credit_card", 0)
 	alice.must(http.MethodPatch, "/transactions/"+in.ID, map[string]any{"account_id": carta.ID}, http.StatusOK, nil)
 	alice.must(http.MethodPatch, "/transactions/"+cena.ID, map[string]any{"account_id": carta.ID}, http.StatusOK, nil)
+}
+
+// Issue #214: a share let go just after midnight, in the installation's
+// time zone (Europe/Rome by default), is let go on that day, not on the
+// UTC one.
+func TestOwedForgivenOnLocalDay(t *testing.T) {
+	ts, alice, _, _, cena := owedWorld(t)
+	ts.clock.Advance(13*time.Hour + 30*time.Minute) // 2026-11-30 23:30 UTC, 00:30 of 2026-12-01 in Rome
+	var sh store.OwedShare
+	alice.must(http.MethodPost, "/owed/"+cena.Owed[0].ID+"/forgive", nil, http.StatusOK, &sh)
+	if sh.ForgivenOn == nil || sh.ForgivenOn.String() != "2026-12-01" {
+		t.Fatalf("forgiven %+v", sh)
+	}
 }
