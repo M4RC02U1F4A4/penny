@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OwedItem, OwedShare } from '../api/types'
-import { byPerson, equalShare, matchingShares, openOwed, owedRows, waitingDays } from './owed'
+import { byPerson, equalShare, matchingShares, openOwed, owedRows, saveThenLink, waitingDays } from './owed'
 
 const share = (o: Partial<OwedShare>): OwedShare => ({
   id: 's', expense_id: 'e', person: 'Carla', amount: 4000, status: 'open', refund_id: null, forgiven_on: null, ...o,
@@ -49,5 +49,28 @@ describe('the Da ricevere list (issue #200)', () => {
     const items = [item({ id: 'a', amount: 4000, date: '2026-10-01' }), item({ id: 'b', amount: 2500 }), item({ id: 'c', amount: 4000, date: '2026-11-20' })]
     expect(matchingShares(items, 4000, '2026-11-25').map((i) => i.id)).toEqual(['c', 'a'])
     expect(matchingShares(items, 999, '2026-11-25')).toEqual([])
+  })
+})
+
+describe('saving a movement and linking it to a share (issue #219)', () => {
+  it('does not create the movement again when only the link failed', async () => {
+    let created: { id: string } | null = null
+    const create = vi.fn(async () => ({ id: 't1' }))
+    const update = vi.fn(async (id: string) => ({ id }))
+    const link = vi.fn<(t: { id: string }) => Promise<{ id: string }>>().mockRejectedValueOnce(new Error('offline')).mockImplementation(async (t) => t)
+    const save = () => saveThenLink(created, { create, update }, link, (t) => (created = t))
+    await expect(save()).rejects.toThrow('offline')
+    expect(created).toEqual({ id: 't1' })
+    await expect(save()).resolves.toEqual({ id: 't1' })
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith('t1')
+    expect(link).toHaveBeenCalledTimes(2)
+  })
+  it('updates a movement that already existed and links nothing without a share', async () => {
+    const create = vi.fn(async () => ({ id: 'new' }))
+    const remember = vi.fn()
+    await expect(saveThenLink({ id: 'old' }, { create, update: async (id) => ({ id }) }, null, remember)).resolves.toEqual({ id: 'old' })
+    expect(create).not.toHaveBeenCalled()
+    expect(remember).not.toHaveBeenCalled()
   })
 })

@@ -70,3 +70,18 @@ export function matchingShares(items: OwedItem[], cents: number, date: string): 
     .filter((i) => i.amount === cents)
     .sort((a, b) => Math.abs(daysBetween(a.expense.date, date)) - Math.abs(daysBetween(b.expense.date, date)))
 }
+
+/** Saves a movement, then links it to a share it pays back (issue #219).
+ * Once the movement exists the panel keeps it (`remember`): when the link
+ * fails, saving again updates that movement and repeats the link, and
+ * never creates a second one. */
+export async function saveThenLink<T extends { id: string }>(
+  existing: { id: string } | null,
+  write: { create: () => Promise<T>; update: (id: string) => Promise<T> },
+  link: ((saved: T) => Promise<T>) | null,
+  remember: (saved: T) => void,
+): Promise<T> {
+  const saved = existing ? await write.update(existing.id) : await write.create()
+  if (!existing) remember(saved)
+  return link ? link(saved) : saved
+}

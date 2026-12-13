@@ -14,7 +14,7 @@ import { accountName } from '../lib/accounts'
 import { formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { splitParts, type PartDraft } from '../lib/splits'
-import { matchingShares, owedRows, type OwedDraft } from '../lib/owed'
+import { matchingShares, owedRows, saveThenLink, type OwedDraft } from '../lib/owed'
 import { OwedBox, PersonDot } from './owed/OwedBox'
 import { DateField } from '../components/DateField'
 
@@ -143,6 +143,9 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   // refund once saved.
   const [linkShare, setLinkShare] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
+  // A new movement once it is created, if linking it to a share then
+  // failed: saving again must not create it twice (issue #219).
+  const [created, setCreated] = useState<Transaction | null>(null)
   const [local, setLocal] = useState<Record<string, string>>({})
   // A new movement starts on the first account once the list arrives.
   // Only once: a draft may then be left without one (issue #166), and a
@@ -238,9 +241,13 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
       ...(merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }),
       ...(owedParsed?.ok ? { owed: owedParsed.items } : openShares.length > 0 ? { owed: [] } : {}),
     }
-    const saved = await (tx ? writes.updateTransaction({ id: tx.id, ...body }) : writes.createTransaction(body))
     const share = kind === 'income' && !asDraft ? linkable.find((i) => i.id === linkShare) : undefined
-    return share ? writes.linkOwed({ id: share.id, transaction_id: saved.id }) : saved
+    return saveThenLink(
+      tx ?? created,
+      { create: () => writes.createTransaction(body), update: (id) => writes.updateTransaction({ id, ...body }) },
+      share ? (saved) => writes.linkOwed({ id: share.id, transaction_id: saved.id }) : null,
+      setCreated,
+    )
   })
   const remove = useWrite(async () => (tr ? writes.deleteTransfer(tr.id) : sp ? writes.deleteSplit(sp.id) : writes.deleteTransaction(tx!.id)))
   const ask = useConfirm()
