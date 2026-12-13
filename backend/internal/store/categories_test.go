@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
@@ -137,5 +140,81 @@ func TestCashbackRoundedDownOnUpgrade(t *testing.T) {
 	var n int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM transactions WHERE id = 'c2'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("c2 left %d %v", n, err)
+	}
+}
+
+// Issue #213: the category lookup behind every per-row check does not read
+// the user's transactions, so a batch costs the same per row however long
+// the history is.
+func TestCategoryLookupSkipsTransactions(t *testing.T) {
+	s := openTest(t)
+	rows, err := s.db.QueryContext(context.Background(), `EXPLAIN QUERY PLAN `+categoryByID, "alice", "spesa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(detail, "transactions") {
+			t.Errorf("the lookup reads transactions: %s", detail)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// BenchmarkBatchOnHistory times a batch of 200 categorised transactions
+// into a user who already has history transactions (invented ones):
+//
+//	go test ./internal/store -run '^$' -bench BatchOnHistory
+func BenchmarkBatchOnHistory(b *testing.B) {
+	for _, history := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(history), func(b *testing.B) {
+			ctx := context.Background()
+			s, err := Open(ctx, b.TempDir()+"/penny.db")
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer s.Close()
+			for _, q := range []string{
+				`INSERT INTO users (id, username, username_key, password_hash, role, created_at) VALUES ('alice', 'alice', 'alice', 'x', 'user', '2026-11-30T10:00:00Z')`,
+				`INSERT INTO accounts (id, user_id, name, kind, subtype, color, icon, opening_date, created_at) VALUES ('corrente', 'alice', 'Conto corrente', 'cash', 'current', 'blue', 'bank', '2026-01-01', '2026-11-30T10:00:00Z')`,
+				`INSERT INTO categories (id, user_id, name, name_key, color, icon) VALUES ('spesa', 'alice', 'Supermercato', 'supermercato', '#000000', 'tag')`,
+			} {
+				if _, err := s.db.ExecContext(ctx, q); err != nil {
+					b.Fatal(err)
+				}
+			}
+			tx, err := s.db.BeginTx(ctx, nil)
+			if err != nil {
+				b.Fatal(err)
+			}
+			for i := range history {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, category_id, created_at, updated_at)
+					VALUES ($1, 'alice', 'corrente', '2026-11-01', -1000, 'spesa', 'x', 'x')`, fmt.Sprint("h", i)); err != nil {
+					b.Fatal(err)
+				}
+			}
+			if err := tx.Commit(); err != nil {
+				b.Fatal(err)
+			}
+			cat := "spesa"
+			batch := make([]TransactionInput, 200)
+			for i := range batch {
+				batch[i] = TransactionInput{AccountID: "corrente", Date: civil.MustParse("2026-11-15"), Amount: -1000, CategoryID: &cat}
+			}
+			b.ResetTimer()
+			for range b.N {
+				if _, err := s.CreateTransactions(ctx, "alice", batch); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Microseconds())/float64(b.N*len(batch)), "µs/row")
+		})
 	}
 }

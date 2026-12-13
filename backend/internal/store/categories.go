@@ -148,8 +148,11 @@ type CategoryInput struct {
 	SortOrder int
 }
 
-const categorySelect = `SELECT c.id, c.name, c.color, c.icon, c.parent_id, c.system_key, c.sort_order,
-	COALESCE(u.n, 0), u.last
+const categoryColumns = `c.id, c.name, c.color, c.icon, c.parent_id, c.system_key, c.sort_order`
+
+// categorySelect is the categories with their use, counted over the user's
+// transactions: for what the API returns.
+const categorySelect = `SELECT ` + categoryColumns + `, COALESCE(u.n, 0), u.last
 	FROM categories c
 	LEFT JOIN (SELECT category_id, COUNT(*) AS n, MAX(date) AS last FROM transactions WHERE user_id = $1 GROUP BY category_id) u
 		ON u.category_id = c.id
@@ -204,13 +207,19 @@ func listCategories(ctx context.Context, q querier, userID string) ([]Category, 
 	return out, nil
 }
 
+// categoryByID is the query of getCategory: one category without its use
+// (TransactionCount 0, LastUsed nil), so the checks that look a category up
+// for every row of a batch do not read the user's transactions (issue
+// #213).
+const categoryByID = `SELECT ` + categoryColumns + `, 0, NULL FROM categories c WHERE c.user_id = $1 AND c.id = $2`
+
 func getCategory(ctx context.Context, q querier, userID, id string) (Category, error) {
-	return scanCategory(q.QueryRowContext(ctx, categorySelect+` AND c.id = $2`, userID, id))
+	return scanCategory(q.QueryRowContext(ctx, categoryByID, userID, id))
 }
 
-// GetCategory returns one category.
+// GetCategory returns one category with its use.
 func (s *Store) GetCategory(ctx context.Context, userID, id string) (Category, error) {
-	return getCategory(ctx, s.db, userID, id)
+	return scanCategory(s.db.QueryRowContext(ctx, categorySelect+` AND c.id = $2`, userID, id))
 }
 
 // categoryBySystemKey returns the id of the user's system category with
