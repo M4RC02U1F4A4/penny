@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { useCapitalFlows, useWrite } from './queries'
+import { useCapitalFlows, useEvent, useWrite } from './queries'
 
 describe('useWrite (issue #219)', () => {
   it('refreshes the data after a failed write too: a first step may have gone through', async () => {
@@ -43,5 +43,21 @@ describe('useCapitalFlows (issue #220)', () => {
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     const { result } = renderHook(() => useCapitalFlows('inv', undefined, undefined, false), { wrapper })
     expect(result.current).toBeNull()
+  })
+})
+
+describe('an id from the address in an API path (issue #220)', () => {
+  it('is encoded, so it stays one segment of the path', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url)
+      return new Response('{}', { status: 200 })
+    })
+    const qc = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    const { result } = renderHook(() => useEvent('../users?x=1'), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(urls).toEqual(['/api/v1/events/..%2Fusers%3Fx%3D1'])
+    vi.unstubAllGlobals()
   })
 })

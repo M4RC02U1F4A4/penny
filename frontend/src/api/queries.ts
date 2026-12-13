@@ -121,7 +121,7 @@ export const useValuations = (accountId: string | undefined) =>
   useQuery({
     queryKey: ['valuations', accountId],
     enabled: !!accountId,
-    queryFn: () => get<{ items: Valuation[] }>(`/accounts/${accountId}/valuations`).then((r) => r.items),
+    queryFn: () => get<{ items: Valuation[] }>(`/accounts/${encodeURIComponent(accountId!)}/valuations`).then((r) => r.items),
   })
 
 export interface TransactionFilter {
@@ -181,7 +181,7 @@ export const useOccurrences = (seriesId: string | undefined, from?: string, to?:
   useQuery({
     queryKey: ['occurrences', seriesId, from, to],
     enabled: !!seriesId,
-    queryFn: () => get<{ items: Occurrence[] }>(`/recurring/${seriesId}/occurrences` + qs({ from, to })).then((r) => r.items),
+    queryFn: () => get<{ items: Occurrence[] }>(`/recurring/${encodeURIComponent(seriesId!)}/occurrences` + qs({ from, to })).then((r) => r.items),
   })
 
 export const useSummary = (p: Period) =>
@@ -259,7 +259,7 @@ export const useBudgetHistory = (id: string | undefined) =>
   useQuery({
     queryKey: ['reports', 'budget-history', id],
     enabled: !!id,
-    queryFn: () => get<{ items: BudgetStatus[] }>(`/budgets/${id}/history`).then((r) => r.items),
+    queryFn: () => get<{ items: BudgetStatus[] }>(`/budgets/${encodeURIComponent(id!)}/history`).then((r) => r.items),
   })
 
 /** The open shares others owe back, with the names already used (issue #200). */
@@ -269,7 +269,7 @@ export const useEvents = (archived = false) =>
   useQuery({ queryKey: ['events', archived], queryFn: () => get<{ items: BudgetEvent[] }>('/events' + qs({ archived })).then((r) => r.items) })
 
 export const useEvent = (id: string | undefined) =>
-  useQuery({ queryKey: ['events', 'one', id], enabled: !!id, queryFn: () => get<BudgetEvent>(`/events/${id}`) })
+  useQuery({ queryKey: ['events', 'one', id], enabled: !!id, queryFn: () => get<BudgetEvent>(`/events/${encodeURIComponent(id!)}`) })
 
 export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<{ items: Token[] }>('/tokens').then((r) => r.items) })
 
