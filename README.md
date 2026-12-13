@@ -85,7 +85,8 @@ Environment variables only; `.env.example` lists them with comments.
   Penny keeps a copy of the database next to it
   (`penny-pre-<version>.db`, the 3 most recent), so leave room for one
   more database. To go back, put the copy in place of `penny.db` and run
-  the old image.
+  the old image: an older image refuses to start on a database a newer
+  one migrated.
 - **HTTPS.** The session cookie is `__Host-penny_session`, `Secure`, so
   the browser sends it over HTTPS only and refuses one set by another host
   of the same domain; `PENNY_SECURE_COOKIES=false` (cookie

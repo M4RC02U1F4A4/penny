@@ -67,6 +67,9 @@ func migrate(ctx context.Context, db *sql.DB) (int, error) {
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)`); err != nil {
 		return 0, fmt.Errorf("create schema_migrations: %w", err)
 	}
+	if err := refuseUnknownVersions(ctx, db, all); err != nil {
+		return 0, err
+	}
 
 	applied := 0
 	for _, m := range all {
@@ -79,6 +82,33 @@ func migrate(ctx context.Context, db *sql.DB) (int, error) {
 		}
 	}
 	return applied, nil
+}
+
+// refuseUnknownVersions refuses a database that holds a migration this
+// binary does not have: a newer Penny migrated it, and this one would run
+// on a schema it does not know (issue #211).
+func refuseUnknownVersions(ctx context.Context, db *sql.DB, all []migration) error {
+	known := make(map[int]bool, len(all))
+	newest := 0
+	for _, m := range all {
+		known[m.version] = true
+		newest = max(newest, m.version)
+	}
+	rows, err := db.QueryContext(ctx, `SELECT version FROM schema_migrations ORDER BY version DESC`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v int
+		if err := rows.Scan(&v); err != nil {
+			return err
+		}
+		if !known[v] {
+			return fmt.Errorf("the database has schema version %d, which this binary does not know (it knows up to %d): run a newer Penny, or put back the copy taken before the upgrade", v, newest)
+		}
+	}
+	return rows.Err()
 }
 
 // keepCopies is how many copies taken before migrating stay next to the
