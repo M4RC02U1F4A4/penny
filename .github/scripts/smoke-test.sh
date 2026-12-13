@@ -19,7 +19,7 @@ base="http://127.0.0.1:${port}"
 jar=$(mktemp)
 
 cleanup() {
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker rm -f "$name" "${name}-config" >/dev/null 2>&1 || true
   rm -f "$jar"
 }
 trap cleanup EXIT
@@ -88,11 +88,14 @@ docker stop "$name" >/dev/null
 docker logs "$name" 2>&1 | grep -q '"msg":"stopped"' || fail "no clean stop on SIGTERM"
 echo "SIGTERM: clean stop"
 
+# It must stop at once; a binary that starts anyway would hang the job.
+# `timeout` stops the client only (exit 124), cleanup removes the container.
 set +e
-out=$(docker run --rm -e PENNY_LOG_LEVEL=verbose "$image" 2>&1)
+out=$(timeout 60 docker run --rm --name "${name}-config" -e PENNY_LOG_LEVEL=verbose "$image" 2>&1)
 code=$?
 set -e
 echo "$out"
+[ "$code" -ne 124 ] || fail "a bad configuration was still running after 60 s, want exit 2"
 [ "$code" -eq 2 ] || fail "bad configuration exited with $code, want 2"
 case "$out" in
   *PENNY_LOG_LEVEL*) echo "bad configuration: exit 2, variable named" ;;

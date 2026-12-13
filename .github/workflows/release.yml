@@ -50,6 +50,7 @@ jobs:
     # untested code as `latest`. Every later job depends on this one.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.next.outputs.version }}
       previous: ${{ steps.next.outputs.previous }}
@@ -59,6 +60,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Credentials kept: `Next version` runs `git fetch origin main`. Only
+        # the checkout action and this repository's own scripts run here.
         with:
           fetch-depth: 0     # full history for git describe and the log
           fetch-tags: true
@@ -171,6 +174,7 @@ jobs:
     needs: [version, verify-backend, verify-frontend, verify-secrets]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Every verify job passed or had nothing to check
         env:
@@ -192,6 +196,8 @@ jobs:
       !cancelled() && needs.verified.result == 'success' &&
       needs.version.outputs.skip != 'true' && needs.version.outputs.rebuild == 'true'
     runs-on: ubuntu-24.04
+    # Usually under 4 minutes; a build with a cold cache takes longer.
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write   # push to ghcr.io
@@ -202,6 +208,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Compute lowercase image name
         # GHCR rejects repository names with uppercase characters.
@@ -302,6 +310,7 @@ jobs:
       (needs.build.result == 'success' ||
        (needs.build.result == 'skipped' && needs.version.outputs.rebuild == 'false'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       packages: write   # tag the image on ghcr.io
     env:
@@ -392,11 +401,14 @@ jobs:
       !cancelled() && needs.version.outputs.skip != 'true' &&
       needs.publish.result == 'success'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write   # push the tag, create the GitHub Release
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Credentials kept: `git push` of the tag below authenticates with
+        # the token the checkout leaves in the git config.
         with:
           fetch-depth: 0     # the release notes list the commits since `previous`
           fetch-tags: true
