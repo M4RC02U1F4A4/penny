@@ -14,6 +14,7 @@ import { budgetsDeletedWith } from '../lib/budgets'
 import { relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
+import { matches } from '../lib/search'
 import { Page, useCustomPanel } from './panels'
 import '../styles/categories.css'
 
@@ -266,7 +267,7 @@ export function CategoriesPage() {
   }
   const lastOf = (c: Category) =>
     [c.last_used, ...categories.filter((k) => k.parent_id === c.id).map((k) => k.last_used)].filter(Boolean).sort().pop() ?? null
-  const match = (c: Category) => c.name.toLowerCase().includes(q.toLowerCase())
+  const match = (c: Category) => matches(c.name, q)
   const tops = categories.filter((c) => !c.parent_id)
   const visible = tops.filter((p) => match(p) || categories.some((c) => c.parent_id === p.id && match(c)))
 

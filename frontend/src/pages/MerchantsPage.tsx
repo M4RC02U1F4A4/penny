@@ -9,6 +9,7 @@ import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, ui } from '../i18n'
 import { formatDayMonth, relativeDay, today } from '../lib/dates'
+import { matches } from '../lib/search'
 import { Page, useCustomPanel } from './panels'
 import '../styles/merchants.css'
 import { useConfirm } from '../components/Confirm'
@@ -127,7 +128,7 @@ export function MerchantsPage() {
     setOpenId(m?.id ?? null)
     panel.open(<MerchantPanel key={m?.id ?? 'new'} id={m?.id ?? null} onClose={() => { setOpenId(null); panel.close() }} />)
   }
-  const shown = merchants.filter((m) => m.name.toLowerCase().includes(q.toLowerCase()))
+  const shown = merchants.filter((m) => matches(m.name, q))
   return (
     <Page
       title={ui.merchants.title}
