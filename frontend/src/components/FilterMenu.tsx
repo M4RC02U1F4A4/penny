@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { ui } from '../i18n'
 import { cap } from '../lib/dates'
+import { Highlight, fold } from '../lib/search'
 import { usePopover } from '../lib/usePopover'
 import '../styles/filters.css'
 
@@ -16,8 +17,6 @@ export interface MenuOption {
   count?: number
 }
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-
 /** The options a search keeps (issue #181): the pinned ones, those whose
  * name holds the query, and the parent of a subcategory that does. */
 export function matchOptions(options: MenuOption[], query: string): MenuOption[] {
@@ -26,20 +25,6 @@ export function matchOptions(options: MenuOption[], query: string): MenuOption[]
   const hit = new Set(options.filter((o) => !o.pinned && fold(o.label).includes(q)).map((o) => o.value))
   for (const o of options) if (hit.has(o.value) && o.parent) hit.add(o.parent)
   return options.filter((o) => o.pinned || hit.has(o.value))
-}
-
-/** The label with the searched part marked. */
-function Marked({ text, query }: { text: string; query: string }): ReactNode {
-  const q = fold(query.trim())
-  const at = q ? fold(text).indexOf(q) : -1
-  if (at < 0) return text
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length)}
-    </>
-  )
 }
 
 /** A filter chip of Movimenti with its own menu (canvas frame 58): a
@@ -129,7 +114,7 @@ export function FilterMenu({ label, value, options, onChange, placeholder, title
                     <span className="fmenu-tick">{o.value === value && <Check />}</span>
                     {o.color && <span className="fmenu-dot" style={{ '--c': o.color } as CSSProperties} />}
                     <span className="fmenu-label">
-                      <Marked text={cap(o.label)} query={query} />
+                      <Highlight text={cap(o.label)} query={query} />
                     </span>
                     {o.count !== undefined && <span className="fmenu-n">{o.count}</span>}
                   </button>

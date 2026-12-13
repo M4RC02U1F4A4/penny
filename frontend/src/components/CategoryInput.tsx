@@ -1,6 +1,7 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { Category } from '../api/types'
 import { ui } from '../i18n'
+import { Highlight, fold } from '../lib/search'
 import { categoryColor } from './CategoryPill'
 
 /** A row of the category menu: a category (top level or under its parent),
@@ -10,8 +11,6 @@ export interface CategoryOption {
   child: boolean
   parent?: Category
 }
-
-const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 /** The categories one can pick, in the order of the list, parents before
  * their children: the system ones are left out except Cashback (assignable
@@ -39,20 +38,6 @@ export function categoryLabel(c: Category | undefined, categories: Category[]): 
   if (!c) return ''
   const parent = categories.find((p) => p.id === c.parent_id)
   return parent ? `${parent.name} › ${c.name}` : c.name
-}
-
-/** The name with the matched part in bold. */
-function Highlight({ text, query }: { text: string; query: string }): ReactNode {
-  const q = fold(query.trim())
-  const at = q ? fold(text).indexOf(q) : -1
-  if (at < 0) return text
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length)}
-    </>
-  )
 }
 
 /** The category field of the movement and series panels (issue #111):
