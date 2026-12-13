@@ -10,6 +10,7 @@ import { Modal } from '../components/Modal'
 import { Money } from '../components/Money'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { formatDayMonth, today } from '../lib/dates'
 import { canGoInEvent } from '../lib/events'
 import { formatCents, parseEuro } from '../lib/money'
@@ -185,7 +186,7 @@ export function EventPicker({ event, onClose }: { event: BudgetEvent; onClose: (
               <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />
               {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" />}
               <span className="ev-pick-main">
-                <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
+                <b>{movementName(t)}</b>
                 <small className="muted">
                   {formatDayMonth(t.date, Number(now.slice(0, 4)))} · {accountName(accounts, t.account_id)}
                   {t.event_id && ' · '}

@@ -12,6 +12,7 @@ import { Money } from '../components/Money'
 import { LineChart } from '../components/charts/LineChart'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { formatCents, formatMaybe } from '../lib/money'
@@ -101,7 +102,7 @@ function LineRow({ line, account, accounts, categories, invest, onOpen }: {
     )
   }
   const cat = categories.find((c) => c.id === t.category_id)
-  const title = t.merchant_name || t.description || ui.tx.uncategorised
+  const title = movementName(t)
   // A cashback (issue #110): under its expense when that is here too.
   const sub = t.cashback_of
     ? [invest ? formatDayMonth(t.date, year) : null, nested ? ui.tx.cashbackOfAbove : ui.tx.cashbackOfExpense].filter(Boolean).join(' · ')

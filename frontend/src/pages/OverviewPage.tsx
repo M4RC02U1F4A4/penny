@@ -21,6 +21,7 @@ import { groupDays, withFeesUnderTransfers } from '../lib/days'
 import { foldLateCashbacks } from '../lib/cashback'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { seriesTitle } from '../lib/series'
 import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
@@ -326,7 +327,7 @@ export function transactionTitle(t: Transaction, accounts: Account[]): string {
   if (t.transfer) {
     return `${accountName(accounts, t.transfer.from_account_id)} → ${accountName(accounts, t.transfer.to_account_id)}`
   }
-  return t.merchant_name || t.description || ui.tx.uncategorised
+  return movementName(t)
 }
 
 /** The rows «Ultimi movimenti» shows. */

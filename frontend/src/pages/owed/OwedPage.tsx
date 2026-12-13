@@ -11,6 +11,7 @@ import { LoadError } from '../../components/LoadError'
 import { Modal } from '../../components/Modal'
 import { fieldText, formErrorText, ui } from '../../i18n'
 import { formatDayMonth, today as todayDate } from '../../lib/dates'
+import { movementName } from '../../lib/movements'
 import { formatCents, parseEuro } from '../../lib/money'
 import { LATE_DAYS, byPerson, waitingDays } from '../../lib/owed'
 import { usePopover } from '../../lib/usePopover'
@@ -21,7 +22,7 @@ import '../../styles/owed.css'
 import { DateField } from '../../components/DateField'
 
 const total = (items: OwedItem[]) => items.reduce((n, i) => n + i.amount, 0)
-const what = (i: OwedItem) => i.expense.merchant_name || i.expense.description || formatDayMonth(i.expense.date)
+const what = (i: OwedItem) => movementName(i.expense, formatDayMonth(i.expense.date))
 
 /** The overview's card: the total still owed and by whom, only when
  * something is. */
@@ -175,7 +176,7 @@ function ReceiveDialog({ person, shares, partly, onClose }: { person: string; sh
         {incomes.map((t) => (
           <button key={t.id} type="button" className="owed-income" onClick={() => link.mutate(t.id, { onSuccess: onClose, onError })}>
             <span>
-              <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
+              <b>{movementName(t)}</b>
               <small className="muted">{formatDayMonth(t.date)} · {accounts.find((a) => a.id === t.account_id)?.name}</small>
             </span>
             <b className="num up">{formatCents(t.amount, { sign: true })}</b>

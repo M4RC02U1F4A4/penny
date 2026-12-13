@@ -8,6 +8,7 @@ import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { formatDayMonth, today } from '../lib/dates'
 import { eventSegments, eventWhen } from '../lib/events'
 import { formatCents } from '../lib/money'
@@ -196,7 +197,7 @@ export function EventPage() {
                     <span className="ev-day muted d-only">{formatDayMonth(t.date, Number(now.slice(0, 4)))}</span>
                     {cat ? <Tinted color={categoryColor(cat, categories)} icon={cat.icon} /> : <span className="ic" />}
                     <span className="ev-pick-main">
-                      <b>{t.merchant_name || t.description || ui.tx.uncategorised}</b>
+                      <b>{movementName(t)}</b>
                       <small className="muted">
                         <span className="ev-mdate">{formatDayMonth(t.date, Number(now.slice(0, 4)))} · </span>
                         {cat?.name ?? ui.tx.uncategorised} · {accountName(accounts, t.account_id)}

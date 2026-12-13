@@ -11,6 +11,7 @@ import { PeriodBar, PeriodPicker, periodRange, usePeriod } from '../components/p
 import { SearchBox } from '../components/Shell'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
@@ -231,7 +232,7 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
         <CircleAlert />
       </span>
     )
-    title = t.merchant_name || t.description || ui.tx.uncategorised
+    title = movementName(t)
     subtitle = t.merchant_name ? t.description || t.note : t.note
     pill = cat ? <CategoryPill category={cat} all={categories} /> : <span className="pill plain">{ui.tx.pickCategory}</span>
     where = t.account_id ? accountName(accounts, t.account_id) : ui.tx.noAccount

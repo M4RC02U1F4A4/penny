@@ -11,6 +11,7 @@ import { categoryFromMerchant } from '../lib/merchants'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
+import { movementName } from '../lib/movements'
 import { cashbackCents } from '../lib/cashback'
 import { formatDayMonth, formatLong, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
@@ -264,8 +265,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             title: ui.confirm.movement,
             body: [
               sp
-                ? ui.confirm.movementBody(sp.merchant_name || sp.description || ui.tx.split, formatCents(sp.amount), day, accountName(allAccounts, sp.account_id))
-                : ui.confirm.movementBody(tx!.merchant_name || tx!.description || ui.tx.uncategorised, formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
+                ? ui.confirm.movementBody(movementName(sp, ui.tx.split), formatCents(sp.amount), day, accountName(allAccounts, sp.account_id))
+                : ui.confirm.movementBody(movementName(tx!), formatCents(tx!.amount), day, accountName(allAccounts, tx!.account_id)),
               sp ? ui.form.splitDeletesParts : '',
               tx!.cashback_transaction_id ? ui.confirm.withCashback : '',
             ].join(' '),
@@ -584,7 +585,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
                   <button type="button" key={i.id} className="owed-pick" aria-pressed={linkShare === i.id} onClick={() => setLinkShare(linkShare === i.id ? '' : i.id)}>
                     <PersonDot name={i.person} />
                     <span className="owed-pick-t">
-                      <b>{i.person}</b> · {i.expense.merchant_name || i.expense.description || formatDayMonth(i.expense.date)}
+                      <b>{i.person}</b> · {movementName(i.expense, formatDayMonth(i.expense.date))}
                     </span>
                     <b className="num">{formatCents(i.amount)}</b>
                   </button>

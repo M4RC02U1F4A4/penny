@@ -8,6 +8,7 @@ import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayHeading, today } from '../lib/dates'
 import { groupDays } from '../lib/days'
+import { movementName } from '../lib/movements'
 import { formatCents } from '../lib/money'
 import { checkRows, checkSummary, lastMonth } from '../lib/spotCheck'
 import { DateField } from '../components/DateField'
@@ -16,7 +17,7 @@ import { DateField } from '../components/DateField'
  * category, the split or the transfer. */
 function rowText(t: Transaction, accounts: Account[], categories: Category[]) {
   const cat = categories.find((c) => c.id === t.category_id)?.name
-  if (t.split_id && t.split) return { title: t.split.merchant_name || t.split.description || ui.tx.split, sub: ui.tx.splitInto(t.split.parts.length) }
+  if (t.split_id && t.split) return { title: movementName(t.split, ui.tx.split), sub: ui.tx.splitInto(t.split.parts.length) }
   if (t.transfer) {
     const title = (
       <span className="tx-transfer">
@@ -27,7 +28,7 @@ function rowText(t: Transaction, accounts: Account[], categories: Category[]) {
     )
     return { title, sub: t.leg === 'fee' ? ui.tx.fee : ui.tx.transfer }
   }
-  const title = t.merchant_name || t.description || cat || ui.tx.uncategorised
+  const title = movementName(t, cat || ui.tx.uncategorised)
   return { title, sub: [...new Set([cat, t.description].filter((x): x is string => !!x && x !== title))].join(' · ') }
 }
 
