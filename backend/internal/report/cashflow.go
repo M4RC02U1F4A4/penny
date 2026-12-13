@@ -110,10 +110,15 @@ func Cashflow(d Data, p Period) Sankey {
 		s.Links = append(s.Links, Link{"from_savings", total.ID, -sum.LeftOver})
 		total.Value += -sum.LeftOver
 	}
-	if sum.Invested < 0 {
-		s.Nodes = append(s.Nodes, Node{ID: "from_investments", Kind: NodeFromInvestments, Column: 1, Value: -sum.Invested})
-		s.Links = append(s.Links, Link{"from_investments", total.ID, -sum.Invested})
-		total.Value += -sum.Invested
+	// Investimenti in column 3: the money invested and the management
+	// costs. When refunds of management costs make it negative (issue
+	// #214), what came back flows in from the investments, like a net
+	// withdrawal, so the total still balances.
+	inv := max(sum.Invested, 0) + sum.InvestmentFees
+	if back := max(-sum.Invested, 0) + max(-inv, 0); back > 0 {
+		s.Nodes = append(s.Nodes, Node{ID: "from_investments", Kind: NodeFromInvestments, Column: 1, Value: back})
+		s.Links = append(s.Links, Link{"from_investments", total.ID, back})
+		total.Value += back
 	}
 	if total.Value == 0 {
 		return s
@@ -166,7 +171,7 @@ func Cashflow(d Data, p Period) Sankey {
 	}
 	// Investimenti: the money invested and the management costs, split in
 	// column 4 when there are both, like an expense group with two leaves.
-	if inv := max(sum.Invested, 0) + sum.InvestmentFees; inv > 0 {
+	if inv > 0 {
 		s.Nodes = append(s.Nodes, Node{ID: "investments", Kind: NodeInvestments, Column: 3, Value: inv})
 		s.Links = append(s.Links, Link{total.ID, "investments", inv})
 		if sum.Invested > 0 && sum.InvestmentFees > 0 {

@@ -928,3 +928,44 @@ func TestValuationBeforeOpening(t *testing.T) {
 		}
 	}
 }
+
+// Issue #214: a month whose only investment movement is a refund of a
+// management cost: the money that came back flows in beside the income,
+// and what leaves the total is what came into it.
+func TestRefundedManagementCostBalances(t *testing.T) {
+	for _, c := range []struct{ salary, spent, leftOver int64 }{{0, 0, 1500}, {100000, 20000, 81500}} {
+		salary := c.salary
+		b := newBook()
+		if salary > 0 {
+			b.tx("corrente", "2026-11-27", salary, "stipendio")
+			b.tx("corrente", "2026-11-05", -c.spent, "spesa")
+		}
+		b.cost("corrente", "titoli", "2026-11-10", 1500)
+		sk := Cashflow(b.Data, november)
+		var in, out int64
+		for _, l := range sk.Links {
+			if l.Value <= 0 {
+				t.Fatalf("salary %d: link %+v", salary, l)
+			}
+			if l.Target == "total" {
+				in += l.Value
+			}
+			if l.Source == "total" {
+				out += l.Value
+			}
+		}
+		total := nodeBy(sk, "total")
+		if total == nil || in != total.Value || out != total.Value {
+			t.Fatalf("salary %d: in %d out %d total %+v", salary, in, out, total)
+		}
+		if n := nodeBy(sk, "from_investments"); n == nil || n.Value != 1500 {
+			t.Fatalf("salary %d: from investments %+v", salary, sk.Nodes)
+		}
+		if nodeBy(sk, "investments") != nil {
+			t.Fatalf("salary %d: investments %+v", salary, sk.Nodes)
+		}
+		if n := nodeBy(sk, "left_over"); n == nil || n.Value != c.leftOver {
+			t.Fatalf("salary %d: left over %+v", salary, sk.Nodes)
+		}
+	}
+}
