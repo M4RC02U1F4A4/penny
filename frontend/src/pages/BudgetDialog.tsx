@@ -7,21 +7,13 @@ import { CategoryInput, categoryLabel } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { Modal } from '../components/Modal'
 import { fieldText, formErrorText, ui } from '../i18n'
-import { nextPeriodStart, periodStartOf, withAmount, type Amount, type BudgetPeriod } from '../lib/budgets'
-import { formatMonthYear, parse, shortMonth, today } from '../lib/dates'
+import { nextPeriodStart, periodName, periodStartOf, withAmount, type Amount, type BudgetPeriod } from '../lib/budgets'
+import { today } from '../lib/dates'
 import { BudgetHistoryChart, BudgetSuggestionBox } from './BudgetInsights'
 import { formatCents, parseEuro } from '../lib/money'
 import { DateField } from '../components/DateField'
 
 const PERIODS: BudgetPeriod[] = ['month', 'quarter', 'year', 'custom']
-
-/** "dicembre 2026", "ott–dic 2026", "2027": a period by its start. */
-export function periodName(period: string, start: string): string {
-  const { y, m } = parse(start)
-  if (period === 'year') return String(y)
-  if (period === 'quarter') return `${shortMonth(start)}–${shortMonth(`${y}-${String(m + 2).padStart(2, '0')}-01`)} ${y}`
-  return formatMonthYear(start)
-}
 
 /** The amount in force for the period starting at from. */
 const amountAt = (amounts: Amount[], from: string) =>

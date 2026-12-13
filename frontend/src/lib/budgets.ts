@@ -1,7 +1,7 @@
 // What the Budget page computes from the API's figures (issue #135): the
 // server decided every amount, this only places them.
 import { ui } from '../i18n'
-import { addMonths, formatDayMonth, parse, shortMonth } from './dates'
+import { addMonths, formatDayMonth, formatMonthYear, parse, shortMonth } from './dates'
 
 export type BudgetPeriod = 'month' | 'quarter' | 'year' | 'custom'
 
@@ -119,17 +119,26 @@ export function sparkPeriods(period: string): number {
   return period === 'month' ? 6 : period === 'quarter' ? 4 : period === 'year' ? 2 : 0
 }
 
+/** "dicembre 2026", "ott–dic 2026", "2027": a period by its start. */
+export function periodName(period: string, start: string): string {
+  const { y, m } = parse(start)
+  if (period === 'year') return String(y)
+  if (period === 'quarter') return `${shortMonth(start)}–${shortMonth(`${y}-${String(m + 2).padStart(2, '0')}-01`)} ${y}`
+  return formatMonthYear(start)
+}
+
+/** A period in short, as under its bar or on the carry tag: "nov",
+ * "ott–dic", "2026"; custom dates by their months. */
+export function periodShort(period: string, from: string, to: string): string {
+  if (period === 'year') return String(parse(from).y)
+  if (period === 'month') return shortMonth(from)
+  return `${shortMonth(from)}–${shortMonth(to)}`
+}
+
 /** The period before the one starting on from, as the carry tag names it:
  * "nov", "lug–set", "2025"; null for custom dates. */
 export function carrySource(period: string, from: string): string | null {
-  switch (period) {
-    case 'month':
-      return shortMonth(addMonths(from, -1))
-    case 'quarter':
-      return `${shortMonth(addMonths(from, -3))}–${shortMonth(addMonths(from, -1))}`
-    case 'year':
-      return String(Number(from.slice(0, 4)) - 1)
-    default:
-      return null
-  }
+  const months = period === 'month' ? 1 : period === 'quarter' ? 3 : period === 'year' ? 12 : 0
+  if (months === 0) return null
+  return periodShort(period, addMonths(from, -months), addMonths(from, -1))
 }

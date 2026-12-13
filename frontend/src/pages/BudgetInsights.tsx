@@ -1,6 +1,6 @@
 import { useBudgetHistory, useBudgetSuggestion } from '../api/queries'
 import { ui } from '../i18n'
-import { parse, shortMonth } from '../lib/dates'
+import { periodShort } from '../lib/budgets'
 import { formatCents } from '../lib/money'
 
 /** "In media 412,30 € al mese" with "Usa 410,00" (frame 43 left, issue
@@ -29,13 +29,6 @@ export function BudgetSuggestionBox({ category, period, onUse }: { category: str
   )
 }
 
-/** The label of a period under its bar: "nov", "ott–dic", "2026". */
-function barLabel(period: string, from: string, to: string): string {
-  if (period === 'year') return String(parse(from).y)
-  if (period === 'month') return shortMonth(from)
-  return `${shortMonth(from)}–${shortMonth(to)}`
-}
-
 /** The last periods of a budget at the top of its edit dialog (frame 43
  * right, issue #138): available dashed, spent filled, red when over. */
 export function BudgetHistoryChart({ id, period }: { id: string; period: string }) {
@@ -46,7 +39,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
   const last = items.slice(-3)
   const spent = items.reduce((n, s) => n + s.spent, 0)
   const available = items.reduce((n, s) => n + s.amount, 0)
-  const overIn = items.filter((s) => s.left < 0 && s.status === 'closed').map((s) => barLabel(period, s.from, s.to))
+  const overIn = items.filter((s) => s.left < 0 && s.status === 'closed').map((s) => periodShort(period, s.from, s.to))
   return (
     <div className="bud-hist-box">
       <div className="bud-hist-leg">
@@ -64,7 +57,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
       </div>
       <div className="bud-hist-labels">
         {items.map((s) => (
-          <span key={s.from}>{barLabel(period, s.from, s.to)}</span>
+          <span key={s.from}>{periodShort(period, s.from, s.to)}</span>
         ))}
       </div>
       <div className="bud-hist-tbl">
@@ -76,7 +69,7 @@ export function BudgetHistoryChart({ id, period }: { id: string; period: string 
         {last.map((s) => (
           <div key={s.from}>
             <span>
-              {barLabel(period, s.from, s.to)}
+              {periodShort(period, s.from, s.to)}
               {s.status !== 'closed' && <span className="faint"> · {ui.budget.inProgress}</span>}
             </span>
             <span className="num">{formatCents(s.available)}</span>

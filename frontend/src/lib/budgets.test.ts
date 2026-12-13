@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetBar, budgetsDeletedWith, carrySource, movementsOf, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodStartOf, periodTag, sparkPeriods, withAmount } from './budgets'
+import { budgetBar, budgetsDeletedWith, carrySource, movementsOf, needsAttention, nextDue, nextPeriodStart, otherBudgets, periodName, periodShort, periodStartOf, periodTag, sparkPeriods, withAmount } from './budgets'
 
 describe('budget periods', () => {
   it('finds the period that contains a day', () => {
@@ -19,6 +19,18 @@ describe('budget periods', () => {
     expect(periodTag('quarter', '2026-10-01', '2026-12-31')).toBe('trimestrale · ott–dic')
     expect(periodTag('year', '2026-01-01', '2026-12-31')).toBe('annuale')
     expect(periodTag('custom', '2026-11-01', '2026-12-31')).toBe('1 nov – 31 dic')
+  })
+  it('names a period by its start, with the year', () => {
+    expect(periodName('month', '2026-12-01')).toBe('dicembre 2026')
+    expect(periodName('quarter', '2026-10-01')).toBe('ott–dic 2026')
+    expect(periodName('year', '2027-01-01')).toBe('2027')
+    expect(periodName('custom', '2026-03-10')).toBe('marzo 2026')
+  })
+  it('names a period in short, under its bar', () => {
+    expect(periodShort('month', '2026-11-01', '2026-11-30')).toBe('nov')
+    expect(periodShort('quarter', '2026-10-01', '2026-12-31')).toBe('ott–dic')
+    expect(periodShort('year', '2026-01-01', '2026-12-31')).toBe('2026')
+    expect(periodShort('custom', '2026-03-10', '2026-05-20')).toBe('mar–mag')
   })
 })
 
