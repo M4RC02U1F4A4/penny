@@ -25,20 +25,6 @@ export function splitNetWorth(accounts: { id: string; kind: string }[], values: 
   return { cash, investments }
 }
 
-/** Items that come sorted by date, grouped by day, each day with the total
- * of its amounts. */
-export function byDay<T extends { date: string }>(items: T[], amount: (t: T) => number): { date: string; total: number; items: T[] }[] {
-  const out: { date: string; total: number; items: T[] }[] = []
-  for (const t of items) {
-    const last = out[out.length - 1]
-    if (last && last.date === t.date) {
-      last.items.push(t)
-      last.total += amount(t)
-    } else out.push({ date: t.date, total: amount(t), items: [t] })
-  }
-  return out
-}
-
 /** Where a small line's points sit in a w×h box: spread across the width
  * (a single one on the right edge), the smallest value at the bottom and
  * the largest at the top; equal values on a flat line in the middle. */

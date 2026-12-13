@@ -16,7 +16,8 @@ import { OverviewOwedCard } from './owed/OwedPage'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { SparkBars, SparkLine } from '../components/charts/Spark'
-import { byDay, lastSixMonths, splitNetWorth } from '../lib/overview'
+import { lastSixMonths, splitNetWorth } from '../lib/overview'
+import { groupDays, withFeesUnderTransfers } from '../lib/days'
 import { foldLateCashbacks } from '../lib/cashback'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
@@ -24,7 +25,6 @@ import { addMonths, formatLong, relativeDay, today } from '../lib/dates'
 import { formatBP, formatCents, formatMaybe } from '../lib/money'
 import { useTransactionPanel } from './panels'
 import { useNetWorthVeil } from '../lib/veil'
-import { withFeesUnderTransfers } from './TransactionsPage'
 import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/overview.css'
 
@@ -365,14 +365,15 @@ export function LatestCard() {
       {latest.isError ? <LoadError error={latest.error} /> : latest.isSuccess && !hasNextPage && rows.length === 0 && <div className="empty">{ui.overview.nothingYet}</div>}
       <div className="list">
         {/* Grouped by day, each with its total (issue #184); a transfer
-            moves money between accounts and counts nothing. */}
-        {byDay(withFeesUnderTransfers(rows).map(({ t }) => ({ date: t.date, t })), ({ t }) => (t.transfer && t.leg !== 'fee' ? 0 : t.amount)).map((day) => (
+            moves money between accounts and counts nothing; a split shows
+            its parts (issue #216). */}
+        {groupDays(rows, false).map((day) => (
           <div className="day" key={day.date}>
             <div className="day-hd">
               <span>{relativeDay(day.date, now)}</span>
               <span className="num">{formatCents(day.total, { sign: day.total > 0 })}</span>
             </div>
-        {day.items.map(({ t }) => {
+        {withFeesUnderTransfers(day.items, false).map(({ t }) => {
           const cat = categories.find((c) => c.id === t.category_id)
           // A transfer's fee is a movement of its own, in its category.
           const tr = t.leg === 'fee' ? null : t.transfer

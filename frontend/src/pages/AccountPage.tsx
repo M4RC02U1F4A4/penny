@@ -13,18 +13,19 @@ import { LineChart } from '../components/charts/LineChart'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, today } from '../lib/dates'
+import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
 import { SpotCheck } from './SpotCheck'
 import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
-import { withFeesUnderTransfers, type ListRow } from './TransactionsPage'
 import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/account.css'
 
 /** A movement of the account as one line. A transfer's fee paid by this
  * account is a line of its own, nested under the transfer when both are
- * here (issue #16, withFeesUnderTransfers). */
+ * here (issue #16, withFeesUnderTransfers); a split's parts are lines of
+ * their own (issue #216). */
 type Line = ListRow
 
 
@@ -228,15 +229,9 @@ export function AccountPage() {
   if (!account) return <Page title={ui.nav.accounts} phone={{ back: '/' }}><div className="card empty">{ui.errors.not_found}</div></Page>
 
   const invest = account.kind === 'investment'
-  const lines = withFeesUnderTransfers(items)
-  const days: { date: string; lines: Line[]; total: number }[] = []
-  for (const l of lines) {
-    let d = days[days.length - 1]
-    if (!d || d.date !== l.t.date) days.push((d = { date: l.t.date, lines: [], total: 0 }))
-    d.lines.push(l)
-    // A draft moves nothing (issue #166).
-    if (!l.t.draft) d.total += l.t.amount
-  }
+  const lines = withFeesUnderTransfers(items, false)
+  // One account's list: its transfers move its money.
+  const days = groupDays(items, true).map((d) => ({ ...d, lines: withFeesUnderTransfers(d.items, false) }))
   const seriesCount = series.filter((s) => [s.account_id, s.to_account_id].includes(account.id)).length
   const value = change.past ? atEnd : account.balance
   const delta = change.base === null || before === undefined || value === undefined ? null : value - before

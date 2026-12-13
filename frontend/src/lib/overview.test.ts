@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byDay, lastSixMonths, splitNetWorth, sparkPoints } from './overview'
+import { lastSixMonths, splitNetWorth, sparkPoints } from './overview'
 
 describe('lastSixMonths', () => {
   it('ends with the month of the period', () => {
@@ -21,19 +21,6 @@ describe('splitNetWorth', () => {
   })
   it('ignores values of unknown accounts', () => {
     expect(splitNetWorth([], [{ account_id: 'x', end: 100 }])).toEqual({ cash: 0, investments: 0 })
-  })
-})
-
-describe('byDay', () => {
-  it('groups consecutive items by date with their total', () => {
-    const items = [{ date: '2026-12-02', a: -6258 }, { date: '2026-12-01', a: -3800 }, { date: '2026-12-01', a: 2490 }]
-    expect(byDay(items, (t) => t.a).map((d) => [d.date, d.total, d.items.length])).toEqual([
-      ['2026-12-02', -6258, 1],
-      ['2026-12-01', -1310, 2],
-    ])
-  })
-  it('gives nothing for no items', () => {
-    expect(byDay([], () => 0)).toEqual([])
   })
 })
 

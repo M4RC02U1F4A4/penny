@@ -13,6 +13,7 @@ import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
+import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { formatCents } from '../lib/money'
 import { openOwed } from '../lib/owed'
 import { useDebounced } from '../lib/useDebounced'
@@ -51,47 +52,6 @@ function categoryOptions(categories: Category[]): MenuOption[] {
   return out
 }
 
-
-/** A row of a transaction list: a fee leg comes right after its transfer's
- * row, and a cashback right after its expense (issue #110), nested under
- * it, when that row is in the same list. */
-export interface ListRow {
-  t: Transaction
-  nested: boolean
-  /** The row that stands for a whole split (issue #140), its parts nested
-   * under it. */
-  splitHead?: boolean
-  /** On a split's head, the parts in the list and their sum: a filter can
-   * leave some out (issue #147). */
-  shown?: { count: number; amount: number }
-}
-
-export function withFeesUnderTransfers(items: Transaction[]): ListRow[] {
-  const fees = items.filter((t) => t.leg === 'fee' && items.some((o) => o.transfer_id === t.transfer_id && o.leg !== 'fee'))
-  const cashbacks = items.filter((t) => t.cashback_of && items.some((o) => o.id === t.cashback_of))
-  const out: ListRow[] = []
-  const headed = new Set<string>()
-  for (const t of items) {
-    if (fees.includes(t) || cashbacks.includes(t)) continue
-    if (t.split_id) {
-      if (headed.has(t.split_id)) continue
-      headed.add(t.split_id)
-      // The parts in the order they were entered, not newest first.
-      const order = t.split?.part_ids ?? []
-      const parts = items.filter((p) => p.split_id === t.split_id)
-      out.push({ t, nested: false, splitHead: true, shown: { count: parts.length, amount: parts.reduce((n, p) => n + p.amount, 0) } })
-      parts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-      for (const p of parts) out.push({ t: p, nested: true })
-      continue
-    }
-    out.push({ t, nested: false })
-    for (const c of cashbacks) if (c.cashback_of === t.id) out.push({ t: c, nested: true })
-    const next = items[items.indexOf(t) + 1]
-    const lastOfTransfer = t.transfer_id && t.leg !== 'fee' && !(next && next.transfer_id === t.transfer_id && next.leg !== 'fee')
-    if (lastOfTransfer) for (const f of fees) if (f.transfer_id === t.transfer_id) out.push({ t: f, nested: true })
-  }
-  return out
-}
 
 /** The fee of a transfer as a row of its own: its category, the account
  * that paid it, and the money out. Clicking it opens the transfer. */
@@ -296,24 +256,6 @@ function TxRow({ t, accounts, categories, selected, onOpen, asLeg }: {
   )
 }
 
-/** The movements by day, newest first, each day with the money that left
- * or entered the accounts: a transfer moves money between them (unless the
- * list is one account's), its fee leaves them, a draft moves nothing
- * (issue #166). */
-export function groupDays(items: Transaction[], account: string) {
-  const out: { date: string; items: Transaction[]; total: number }[] = []
-  for (const t of items) {
-    let d = out[out.length - 1]
-    if (!d || d.date !== t.date) {
-      d = { date: t.date, items: [], total: 0 }
-      out.push(d)
-    }
-    d.items.push(t)
-    if (!t.draft && (!t.transfer_id || account || t.leg === 'fee')) d.total += t.amount
-  }
-  return out
-}
-
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams()
   const { period, setPeriod } = usePeriod()
@@ -412,7 +354,7 @@ export function TransactionsPage() {
   // shows under the expense with its date, not on a day of its own (issue
   // #186). A filter can leave the expense out, so then it stays on its day.
   const plain = !account && !category && !kind && !search && !merchant && !review && !more.state && !more.event && !more.amountMin && !more.amountMax && !more.origin && !more.only
-  const days = useMemo(() => groupDays(plain ? foldLateCashbacks(items) : items, account), [items, account, plain])
+  const days = useMemo(() => groupDays(plain ? foldLateCashbacks(items) : items, !!account), [items, account, plain])
   const cashbackCat = categories.find((c) => c.system_key === 'cashback')
   /** The row of an expense's late cashback, from the expense alone: the
    * cashback itself may be in another month or page. */

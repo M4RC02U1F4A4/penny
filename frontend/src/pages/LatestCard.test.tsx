@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Transaction } from '../api/types'
 import { ui } from '../i18n'
+import { formatCents } from '../lib/money'
 import { LatestCard } from './OverviewPage'
 import { PanelProvider } from './panels'
 
@@ -51,6 +52,18 @@ describe('LatestCard (issue #204)', () => {
     serve([...cashbacks, ...expenses])
     card()
     await waitFor(() => expect(screen.getAllByRole('button', { name: /Supermercato/ })).toHaveLength(6))
+  })
+
+  it('draws a split payment once, as its parts (issue #216)', async () => {
+    // 60,00 at Supermercato split in 40,00 and 20,00.
+    const split = { amount: -6000, part_ids: ['p1', 'p2'], parts: [], merchant_name: 'Supermercato', description: null } as unknown as Transaction['split']
+    serve([
+      tx('p2', '2026-11-06', -2000, { merchant_name: 'Supermercato', split_id: 's', split }),
+      tx('p1', '2026-11-06', -4000, { merchant_name: 'Supermercato', split_id: 's', split }),
+    ])
+    const { container } = card()
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Supermercato/ })).toHaveLength(2))
+    expect(container.querySelector('.day-hd .num')?.textContent).toBe(formatCents(-6000))
   })
 
   it('says there is nothing yet only when there is nothing', async () => {

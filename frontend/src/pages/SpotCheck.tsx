@@ -7,6 +7,7 @@ import { Money } from '../components/Money'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { formatDayHeading, today } from '../lib/dates'
+import { groupDays } from '../lib/days'
 import { formatCents } from '../lib/money'
 import { checkRows, checkSummary, lastMonth } from '../lib/spotCheck'
 import { DateField } from '../components/DateField'
@@ -58,12 +59,8 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
     })
 
   const shown = onlyLeft ? rows.filter((r) => !ticked.has(r.key)) : rows
-  const days: { date: string; rows: typeof rows }[] = []
-  for (const r of shown) {
-    const d = days[days.length - 1]
-    if (d && d.date === r.date) d.rows.push(r)
-    else days.push({ date: r.date, rows: [r] })
-  }
+  // The rows by day; a check shows no day totals.
+  const days = groupDays(shown, true)
   const loading = query.isLoading || query.hasNextPage
 
   return (
@@ -105,7 +102,7 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
             <header>
               <span>{formatDayHeading(d.date)}</span>
             </header>
-            {d.rows.map((r) => {
+            {d.items.map((r) => {
               const { title, sub } = rowText(r.tx, accounts, categories)
               const on = ticked.has(r.key)
               return (
