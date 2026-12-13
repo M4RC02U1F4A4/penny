@@ -119,8 +119,9 @@ their code.
   zero.
 - Actions are pinned by commit SHA with the version in a comment; base
   images by digest. Dependabot moves both. The govulncheck and Gitleaks
-  versions are pinned by hand; `.github/workflows/check-tool-versions.yml`
-  warns weekly when a newer one exists.
+  versions and the Dockerfile's `# syntax=` frontend (by digest) are pinned
+  by hand; `.github/workflows/check-tool-versions.yml` warns weekly when a
+  newer one exists.
 
 ## Working on this repository
 

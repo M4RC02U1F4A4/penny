@@ -1,4 +1,8 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+# The Dockerfile frontend, docker/dockerfile 1.29.0, pinned by digest like
+# the base images below. Dependabot does not read this line: it is moved by
+# hand, version and digest together, and check-tool-versions.yml warns
+# weekly when a newer one is out.
 
 # One image for both halves: the frontend is built to static files, the
 # backend to a static binary that serves them next to the API.

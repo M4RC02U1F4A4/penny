@@ -2,7 +2,9 @@ name: Check tool versions
 
 # Dependabot does not read the tools pinned in workflow env blocks:
 # GOVULNCHECK_VERSION in verify-backend.yml, GITLEAKS_VERSION and its
-# checksum in verify-secrets.yml. They are updated by hand, and this warns
+# checksum in verify-secrets.yml; nor the Dockerfile's `# syntax=` line
+# (the docker/dockerfile frontend, version in the comment below it, digest
+# on it). They are updated by hand, and this warns
 # once a week when a newer release is out. Like Dependabot's cooldown, give a
 # release 7 days before moving to it. Publishes nothing, changes nothing.
 on:
@@ -63,5 +65,15 @@ jobs:
           file=.github/workflows/verify-secrets.yml
           latest=$(gh api repos/gitleaks/gitleaks/releases/latest --jq .tag_name)
           compare gitleaks "$(pinned GITLEAKS_VERSION "$file")" "${latest#v}" "$file"
+
+          # The Dockerfile frontend is released from moby/buildkit as
+          # dockerfile/<version> tags (and -labs variants, left out). A new
+          # version also needs its digest: docker buildx imagetools inspect
+          # docker/dockerfile:<version>.
+          file=Dockerfile
+          compare docker/dockerfile \
+            "$(sed -nE 's/^# .*docker\/dockerfile ([0-9]+\.[0-9]+\.[0-9]+),.*/\1/p' "$file")" \
+            "$(gh api --paginate 'repos/moby/buildkit/git/matching-refs/tags/dockerfile/' --jq '.[].ref' \
+                | sed 's|^refs/tags/dockerfile/||' | highest)" "$file"
 
           exit "$failed"
