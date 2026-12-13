@@ -27,6 +27,23 @@ type splitBody struct {
 	Replaces *string `json:"replaces"`
 }
 
+// merchantName reads a merchant given by name: trimmed (nil when absent),
+// exclusive_with_merchant_id when a merchant_id is given too, invalid when
+// it is not a valid name.
+func merchantName(merchant *string, idSet bool) (*string, []FieldError) {
+	if merchant == nil {
+		return nil, nil
+	}
+	name := strings.TrimSpace(*merchant)
+	switch {
+	case idSet:
+		return &name, []FieldError{field("merchant", "exclusive_with_merchant_id")}
+	case !limits.ValidName(name):
+		return &name, []FieldError{field("merchant", "invalid")}
+	}
+	return &name, nil
+}
+
 func (b splitBody) apply(in store.SplitInput) (store.SplitInput, error) {
 	var fs []FieldError
 	if b.AccountID != nil {
@@ -42,14 +59,9 @@ func (b splitBody) apply(in store.SplitInput) (store.SplitInput, error) {
 		in.MerchantID, in.MerchantName = b.MerchantID.Value, nil
 	}
 	if b.Merchant != nil {
-		name := strings.TrimSpace(*b.Merchant)
-		switch {
-		case b.MerchantID.Set:
-			fs = append(fs, field("merchant", "exclusive_with_merchant_id"))
-		case !limits.ValidName(name):
-			fs = append(fs, field("merchant", "invalid"))
-		}
-		in.MerchantID, in.MerchantName = nil, &name
+		name, mfs := merchantName(b.Merchant, b.MerchantID.Set)
+		fs = append(fs, mfs...)
+		in.MerchantID, in.MerchantName = nil, name
 	}
 	if b.Note != nil {
 		in.Note = *b.Note

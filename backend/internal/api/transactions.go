@@ -75,16 +75,9 @@ func (b *transactionBody) check(create bool) []FieldError {
 	if b.Note != nil {
 		fs = append(fs, checkText("note", *b.Note, limits.NoteLength)...)
 	}
-	if b.Merchant != nil {
-		t := strings.TrimSpace(*b.Merchant)
-		b.Merchant = &t
-		switch {
-		case b.MerchantID.Set:
-			fs = append(fs, field("merchant", "exclusive_with_merchant_id"))
-		case !limits.ValidName(t):
-			fs = append(fs, field("merchant", "invalid"))
-		}
-	}
+	var mfs []FieldError
+	b.Merchant, mfs = merchantName(b.Merchant, b.MerchantID.Set)
+	fs = append(fs, mfs...)
 	if v := b.CashbackBP.Value; v != nil && (*v < 1 || *v > store.MaxCashbackBP) {
 		fs = append(fs, field("cashback_bp", "invalid"))
 	}
