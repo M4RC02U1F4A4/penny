@@ -506,6 +506,20 @@ func errLegReadOnly() error {
 	return conflict("transfer_leg_read_only", "a transfer leg changes only through its transfer")
 }
 
+// readOnly refuses a transaction that changes only through what it belongs
+// to: a transfer leg, a cashback, a part of a split.
+func readOnly(t Transaction) error {
+	switch {
+	case t.TransferID != nil:
+		return errLegReadOnly()
+	case t.CashbackOf != nil:
+		return errCashbackReadOnly()
+	case t.SplitID != nil:
+		return errSplitPartReadOnly()
+	}
+	return nil
+}
+
 // UpdateTransaction applies p. Transfer legs are refused.
 func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p TransactionPatch) (Transaction, error) {
 	var t Transaction
@@ -514,14 +528,8 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 		if err != nil {
 			return err
 		}
-		if cur.TransferID != nil {
-			return errLegReadOnly()
-		}
-		if cur.CashbackOf != nil {
-			return errCashbackReadOnly()
-		}
-		if cur.SplitID != nil {
-			return errSplitPartReadOnly()
+		if err := readOnly(cur); err != nil {
+			return err
 		}
 		if refund, err := isRefund(ctx, tx, userID, id); err != nil {
 			return err
@@ -695,14 +703,8 @@ func (s *Store) DeleteTransaction(ctx context.Context, userID, id string) error 
 		if err != nil {
 			return err
 		}
-		if cur.TransferID != nil {
-			return errLegReadOnly()
-		}
-		if cur.CashbackOf != nil {
-			return errCashbackReadOnly()
-		}
-		if cur.SplitID != nil {
-			return errSplitPartReadOnly()
+		if err := readOnly(cur); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET transaction_id = NULL WHERE user_id = $1 AND transaction_id = $2`, userID, id); err != nil {
 			return err
