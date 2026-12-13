@@ -94,17 +94,10 @@ func (a *api) reportMovements(w http.ResponseWriter, r *http.Request, c *Caller)
 	if err != nil {
 		return err
 	}
-	q := r.URL.Query()
-	f := report.MovementFilter{Kind: q.Get("kind"), Account: q.Get("account"), Category: q.Get("category"), Merchant: q.Get("merchant"),
-		Event: q.Get("event"), Origin: q.Get("origin")}
 	var fs []FieldError
-	f.AmountMin = centsParam(r, "amount_min", &fs)
-	f.AmountMax = centsParam(r, "amount_max", &fs)
-	switch f.Origin {
-	case "", store.OriginRecurring, store.OriginManual:
-	default:
-		fs = append(fs, field("origin", "invalid"))
-	}
+	m := movementParams(r, &fs)
+	f := report.MovementFilter{Kind: r.URL.Query().Get("kind"), Account: m.Account, Category: m.Category, Merchant: m.Merchant,
+		Event: m.Event, AmountMin: m.AmountMin, AmountMax: m.AmountMax, Origin: m.Origin}
 	if len(fs) > 0 {
 		return invalid(fs...)
 	}
@@ -192,4 +185,28 @@ func (a *api) reportInvestments(w http.ResponseWriter, r *http.Request, c *Calle
 	}
 	writeJSON(w, http.StatusOK, body)
 	return nil
+}
+
+// movementQuery is the filters the transaction list and the movements
+// report read alike: account, category, merchant, event, the amount
+// without sign and the origin.
+type movementQuery struct {
+	Account, Category, Merchant, Event, Origin string
+	AmountMin, AmountMax                       *int64
+}
+
+// movementParams reads them, adding to fs an error for each bad value, in
+// the order amount_min, amount_max, origin.
+func movementParams(r *http.Request, fs *[]FieldError) movementQuery {
+	q := r.URL.Query()
+	m := movementQuery{Account: q.Get("account"), Category: q.Get("category"), Merchant: q.Get("merchant"), Event: q.Get("event"),
+		Origin: q.Get("origin")}
+	m.AmountMin = centsParam(r, "amount_min", fs)
+	m.AmountMax = centsParam(r, "amount_max", fs)
+	switch m.Origin {
+	case "", store.OriginRecurring, store.OriginManual:
+	default:
+		*fs = append(*fs, field("origin", "invalid"))
+	}
+	return m
 }

@@ -275,17 +275,11 @@ func dateParam(r *http.Request, name string, fs *[]FieldError) *civil.Date {
 func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c *Caller) error {
 	q := r.URL.Query()
 	limit, cursor, fs := pageParams(r)
+	m := movementParams(r, &fs)
 	f := store.TransactionFilter{
-		AccountID: q.Get("account"), CategoryID: q.Get("category"), MerchantID: q.Get("merchant"),
-		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")), EventID: q.Get("event"),
-	}
-	f.AmountMin = centsParam(r, "amount_min", &fs)
-	f.AmountMax = centsParam(r, "amount_max", &fs)
-	f.Origin, f.Only = q.Get("origin"), q.Get("only")
-	switch f.Origin {
-	case "", store.OriginRecurring, store.OriginManual:
-	default:
-		fs = append(fs, field("origin", "invalid"))
+		AccountID: m.Account, CategoryID: m.Category, MerchantID: m.Merchant,
+		Kind: q.Get("kind"), Q: strings.TrimSpace(q.Get("q")), EventID: m.Event,
+		AmountMin: m.AmountMin, AmountMax: m.AmountMax, Origin: m.Origin, Only: q.Get("only"),
 	}
 	switch f.Only {
 	case "", store.OnlyCashback, store.OnlyRefunds:
