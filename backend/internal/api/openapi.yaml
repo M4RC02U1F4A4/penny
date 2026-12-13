@@ -5,7 +5,8 @@ info:
   description: |
     The whole of Penny: the web interface uses nothing else.
 
-    - Authentication: the `penny_session` cookie (browser) or
+    - Authentication: the `__Host-penny_session` cookie (browser;
+      `penny_session` when secure cookies are off, on plain http) or
       `Authorization: Bearer pny_…` (scripts). A `read` token is refused
       every non-safe method (`token_read_only`). Tokens reach the user's
       data, never the account itself: profile, password, tokens and the
@@ -1939,7 +1940,7 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: penny_session }
+    session: { type: apiKey, in: cookie, name: __Host-penny_session, description: "`penny_session` when secure cookies are off (plain http)" }
     token: { type: http, scheme: bearer }
   parameters:
     from:

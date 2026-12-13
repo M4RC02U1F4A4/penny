@@ -10,7 +10,24 @@ import (
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
 
-const sessionCookie = "penny_session"
+// The session cookie's names. With secure cookies the __Host- prefix makes
+// the browser refuse one that is not Secure, has a Domain or another Path:
+// a sibling host of the same parent domain cannot plant its own (issue
+// #210). On plain http the browser would refuse the prefix, so the cookie
+// keeps the plain name there.
+const (
+	sessionCookieSecure = "__Host-penny_session"
+	sessionCookiePlain  = "penny_session"
+)
+
+// sessionCookie is the session cookie's name in this configuration; the
+// other name is never read.
+func (a *api) sessionCookie() string {
+	if a.cfg.SecureCookies {
+		return sessionCookieSecure
+	}
+	return sessionCookiePlain
+}
 
 // Caller is who is calling. UserID is the only owner a data query ever
 // filters on: it never comes from the request.
@@ -70,7 +87,7 @@ func (a *api) caller(r *http.Request) (*Caller, error) {
 		setLogUser(r, u.ID)
 		return &Caller{User: u, ViaToken: true, Scope: t.Scope}, nil
 	}
-	ck, err := r.Cookie(sessionCookie)
+	ck, err := r.Cookie(a.sessionCookie())
 	if err != nil || ck.Value == "" {
 		return nil, nil
 	}
@@ -93,7 +110,7 @@ func (a *api) startSession(w http.ResponseWriter, r *http.Request, u store.User)
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
+		Name:     a.sessionCookie(),
 		Value:    plain,
 		Path:     "/",
 		Expires:  a.now().Add(a.cfg.SessionTTL),
@@ -107,7 +124,7 @@ func (a *api) startSession(w http.ResponseWriter, r *http.Request, u store.User)
 
 func (a *api) clearSessionCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
+		Name: a.sessionCookie(), Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, Secure: a.cfg.SecureCookies, SameSite: http.SameSiteStrictMode,
 	})
 }

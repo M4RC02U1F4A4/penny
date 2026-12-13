@@ -86,10 +86,11 @@ Environment variables only; `.env.example` lists them with comments.
   (`penny-pre-<version>.db`, the 3 most recent), so leave room for one
   more database. To go back, put the copy in place of `penny.db` and run
   the old image.
-- **HTTPS.** The session cookie is `Secure`, so the browser sends it over
-  HTTPS only; `PENNY_SECURE_COOKIES=false` is for a plain-http test on
-  localhost. Web app and API share one origin: no CORS, and browser writes
-  must come from that host.
+- **HTTPS.** The session cookie is `__Host-penny_session`, `Secure`, so
+  the browser sends it over HTTPS only and refuses one set by another host
+  of the same domain; `PENNY_SECURE_COOKIES=false` (cookie
+  `penny_session`) is for a plain-http test on localhost. Web app and API
+  share one origin: no CORS, and browser writes must come from that host.
 - **Behind a proxy.** Set `PENNY_CLIENT_IP_HEADER` (for example
   `X-Forwarded-For`) so login limits see real client addresses. Penny trusts
   one hop: it reads the **last** address of the header, the one the proxy
