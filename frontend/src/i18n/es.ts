@@ -84,6 +84,7 @@ export const es: Dict = {
     loadMore: 'Mostrar más',
     copy: 'Copiar',
     copied: 'Copiado',
+    reload: 'Recargar la página',
   },
   overview: {
     netWorth: 'Patrimonio neto',

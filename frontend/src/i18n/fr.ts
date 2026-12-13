@@ -89,6 +89,7 @@ export const fr: Dict = {
     loadMore: 'Afficher plus',
     copy: 'Copier',
     copied: 'Copié',
+    reload: 'Recharger la page',
   },
   overview: {
     netWorth: 'Patrimoine net',

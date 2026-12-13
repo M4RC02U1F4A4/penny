@@ -8,6 +8,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/shell.css'
 import { App } from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { ApiError } from './api/client'
 import { applyPrivate, hideWhenAway, loadPrivate } from './lib/privacy'
 import { applyAccent, loadAccent } from './lib/accent'
@@ -59,7 +60,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        {/* The last resort, when even the shell cannot be drawn. */}
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

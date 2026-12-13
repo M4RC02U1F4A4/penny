@@ -92,6 +92,7 @@ export const it = {
     loadMore: 'Mostra altri',
     copy: 'Copia',
     copied: 'Copiato',
+    reload: 'Ricarica la pagina',
   },
   overview: {
     netWorth: 'Patrimonio netto',

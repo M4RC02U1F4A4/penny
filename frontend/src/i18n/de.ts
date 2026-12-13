@@ -84,6 +84,7 @@ export const de: Dict = {
     loadMore: 'Mehr anzeigen',
     copy: 'Kopieren',
     copied: 'Kopiert',
+    reload: 'Seite neu laden',
   },
   overview: {
     netWorth: 'Nettovermögen',

@@ -90,6 +90,7 @@ export const en: Dict = {
     loadMore: 'Show more',
     copy: 'Copy',
     copied: 'Copied',
+    reload: 'Reload the page',
   },
   overview: {
     netWorth: 'Net worth',

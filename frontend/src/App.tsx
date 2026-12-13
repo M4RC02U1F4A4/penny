@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import { dropUserData, useAuthConfig, useMe } from './api/queries'
 import { ApiError } from './api/client'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
@@ -40,6 +41,7 @@ function NotDrawn({ title }: { title: string }) {
 function Shell() {
   const [newAccount, setNewAccount] = useState(false)
   const openTx = useTransactionPanel()
+  const { pathname } = useLocation()
   return (
     <div className="app">
       <Sidebar onNewAccount={() => setNewAccount(true)} />
@@ -47,22 +49,24 @@ function Shell() {
       {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
       <ErrorNotice />
       <main className="main">
-        <Routes>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/movimenti" element={<TransactionsPage />} />
-          <Route path="/investimenti" element={<InvestmentsPage />} />
-          <Route path="/categorie" element={<CategoriesPage />} />
-          <Route path="/resoconti" element={<ReportsPage />} />
-          <Route path="/impostazioni" element={<SettingsPage />} />
-          <Route path="/impostazioni/api" element={<ApiDocsPage />} />
-          <Route path="/ricorrenze" element={<RecurringPage />} />
-          <Route path="/da-ricevere" element={<OwedPage />} />
-          <Route path="/budget" element={<BudgetPage />} />
-          <Route path="/budget/eventi/:id" element={<EventPage />} />
-          <Route path="/esercenti" element={<MerchantsPage />} />
-          <Route path="/conti/:id" element={<AccountPage />} />
-          <Route path="*" element={<NotDrawn title={ui.app} />} />
-        </Routes>
+        <ErrorBoundary resetKey={pathname}>
+          <Routes>
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/movimenti" element={<TransactionsPage />} />
+            <Route path="/investimenti" element={<InvestmentsPage />} />
+            <Route path="/categorie" element={<CategoriesPage />} />
+            <Route path="/resoconti" element={<ReportsPage />} />
+            <Route path="/impostazioni" element={<SettingsPage />} />
+            <Route path="/impostazioni/api" element={<ApiDocsPage />} />
+            <Route path="/ricorrenze" element={<RecurringPage />} />
+            <Route path="/da-ricevere" element={<OwedPage />} />
+            <Route path="/budget" element={<BudgetPage />} />
+            <Route path="/budget/eventi/:id" element={<EventPage />} />
+            <Route path="/esercenti" element={<MerchantsPage />} />
+            <Route path="/conti/:id" element={<AccountPage />} />
+            <Route path="*" element={<NotDrawn title={ui.app} />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
     </div>
   )
