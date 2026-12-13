@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Trash2 } from 'lucide-react'
-import { ApiError, del } from '../api/client'
+import { ApiError, del, toApiError } from '../api/client'
 import { useWrite, writes } from '../api/queries'
 import type { Account, AccountInput } from '../api/types'
 import { useConfirm } from '../components/Confirm'
@@ -38,7 +38,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   const save = useWrite((body: AccountInput) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
   const remove = useWrite(() => del(`/accounts/${account!.id}`))
   const ask = useConfirm()
-  const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
+  const fail = (x: unknown) => setError(toApiError(x))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const cents = balance.trim() === '' ? 0 : parseEuro(balance)

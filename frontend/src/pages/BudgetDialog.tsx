@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Archive, ArchiveRestore, Lock, RotateCcw, Target, Trash2 } from 'lucide-react'
-import { ApiError } from '../api/client'
+import { ApiError, toApiError } from '../api/client'
 import { useCategories, useWrite, writes } from '../api/queries'
 import type { Budget, BudgetInput, BudgetStatus } from '../api/types'
 import { CategoryInput, categoryLabel } from '../components/CategoryInput'
@@ -38,7 +38,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
   const save = useWrite((body: BudgetInput) => (budget ? writes.updateBudget({ id: budget.id, ...body }) : writes.createBudget(body)))
   const remove = useWrite(() => writes.deleteBudget(budget!.id))
   const ask = useConfirm()
-  const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
+  const fail = (x: unknown) => setError(toApiError(x))
   const invalid = (field: string, code: string) => setError(new ApiError(422, 'validation_failed', '', [{ field, code }]))
   const ordinary = categories.filter((c) => !c.system_key)
   const name = categoryLabel(categories.find((c) => c.id === category), categories)

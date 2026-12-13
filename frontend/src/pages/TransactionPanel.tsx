@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2, X } from 'lucide-react'
-import { ApiError } from '../api/client'
+import { ApiError, toApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMerchants, useOwed, useTransactions, useWrite, writes } from '../api/queries'
 import type { Account, Transaction } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
@@ -280,7 +280,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     setError(null)
     save.mutate(undefined, {
       onSuccess: onClose,
-      onError: (err) => setError(err instanceof ApiError ? err : new ApiError(0, 'fallback', '')),
+      onError: (err) => setError(toApiError(err)),
     })
   }
   const fieldErr = (name: string) => local[name] ?? (error?.fieldCode(name) ? fieldText(error.fieldCode(name)) : undefined)

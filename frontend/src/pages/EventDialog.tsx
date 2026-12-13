@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { Archive, ArchiveRestore, Search, Trash2 } from 'lucide-react'
-import { ApiError } from '../api/client'
+import { ApiError, toApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useTransactions, useWrite, writes } from '../api/queries'
 import type { BudgetEvent, EventInput } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
@@ -32,7 +32,7 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
   const save = useWrite((body: EventInput) => (event ? writes.updateEvent({ id: event.id, ...body }) : writes.createEvent(body)))
   const remove = useWrite(() => writes.deleteEvent(event!.id))
   const ask = useConfirm()
-  const fail = (x: unknown) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
+  const fail = (x: unknown) => setError(toApiError(x))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const cents = parseEuro(amount)

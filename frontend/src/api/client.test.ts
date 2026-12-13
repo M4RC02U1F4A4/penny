@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, qs } from './client'
+import { ApiError, api, qs, toApiError } from './client'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -20,5 +20,19 @@ describe('api', () => {
   })
   it('builds query strings without empty values', () => {
     expect(qs({ a: 1, b: '', c: undefined, d: 'x y' })).toBe('?a=1&d=x+y')
+  })
+})
+
+describe('toApiError', () => {
+  it('keeps an ApiError as it is', () => {
+    const e = new ApiError(409, 'name_taken', 'taken')
+    expect(toApiError(e)).toBe(e)
+  })
+  it('turns anything else into the general error', () => {
+    for (const x of [new Error('boom'), 'boom', undefined]) {
+      const e = toApiError(x)
+      expect(e).toBeInstanceOf(ApiError)
+      expect([e.status, e.code, e.fields]).toEqual([0, 'fallback', []])
+    }
   })
 })

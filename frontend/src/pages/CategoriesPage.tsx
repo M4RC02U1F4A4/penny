@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical, Plus, Trash2, Zap } from 'lucide-react'
-import { ApiError } from '../api/client'
+import { ApiError, toApiError } from '../api/client'
 import { useBudgets, useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
 import type { Category } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
@@ -51,7 +51,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
   const count = category ? countWithChildren(category, all) : 0
   const withBudgets = category ? budgetsDeletedWith(category.id, budgets, all) : 0
   const tops = all.filter((c) => !c.parent_id && !c.system_key && c.id !== category?.id)
-  const fail = (e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, 'fallback', ''))
+  const fail = (e: unknown) => setError(toApiError(e))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)

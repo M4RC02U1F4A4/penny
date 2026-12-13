@@ -24,6 +24,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Any error as an ApiError, for a form to show: what is not one becomes
+ * the general error (code fallback). */
+export function toApiError(e: unknown): ApiError {
+  return e instanceof ApiError ? e : new ApiError(0, 'fallback', '')
+}
+
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin', headers: {} }
   if (body !== undefined) {

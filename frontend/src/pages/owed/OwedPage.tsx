@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight, Ellipsis } from 'lucide-react'
-import { ApiError } from '../../api/client'
+import { ApiError, toApiError } from '../../api/client'
 import { useAccounts, useCategories, useOwed, useTransactions, useWrite, writes } from '../../api/queries'
 import type { OwedItem } from '../../api/types'
 import { useConfirm } from '../../components/Confirm'
@@ -158,7 +158,7 @@ function ReceiveDialog({ person, shares, partly, onClose }: { person: string; sh
     return writes.receiveOwed({ ids: one.map((s) => s.id), account_id: acc, date, ...(cents !== null ? { amount: cents } : {}) })
   })
   const link = useWrite((txID: string) => writes.linkOwed({ id: first!.id, transaction_id: txID }))
-  const onError = (err: Error) => setError(err instanceof ApiError ? err : new ApiError(0, 'fallback', ''))
+  const onError = (err: Error) => setError(toApiError(err))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)

@@ -1,6 +1,6 @@
 import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeftRight, Check, History, Plus, Trash2 } from 'lucide-react'
-import { ApiError, del, post } from '../api/client'
+import { ApiError, del, post, toApiError } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
 import { Tinted, categoryColor } from '../components/CategoryPill'
@@ -177,7 +177,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    save.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) })
+    save.mutate(undefined, { onSuccess: onClose, onError: (x) => setError(toApiError(x)) })
   }
   const err = (f: string) => local[f] ?? (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
   /** The error under a field, of the first of its names that has one. */

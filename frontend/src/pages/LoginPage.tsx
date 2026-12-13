@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Eye, EyeOff } from 'lucide-react'
-import { ApiError, post } from '../api/client'
+import { ApiError, post, toApiError } from '../api/client'
 import { dropUserData, useAuthConfig } from '../api/queries'
 import { announce } from '../lib/session'
 import { fieldText, formErrorText, ui } from '../i18n'
@@ -55,7 +55,7 @@ export function LoginPage() {
       announce('signed-in')
       await qc.invalidateQueries({ queryKey: ['me'] })
     } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError(0, 'fallback', ''))
+      setError(toApiError(err))
     } finally {
       setBusy(false)
     }

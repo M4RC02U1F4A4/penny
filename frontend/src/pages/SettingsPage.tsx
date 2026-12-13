@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent, type React
 import { Link } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Copy, Download, KeyRound, Lock, Plus, SunMoon, Trash2, TriangleAlert, Upload, User as UserIcon, Users } from 'lucide-react'
-import { ApiError, api, del, get, patch, post } from '../api/client'
+import { ApiError, api, del, get, patch, post, toApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMe, useMerchants, useRegistration, useSeries, useTokens, useTransactions, useUsers, useWrite, writes } from '../api/queries'
 import type { Token, User } from '../api/types'
 import { useConfirm } from '../components/Confirm'
@@ -89,7 +89,7 @@ function ProfileSection({ me }: { me: User }) {
       await qc.invalidateQueries({ queryKey: ['me'] })
       setSaved(true)
     } catch (x) {
-      setProfileErr(x instanceof ApiError ? x : new ApiError(0, 'fallback', ''))
+      setProfileErr(toApiError(x))
     }
   }
   // Frame 27: ticked by default, for a change made because of a theft.
@@ -104,7 +104,7 @@ function ProfileSection({ me }: { me: User }) {
       setRepeat('')
       setPwMsg({ ok: true, text: ui.settings.passwordChanged })
     } catch (x) {
-      const err = x instanceof ApiError ? x : new ApiError(0, 'fallback', '')
+      const err = toApiError(x)
       setPwMsg({ ok: false, text: err.fieldCode('new_password') ? fieldText(err.fieldCode('new_password')) : errorText(err.code) })
     }
   }
@@ -306,7 +306,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
     e.preventDefault()
     create.mutate(
       { username: username.trim(), display_name: displayName.trim() || undefined, email: email.trim() || undefined, password, role },
-      { onSuccess: onClose, onError: (x) => setError(x instanceof ApiError ? x : new ApiError(0, 'fallback', '')) },
+      { onSuccess: onClose, onError: (x) => setError(toApiError(x)) },
     )
   }
   const err = (f: string) => (error?.fieldCode(f) ? fieldText(error.fieldCode(f)) : undefined)
@@ -573,7 +573,7 @@ function DataSection() {
       await qc.invalidateQueries()
       setMessage({ ok: true, text: ui.settings.imported(res.transactions) })
     } catch (x) {
-      const err = x instanceof ApiError ? x : new ApiError(0, 'fallback', '')
+      const err = toApiError(x)
       setMessage({ ok: false, text: err.fields[0] ? `${errorText(err.code)} (${err.fields[0].field}: ${fieldText(err.fields[0].code)})` : errorText(err.code) })
     }
   }
