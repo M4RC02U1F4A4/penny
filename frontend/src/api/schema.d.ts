@@ -1703,7 +1703,7 @@ export interface paths {
                     /** @description cashback: linked to an expense or in the Cashback system category; refunds: an income in a category that also has expenses, not a cashback */
                     only?: "cashback" | "refunds";
                     kind?: "expense" | "income" | "transfer";
-                    /** @description text in description, merchant or note */
+                    /** @description text in description, merchant or note, ignoring case and accents (caffe finds Caffè) */
                     q?: string;
                     limit?: components["parameters"]["limit"];
                     /** @description next_cursor of the previous page */

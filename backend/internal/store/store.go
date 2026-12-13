@@ -6,12 +6,15 @@
 //
 // The queries stay in the subset PostgreSQL also accepts: numbered
 // placeholders ($1), INSERT ... ON CONFLICT, no SQLite functions, no rowid.
-// What is SQLite-only is in Open and says so.
+// What is SQLite-only is in Open and init and says so. The one function of
+// Penny's own, penny_fold, would be defined on PostgreSQL as
+// unaccent(lower(…)).
 package store
 
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net/url"
@@ -19,8 +22,29 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	_ "modernc.org/sqlite" // the database/sql driver, pure Go
+	"modernc.org/sqlite" // the database/sql driver, pure Go
+
+	"github.com/M4RC02U1F4A4/penny/backend/internal/fold"
 )
+
+// SQLite-only: penny_fold(text) is fold.String in SQL, for searches that
+// ignore accents and case (issue #230). NULL stays NULL. Every connection
+// the driver opens from now on has it.
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("penny_fold", 1,
+		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			switch v := args[0].(type) {
+			case nil:
+				return nil, nil
+			case string:
+				return fold.String(v), nil
+			case []byte:
+				return fold.String(string(v)), nil
+			default:
+				return nil, fmt.Errorf("penny_fold: not text: %T", v)
+			}
+		})
+}
 
 // ErrNotFound is a row that does not exist or belongs to someone else: the
 // two are never told apart.

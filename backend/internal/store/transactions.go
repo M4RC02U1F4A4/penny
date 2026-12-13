@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/fold"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
 )
 
@@ -795,9 +796,12 @@ const counted = `((t.transfer_id IS NULL AND t.fee_cost_account_id IS NULL
 		AND (t.capital_flow = 1 OR t.account_id IS NULL OR EXISTS (SELECT 1 FROM accounts ca WHERE ca.id = t.account_id AND ca.kind = 'cash')))
 	OR (t.leg = 'fee' AND EXISTS (SELECT 1 FROM transfers ct WHERE ct.id = t.transfer_id AND ct.fee_cost_account_id IS NULL)))`
 
+// likeEscape is the LIKE pattern of a search for s anywhere in a text
+// folded with penny_fold: s is folded the same way (issue #230), and its
+// %, _ and \ match themselves.
 func likeEscape(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return "%" + strings.ToLower(r.Replace(s)) + "%"
+	return "%" + r.Replace(fold.String(s)) + "%"
 }
 
 // where builds the conditions of a filter. Without an account filter a
@@ -881,7 +885,7 @@ func (f TransactionFilter) where(userID string) (string, []any) {
 	}
 	if f.Q != "" {
 		p := arg(likeEscape(f.Q))
-		conds = append(conds, "(LOWER(t.description) LIKE "+p+" ESCAPE '\\' OR LOWER(t.note) LIKE "+p+" ESCAPE '\\' OR LOWER(m.name) LIKE "+p+" ESCAPE '\\')")
+		conds = append(conds, "(penny_fold(t.description) LIKE "+p+" ESCAPE '\\' OR penny_fold(t.note) LIKE "+p+" ESCAPE '\\' OR penny_fold(m.name) LIKE "+p+" ESCAPE '\\')")
 	}
 	return strings.Join(conds, " AND "), args
 }

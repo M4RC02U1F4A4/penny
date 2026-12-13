@@ -819,7 +819,7 @@ paths:
         - { name: origin, in: query, schema: { type: string, enum: [recurring, manual] }, description: "posted by a recurring series, or by hand" }
         - { name: only, in: query, schema: { type: string, enum: [cashback, refunds] }, description: "cashback: linked to an expense or in the Cashback system category; refunds: an income in a category that also has expenses, not a cashback" }
         - { name: kind, in: query, schema: { type: string, enum: [expense, income, transfer] } }
-        - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note" }
+        - { name: q, in: query, schema: { type: string }, description: "text in description, merchant or note, ignoring case and accents (caffe finds Caffè)" }
         - { $ref: "#/components/parameters/limit" }
         - { $ref: "#/components/parameters/cursor" }
       responses:

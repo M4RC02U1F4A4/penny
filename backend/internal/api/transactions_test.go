@@ -176,6 +176,35 @@ func TestFilters(t *testing.T) {
 	alice.wantProblem(http.MethodGet, "/transactions?kind=other&limit=0", nil, http.StatusUnprocessableEntity, codeValidationFailed)
 }
 
+// Issue #230: the search ignores accents and case, every letter's, as the
+// interface's own filters do.
+func TestSearchIgnoresAccents(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-12-01", "amount": -350, "merchant": "Caffè Roma"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-12-02", "amount": -1200, "description": "ÉTÉ IN MONTAGNA", "note": "Più tardi"})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-12-03", "amount": -900, "description": "Sconto 50%_estate"})
+	cases := map[string]int{
+		"caffe":       1,
+		"CAFFÈ":       1,
+		"caffè roma":  1,
+		"piu":         1,
+		"PIÙ TARDI":   1,
+		"ete":         1,
+		"été in mont": 1,
+		"50%_":        1,
+		"50%x":        0,
+		"5_%":         0,
+		"caffè latte": 0,
+	}
+	for q, want := range cases {
+		if p := alice.list("q=" + url.QueryEscape(q)); len(p.Items) != want || p.Totals.Count != want {
+			t.Errorf("q=%q: %d items, count %d, want %d", q, len(p.Items), p.Totals.Count, want)
+		}
+	}
+}
+
 // Issue #45: the list counts income and expenses as the reports do.
 func TestListCountsLikeReports(t *testing.T) {
 	ts := newTestServer(t)
