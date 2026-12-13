@@ -7,6 +7,7 @@ import { csvAmount, toCSV } from '../../lib/csv'
 import { shortMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
+import { stepTicks } from '../../components/charts/ticks'
 import { monthShown } from '../../lib/reports'
 import { SummaryCards } from './SummaryCards'
 
@@ -18,7 +19,7 @@ const intoInvestments = (m: MonthSummary) => m.summary.invested + m.summary.inve
 
 /** Grouped bars per month (income, expenses, investments) and a line of what
  * was left on the accounts (frame 16). */
-function MonthlyChart({ months }: { months: MonthSummary[] }) {
+export function MonthlyChart({ months }: { months: MonthSummary[] }) {
   const hidden = usePrivate()
   const W = 1000
   const H = 220
@@ -29,13 +30,10 @@ function MonthlyChart({ months }: { months: MonthSummary[] }) {
   const hi = Math.max(1, ...values)
   const lo = Math.min(0, ...months.map((m) => m.summary.left_over))
   const step = Math.pow(10, Math.floor(Math.log10(hi))) * (hi / Math.pow(10, Math.floor(Math.log10(hi))) > 5 ? 2 : 1)
-  const max = Math.ceil(hi / step) * step
-  const min = Math.floor(lo / step) * step
+  const { min, max, ticks } = stepTicks(lo, hi, step)
   const y = (v: number) => top + ((max - v) / (max - min)) * (H - top - bottom)
   const slot = (W - left) / Math.max(1, months.length)
   const bw = Math.min(18, slot / 5)
-  const ticks: number[] = []
-  for (let v = min; v <= max; v += step) ticks.push(v)
   const linePts = months.map((m, i) => `${left + slot * i + slot / 2},${y(m.summary.left_over)}`)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="monthly-chart" role="img">

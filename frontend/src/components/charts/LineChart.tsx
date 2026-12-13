@@ -4,7 +4,7 @@ import type { Point } from '../../api/types'
 import { daysBetween } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
-import { niceStep } from './BarChart'
+import { niceStep } from './ticks'
 
 /** The values the guide lines and the y axis sit on: round steps covering
  * lo–hi, at least three of them (issue #123). */

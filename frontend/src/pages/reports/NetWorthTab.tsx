@@ -9,14 +9,14 @@ import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { daysBetween, formatLong, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
-import { niceStep } from '../../components/charts/BarChart'
+import { niceStep, stepTicks } from '../../components/charts/ticks'
 
 /** About four ticks covering lo–hi, the step taken from the range so a
  * net worth that is never positive does not draw one tick per cent
  * (issue #24). */
-export function axisTicks(lo: number, hi: number): { step: number; min: number; max: number } {
+export function axisTicks(lo: number, hi: number): { step: number; min: number; max: number; ticks: number[] } {
   const step = niceStep((hi - lo) / 4)
-  return { step, min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step }
+  return { step, ...stepTicks(lo, hi, step) }
 }
 
 /** A tick of the axis in thousands of euro, in the language's style:
@@ -32,7 +32,7 @@ export function axisK(cents: number): string {
 
 /** Net worth over time: cash at the bottom, investments stacked on it, the
  * total as a line (frame 17). */
-function NetWorthChart({ points }: { points: Point[] }) {
+export function NetWorthChart({ points }: { points: Point[] }) {
   const W = 1000
   const H = 230
   const left = 44
@@ -40,15 +40,13 @@ function NetWorthChart({ points }: { points: Point[] }) {
   if (points.length === 0) return null
   const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash)))
   const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash)))
-  const { step, min, max } = axisTicks(lo, hi)
+  const { min, max, ticks } = axisTicks(lo, hi)
   const x = (i: number) => left + (points.length === 1 ? W - left : (i / (points.length - 1)) * (W - left))
   const y = (v: number) => 8 + ((max - v) / (max - min)) * (H - 8 - bottom)
   const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash))(points) ?? ''
   const inv = area<Point>().x((_, i) => x(i)).y0((p) => y(p.cash)).y1((p) => y(p.value))(points) ?? ''
   const total = line<Point>().x((_, i) => x(i)).y((p) => y(p.value))(points) ?? ''
   const cashLine = line<Point>().x((_, i) => x(i)).y((p) => y(p.cash))(points) ?? ''
-  const ticks: number[] = []
-  for (let v = min; v <= max; v += step) ticks.push(v)
   const months = points.filter((p, i) => i === 0 || p.date.slice(5, 7) !== points[i - 1]!.date.slice(5, 7))
   // Over more than a year ("Tutto", issue #161) a label per month would
   // overlap: the axis names the years, at their first point.

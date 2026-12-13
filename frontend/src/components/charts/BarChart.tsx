@@ -1,4 +1,5 @@
 import { formatCents } from '../../lib/money'
+import { niceStep, stepTicks } from './ticks'
 
 export interface Bar {
   label: string
@@ -18,11 +19,9 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
   const hi = Math.max(0, ...values)
   const lo = Math.min(0, ...values)
   const step = niceStep((hi - lo) / 3 || 1)
-  const max = Math.ceil(hi / step) * step || step
-  const min = Math.floor(lo / step) * step
+  // At least one step above zero, even when every year lost.
+  const { min, max, ticks } = stepTicks(lo, Math.max(hi, step), step, 1)
   const y = (v: number) => top + ((max - v) / (max - min)) * plotH
-  const ticks: number[] = []
-  for (let v = min; v <= max + 1; v += step) ticks.push(v)
   const tick = (v: number) => formatCents(v, { cents: 'ifAny' })
   // Room for the longest tick label, in the 11px mono of .axis (about 7
   // units a character): a fixed margin cut "15.000" to ".000" (issue #132).
@@ -64,10 +63,4 @@ export function BarChart({ bars, height = 220 }: { bars: Bar[]; height?: number 
       })}
     </svg>
   )
-}
-
-export function niceStep(raw: number): number {
-  const p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))))
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p
-  return 10 * p
 }
