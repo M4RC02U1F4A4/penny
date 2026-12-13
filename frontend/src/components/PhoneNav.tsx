@@ -9,6 +9,7 @@ import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
 import { forgetThisDevice } from '../lib/push'
+import { announce } from '../lib/session'
 import { BalanceWithChange, useLast30Days } from './AccountChange'
 import { Icon } from './Icon'
 import { LoadError } from './LoadError'
@@ -31,6 +32,7 @@ export function useLogout() {
         return
       }
     }
+    announce('signed-out')
     qc.clear()
     window.location.assign('/')
   }

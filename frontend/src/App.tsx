@@ -9,6 +9,7 @@ import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
 import { language, resolveLanguage, setLanguage, ui } from './i18n'
 import { forgetThisDevice } from './lib/push'
+import { onSession } from './lib/session'
 import { AccountPage } from './pages/AccountPage'
 import { ApiDocsPage } from './pages/ApiDocsPage'
 import { AccountDialog } from './pages/AccountPanel'
@@ -87,6 +88,15 @@ export function App() {
     dropUserData(qc)
     void forgetThisDevice(false)
   }, [signedOut, qc])
+  // Another tab signed out or in: drop this one's data and ask who is in.
+  useEffect(
+    () =>
+      onSession(() => {
+        dropUserData(qc)
+        void qc.refetchQueries({ queryKey: ['me'] })
+      }),
+    [qc],
+  )
   // The account's language, or the browser's before signing in or until one
   // is chosen (issue #154). Every page reads `ui` as it draws, and a new
   // /me draws them all again.

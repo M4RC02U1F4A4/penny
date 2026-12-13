@@ -5,6 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type MutateOpt
 import { systemCategoryName } from '../i18n'
 import { setTimeZone } from '../lib/dates'
 import { showError } from '../lib/notice'
+import { makeUserTracker } from '../lib/session'
 import { del, get, patch, post, qs } from './client'
 import type {
   Account,
@@ -49,12 +50,30 @@ export interface Period {
   to: string
 }
 
+/** The user this tab shows (issue #218). */
+const userChanged = makeUserTracker()
+
 // retryOnMount: false, or a /me that failed without an answer (offline, or
 // the server down) would loop: every component that reads it asks again on
 // mount, the query goes back to pending, App draws nothing and unmounts
 // them, the request fails, they mount again. It is asked again when the
 // connection comes back (issue #129).
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<User>('/me'), retry: false, retryOnMount: false, staleTime: 60_000 })
+export const useMe = () => {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: ['me'],
+    // Another user signed in on this browser: the previous one's data goes
+    // before the new answer draws anything.
+    queryFn: () =>
+      get<User>('/me').then((u) => {
+        if (userChanged(u.id)) dropUserData(qc)
+        return u
+      }),
+    retry: false,
+    retryOnMount: false,
+    staleTime: 60_000,
+  })
+}
 
 /** The queries that belong to the session, not to the user's data. */
 const sessionQuery = (key: readonly unknown[]) => key[0] === 'me' || key[0] === 'auth-config'

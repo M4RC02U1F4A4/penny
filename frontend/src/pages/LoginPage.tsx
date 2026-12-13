@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { ApiError, post } from '../api/client'
 import { dropUserData, useAuthConfig } from '../api/queries'
+import { announce } from '../lib/session'
 import { fieldText, formErrorText, ui } from '../i18n'
 import '../styles/login.css'
 
@@ -51,6 +52,7 @@ export function LoginPage() {
       else await post('/auth/login', { username: username.trim(), password })
       // Nothing of a previous session may show, not even for a moment.
       dropUserData(qc)
+      announce('signed-in')
       await qc.invalidateQueries({ queryKey: ['me'] })
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, 'fallback', ''))
