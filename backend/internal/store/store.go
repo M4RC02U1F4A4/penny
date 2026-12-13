@@ -146,6 +146,17 @@ func queryAll[T any](ctx context.Context, q querier, scan func(scanner) (T, erro
 	return out, nil
 }
 
+// inList appends ids to args and returns the placeholders of an IN (…)
+// list for them, numbered after the arguments already there: "$2, $3".
+func inList(args []any, ids []string) ([]any, string) {
+	ph := make([]string, len(ids))
+	for i, id := range ids {
+		args = append(args, id)
+		ph[i] = fmt.Sprintf("$%d", len(args))
+	}
+	return args, strings.Join(ph, ", ")
+}
+
 // scanString reads a row of one text column.
 func scanString(row scanner) (string, error) {
 	var s string

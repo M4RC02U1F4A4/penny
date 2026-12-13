@@ -5,7 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
+	"maps"
+	"slices"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -82,16 +83,15 @@ func withParts(ctx context.Context, q querier, userID string, ss []Split) error 
 		return nil
 	}
 	idx := map[string]int{}
-	args := []any{userID}
-	var ph []string
+	ids := make([]string, len(ss))
 	for i, sp := range ss {
 		idx[sp.ID] = i
 		ss[i].Parts, ss[i].PartIDs, ss[i].Amount = []SplitPart{}, []string{}, 0
-		args = append(args, sp.ID)
-		ph = append(ph, fmt.Sprintf("$%d", len(args)))
+		ids[i] = sp.ID
 	}
+	args, ph := inList([]any{userID}, ids)
 	rows, err := q.QueryContext(ctx, `SELECT split_id, id, category_id, amount FROM transactions WHERE user_id = $1 AND split_id IN (`+
-		strings.Join(ph, ", ")+`) ORDER BY split_position`, args...)
+		ph+`) ORDER BY split_position`, args...)
 	if err != nil {
 		return err
 	}
@@ -139,13 +139,8 @@ func attachSplits(ctx context.Context, q querier, userID string, items []Transac
 	if len(byID) == 0 {
 		return nil
 	}
-	args := []any{userID}
-	var ph []string
-	for id := range byID {
-		args = append(args, id)
-		ph = append(ph, fmt.Sprintf("$%d", len(args)))
-	}
-	list, err := queryAll(ctx, q, scanSplit, splitSelect+` WHERE s.user_id = $1 AND s.id IN (`+strings.Join(ph, ", ")+`)`, args...)
+	args, ph := inList([]any{userID}, slices.Collect(maps.Keys(byID)))
+	list, err := queryAll(ctx, q, scanSplit, splitSelect+` WHERE s.user_id = $1 AND s.id IN (`+ph+`)`, args...)
 	if err != nil {
 		return err
 	}

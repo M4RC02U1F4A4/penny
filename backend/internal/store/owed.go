@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -113,8 +112,7 @@ func attachOwed(ctx context.Context, q querier, userID string, items []Transacti
 	if len(items) == 0 {
 		return nil
 	}
-	args := []any{userID}
-	ph := make([]string, 0, len(items))
+	var ids []string
 	at := map[string][]int{}
 	for i := range items {
 		items[i].Owed = []OwedShare{}
@@ -122,16 +120,16 @@ func attachOwed(ctx context.Context, q querier, userID string, items []Transacti
 			continue
 		}
 		if _, ok := at[items[i].ID]; !ok {
-			args = append(args, items[i].ID)
-			ph = append(ph, fmt.Sprintf("$%d", len(args)))
+			ids = append(ids, items[i].ID)
 		}
 		at[items[i].ID] = append(at[items[i].ID], i)
 	}
-	if len(ph) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
+	args, ph := inList([]any{userID}, ids)
 	list, err := queryAll(ctx, q, scanOwed, `SELECT `+owedColumns+` FROM owed_shares o WHERE o.user_id = $1 AND o.expense_id IN (`+
-		strings.Join(ph, ", ")+`) ORDER BY o.expense_id, o.position, o.id`, args...)
+		ph+`) ORDER BY o.expense_id, o.position, o.id`, args...)
 	if err != nil {
 		return err
 	}

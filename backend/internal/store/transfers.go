@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -82,14 +84,13 @@ func attachLegIDs(ctx context.Context, q querier, userID string, ts []Transfer) 
 		return nil
 	}
 	idx := map[string]int{}
-	args := []any{userID}
-	ph := make([]string, len(ts))
+	ids := make([]string, len(ts))
 	for i, t := range ts {
 		idx[t.ID] = i
-		args = append(args, t.ID)
-		ph[i] = fmt.Sprintf("$%d", i+2)
+		ids[i] = t.ID
 	}
-	rows, err := q.QueryContext(ctx, `SELECT transfer_id, id FROM transactions WHERE user_id = $1 AND transfer_id IN (`+strings.Join(ph, ", ")+`)
+	args, ph := inList([]any{userID}, ids)
+	rows, err := q.QueryContext(ctx, `SELECT transfer_id, id FROM transactions WHERE user_id = $1 AND transfer_id IN (`+ph+`)
 		ORDER BY CASE leg WHEN 'out' THEN 0 WHEN 'in' THEN 1 ELSE 2 END`, args...)
 	if err != nil {
 		return err
@@ -116,13 +117,8 @@ func attachTransfers(ctx context.Context, q querier, userID string, items []Tran
 	if len(byID) == 0 {
 		return nil
 	}
-	args := []any{userID}
-	var ph []string
-	for id := range byID {
-		args = append(args, id)
-		ph = append(ph, fmt.Sprintf("$%d", len(args)))
-	}
-	list, err := queryAll(ctx, q, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 AND id IN (`+strings.Join(ph, ", ")+`)`, args...)
+	args, ph := inList([]any{userID}, slices.Collect(maps.Keys(byID)))
+	list, err := queryAll(ctx, q, scanTransfer, `SELECT `+transferColumns+` FROM transfers WHERE user_id = $1 AND id IN (`+ph+`)`, args...)
 	if err != nil {
 		return err
 	}
