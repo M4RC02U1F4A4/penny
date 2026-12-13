@@ -60,12 +60,6 @@ type Owed struct {
 	ForgivenOn *civil.Date `json:"forgiven_on,omitempty"`
 }
 
-// Header is read first, to refuse an unknown version before the rest.
-type Header struct {
-	Format  string `json:"format"`
-	Version int    `json:"version"`
-}
-
 type Account struct {
 	Key            string      `json:"key"`
 	Name           string      `json:"name"`
