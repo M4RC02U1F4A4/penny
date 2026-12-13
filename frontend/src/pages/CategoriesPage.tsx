@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { GripVertical, Plus, Search, Trash2, Zap } from 'lucide-react'
+import { GripVertical, Plus, Trash2, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { useBudgets, useCategories, useCategoryReport, useSummary, useWrite, writes } from '../api/queries'
 import type { Category } from '../api/types'
@@ -8,7 +8,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CATEGORY_ICONS, COLORS, Icon } from '../components/Icon'
 import { LoadError } from '../components/LoadError'
 import { useConfirm } from '../components/Confirm'
-import { Panel } from '../components/Shell'
+import { Panel, SearchBox } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { budgetsDeletedWith } from '../lib/budgets'
 import { relativeDay, today } from '../lib/dates'
@@ -334,18 +334,12 @@ export function CategoriesPage() {
       phone={{
         primary: { label: ui.categories.new, onClick: () => open(null) },
         search: (
-          <label className="btn search">
-            <Search />
-            <input className="search-input" placeholder={ui.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
+          <SearchBox placeholder={ui.categories.search} value={q} onChange={setQ} />
         ),
       }}
       actions={
         <>
-          <label className="btn search">
-            <Search />
-            <input className="search-input" placeholder={ui.categories.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
+          <SearchBox placeholder={ui.categories.search} value={q} onChange={setQ} />
           <button type="button" className="btn dark" onClick={() => open(null)}>
             <Plus />
             {ui.categories.new}

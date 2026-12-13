@@ -233,7 +233,7 @@ export function SearchBox({ placeholder = ui.actions.search, value, onChange }: 
   const input = useRef<HTMLInputElement>(null)
   useSlashFocus(input, !onChange)
   return (
-    <label className={`btn search ${onChange ? "" : "global"}`}>
+    <label className={onChange ? 'btn search' : 'btn search global'}>
       <Search />
       <input
         ref={input}

@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, Merge, Plus, Search, Store } from 'lucide-react'
+import { ChevronRight, Merge, Plus, Store } from 'lucide-react'
 import { ApiError, patch, post } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useTransactions, useWrite } from '../api/queries'
 import type { Merchant } from '../api/types'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
-import { Panel } from '../components/Shell'
+import { Panel, SearchBox } from '../components/Shell'
 import { errorText, ui } from '../i18n'
 import { formatDayMonth, relativeDay, today } from '../lib/dates'
 import { matches } from '../lib/search'
@@ -135,18 +135,12 @@ export function MerchantsPage() {
       phone={{
         primary: { label: ui.merchants.new, onClick: () => open(null) },
         search: (
-          <label className="btn search">
-            <Search />
-            <input className="search-input" placeholder={ui.merchants.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
+          <SearchBox placeholder={ui.merchants.search} value={q} onChange={setQ} />
         ),
       }}
       actions={
         <>
-          <label className="btn search">
-            <Search />
-            <input className="search-input" placeholder={ui.merchants.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
+          <SearchBox placeholder={ui.merchants.search} value={q} onChange={setQ} />
           <button type="button" className="btn dark" onClick={() => open(null)}>
             <Plus />
             {ui.merchants.new}
