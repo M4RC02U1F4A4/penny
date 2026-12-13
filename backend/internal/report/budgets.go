@@ -1,6 +1,7 @@
 package report
 
 import (
+	"math/big"
 	"sort"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -204,7 +205,11 @@ func pace(s *BudgetStatus, p Period, today civil.Date, known int64, due []Due, i
 	days := int64(civil.DaysBetween(p.From, p.To) + 1)
 	gone := int64(civil.DaysBetween(p.From, today) + 1)
 	s.ElapsedBP = ratioBP(gone, days)
-	projected := known + s.Upcoming + divRound((s.Spent-known)*days, gone)
+	// On big integers: a long period with a large spent on its first days
+	// would wrap around int64 (issue #214); the result is clamped.
+	extra := divRoundBig(mul(s.Spent-known, days), gone)
+	extra.Add(extra, big.NewInt(known))
+	projected := clampInt64(extra.Add(extra, big.NewInt(s.Upcoming)))
 	s.Projected = &projected
 	switch {
 	case s.Spent > s.Available:

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"math"
 	"testing"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -293,5 +294,22 @@ func TestBudgetDueIsSortedByDate(t *testing.T) {
 	s := one(t, Budgets(newBook().Data, []BudgetDef{def}, due, d("2026-11-01"), d("2026-11-05")))
 	if len(s.Due) != 3 || s.Due[0].SeriesID != "affitto" || s.Due[1].SeriesID != "pulizie" || s.Due[2].SeriesID != "assicurazione" {
 		t.Errorf("got %+v", s.Due)
+	}
+}
+
+// Issue #214: the pace projection of a long budget with a large spent on
+// its first day does not wrap around int64: it is clamped, and above pace.
+func TestBudgetPaceDoesNotOverflow(t *testing.T) {
+	s := BudgetStatus{Spent: 20000 * 1_000_000_000_000, Available: 30000 * 1_000_000_000_000}
+	all := func(*string) bool { return true }
+	pace(&s, Period{d("2026-01-01"), d("2035-12-31")}, d("2026-01-01"), 0, nil, all)
+	if s.Projected == nil || *s.Projected != math.MaxInt64 || s.Status != BudgetAbovePace {
+		t.Fatalf("got %+v", s)
+	}
+	// An ordinary month keeps its exact projection: 300,00 in 10 of 30 days.
+	s = BudgetStatus{Spent: 30000, Available: 100000}
+	pace(&s, Period{d("2026-11-01"), d("2026-11-30")}, d("2026-11-10"), 0, nil, all)
+	if *s.Projected != 90000 || s.Status != BudgetOnTrack {
+		t.Fatalf("got %+v", s)
 	}
 }
