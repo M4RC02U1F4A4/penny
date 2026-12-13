@@ -86,6 +86,7 @@ func (a *api) patchUser(w http.ResponseWriter, r *http.Request, c *Caller) error
 	if err != nil {
 		return err
 	}
+	u.AvatarAt = nil // as in listUsers (issues #183, #210)
 	writeJSON(w, http.StatusOK, u)
 	return nil
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/base64"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -37,5 +38,18 @@ func TestLogoutClearsTheCacheAndThePictureIsShortLived(t *testing.T) {
 	r = alice.must(http.MethodPost, "/auth/logout", nil, http.StatusNoContent, nil)
 	if got := r.header.Get("Clear-Site-Data"); got != `"cache"` {
 		t.Fatalf("logout Clear-Site-Data %q", got)
+	}
+}
+
+// Issue #210: the administrator's PATCH of a user does not tell when their
+// picture changed, as the list does not (issue #183).
+func TestAdminPatchHidesAvatarAt(t *testing.T) {
+	ts := newTestServer(t)
+	admin := ts.register("alice")
+	bob := ts.register("bob")
+	bob.must(http.MethodPut, "/me/avatar", map[string]any{"image": base64.StdEncoding.EncodeToString(tinyPNG(t))}, http.StatusNoContent, nil)
+	r := admin.must(http.MethodPatch, "/users/"+bob.user.ID, map[string]any{"display_name": "Bob"}, http.StatusOK, nil)
+	if strings.Contains(string(r.body), "avatar_at") {
+		t.Fatalf("PATCH answered %s", r.body)
 	}
 }
