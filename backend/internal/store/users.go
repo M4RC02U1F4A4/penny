@@ -284,6 +284,13 @@ func (s *Store) UpdateUser(ctx context.Context, id string, p UserPatch) (User, e
 				return err
 			}
 		}
+		// A disabled user's browsers stop receiving notifications too
+		// (issue #210).
+		if p.Disabled != nil && *p.Disabled {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE user_id = $1`, id); err != nil {
+				return err
+			}
+		}
 		u = cur
 		return nil
 	})
