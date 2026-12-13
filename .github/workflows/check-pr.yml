@@ -3,8 +3,12 @@ name: Lint PR
 # The title of a pull request becomes the commit on main, and the commit type
 # decides the next version (next-version.sh): it must be a Conventional
 # Commit.
+#
+# `pull_request`, not `pull_request_target`: the job only reads the title,
+# and GitHub does not start `pull_request_target` on a public repository
+# unless a policy allows it (issue #226).
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
