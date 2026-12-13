@@ -40,7 +40,20 @@ type Notifier struct {
 	Now    func() time.Time
 	Log    *slog.Logger
 	mu     sync.Mutex
+	// retryAt holds, under mu, when a message no device took may be tried
+	// again, by user, kind and ref (issue #211).
+	retryAt map[string]time.Time
+
+	// waiting are the users with a pass of Budgets waiting for mu: one is
+	// enough, as it reads the data when it starts (issue #211).
+	waitingMu sync.Mutex
+	waiting   map[string]bool
 }
+
+// retryAfter is how long a message no device took waits before it is tried
+// again: a device unreachable for a moment still gets it, and one that
+// refuses it is not asked again on every write (issue #211).
+const retryAfter = 15 * time.Minute
 
 // Message is what the service worker shows: a title, a line under it, the
 // page a tap opens, and a tag that replaces an older one of the same.
@@ -74,12 +87,35 @@ func (n *Notifier) Run(ctx context.Context) {
 	if err := n.Store.ForgetPushSentBefore(ctx, today.AddDays(-400)); err != nil {
 		n.Log.Error("push: prune", "error", err.Error())
 	}
+	now := n.Now()
+	for key, at := range n.retryAt {
+		if !now.Before(at) {
+			delete(n.retryAt, key)
+		}
+	}
 }
 
 // Budgets checks one user's budgets, after a write that may move them.
+// When a pass for the user is already waiting, it returns at once: that
+// pass will see this write too.
 func (n *Notifier) Budgets(ctx context.Context, userID string) {
+	n.waitingMu.Lock()
+	if n.waiting[userID] {
+		n.waitingMu.Unlock()
+		return
+	}
+	if n.waiting == nil {
+		n.waiting = map[string]bool{}
+	}
+	n.waiting[userID] = true
+	n.waitingMu.Unlock()
+
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	// From here on a write may come after this pass has read: it waits.
+	n.waitingMu.Lock()
+	delete(n.waiting, userID)
+	n.waitingMu.Unlock()
 	users, err := n.Store.PushUsers(ctx)
 	if err != nil {
 		n.Log.Error("push: users", "error", err.Error())
@@ -190,8 +226,13 @@ func (n *Notifier) budgets(ctx context.Context, u store.PushUser, today civil.Da
 
 // send delivers a message to every device of the user, in each device's
 // language, and records it once at least one device took it: a message
-// no device took is tried again on the next pass.
+// no device took is tried again on a pass retryAfter later.
 func (n *Notifier) send(ctx context.Context, u store.PushUser, kind, ref string, today civil.Date, msg func(texts) Message) {
+	key := u.UserID + "|" + kind + "|" + ref
+	now := n.Now()
+	if at, ok := n.retryAt[key]; ok && now.Before(at) {
+		return
+	}
 	already, err := n.Store.PushSent(ctx, u.UserID, kind, ref)
 	if err != nil {
 		n.Log.Error("push: record", "error", err.Error())
@@ -227,8 +268,13 @@ func (n *Notifier) send(ctx context.Context, u store.PushUser, kind, ref string,
 		}
 	}
 	if !sent {
+		if n.retryAt == nil {
+			n.retryAt = map[string]time.Time{}
+		}
+		n.retryAt[key] = now.Add(retryAfter)
 		return
 	}
+	delete(n.retryAt, key)
 	if _, err := n.Store.MarkPushSent(ctx, u.UserID, kind, ref, today); err != nil {
 		n.Log.Error("push: record", "error", err.Error())
 	}
