@@ -3,7 +3,7 @@ import type { SankeyLink } from '../api/types'
 import type { DrawnNode } from '../components/charts/Sankey'
 import type { MonthSummary } from '../api/types'
 import { foldSmallGroups } from './ReportsPage'
-import { balanceRows, heat } from './reports/CategoryTab'
+import { balanceRows, categoryCSV, heat } from './reports/CategoryTab'
 
 const node = (id: string, kind: DrawnNode['kind'], value: number, column: number): DrawnNode => ({
   id, kind, value, column, category_id: null, parent_id: null, label: id, color: '#000',
@@ -75,5 +75,16 @@ describe('the shading of Per categoria (issue #171)', () => {
     expect(heat(-200, 200)).toBe(1)
     expect(heat(0, 200)).toBe(0)
     expect(heat(-10, 0)).toBe(0)
+  })
+})
+
+describe('the CSV of Per categoria (issue #220)', () => {
+  it('defuses a subcategory named like a formula, under its indent', () => {
+    const row = (label: string, child: boolean) => ({ key: label, label, child, buckets: [-1000], total: -1000 })
+    const csv = categoryCSV({ income: [], expenses: [row('Casa', false), row('=1+1', true), row('-cmd', true)], incomeTotals: [0], expenseTotals: [-1000] }, ['2026-11-01'])
+    const lines = csv.split('\r\n')
+    expect(lines[2]!.split(';')[0]).toBe("  '=1+1")
+    expect(lines[3]!.split(';')[0]).toBe("  '-cmd")
+    expect(lines[1]!.split(';')[0]).toBe('Casa')
   })
 })

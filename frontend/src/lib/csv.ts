@@ -5,8 +5,10 @@
 import { ui } from '../i18n'
 
 /** A text that a spreadsheet would run as a formula ("=…", "+…", "-…", "@…")
- * gets a leading apostrophe; an amount ("-1742,35") is left a number. */
-function defuse(v: string): string {
+ * gets a leading apostrophe; an amount ("-1742,35") is left a number.
+ * toCSV applies it to every cell; a cell that adds something in front of a
+ * text, like an indent, applies it to the text first (issue #220). */
+export function defuse(v: string): string {
   if (/^-?\d+([.,]\d+)?$/.test(v)) return v
   return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
 }

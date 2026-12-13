@@ -5,7 +5,7 @@ import { useCategories, useCategoryReport, useSummaryMonths } from '../../api/qu
 import type { Category, CategoryRow, MonthSummary } from '../../api/types'
 import { categoryColor } from '../../components/CategoryPill'
 import { ui } from '../../i18n'
-import { csvAmount, toCSV } from '../../lib/csv'
+import { csvAmount, defuse, toCSV } from '../../lib/csv'
 import { addMonths, shortMonth, startOfMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import type { Period } from '../../api/queries'
@@ -90,7 +90,8 @@ export function monthStarts(p: Period, rows: CategoryRow[], now = today()): stri
 
 export function categoryCSV(t: ReturnType<typeof categoryTable>, starts: string[]): string {
   const head = [ui.reports.category, ...starts.map((s) => shortMonth(s, true)), ui.reports.total]
-  const line = (r: Row) => [(r.child ? '  ' : '') + r.label, ...r.buckets.map(csvAmount), csvAmount(r.total)]
+  // The formula guard goes on the name, before the indent hides it.
+  const line = (r: Row) => [(r.child ? '  ' : '') + defuse(r.label), ...r.buckets.map(csvAmount), csvAmount(r.total)]
   return toCSV([head, ...t.income.map(line), ...t.expenses.map(line)])
 }
 
