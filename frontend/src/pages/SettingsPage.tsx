@@ -73,7 +73,12 @@ function ProfileSection({ me }: { me: User }) {
   const [picked, setPicked] = useState<File | null>(null)
   const removeAvatar = async () => {
     if (!(await ask({ title: ui.confirm.avatar, body: ui.confirm.avatarBody, action: ui.settings.avatarRemove }))) return
-    await del('/me/avatar')
+    // A failure is said, never silent (issue #220).
+    try {
+      await del('/me/avatar')
+    } catch (x) {
+      showError(x)
+    }
     await qc.invalidateQueries({ queryKey: ['me'] })
   }
   const saveProfile = async (e: FormEvent) => {
@@ -517,6 +522,20 @@ function ApiCard() {
 
 /* Importa ed esporta (frame 12) */
 
+/** The largest import the server takes (importBodyLimit, 64 MiB). */
+export const IMPORT_LIMIT = 64 << 20
+
+/** An export file as the body of an import, or what is wrong with it: too
+ * large is said before reading it (issue #220). */
+export async function readImport(f: File): Promise<{ ok: true; body: unknown } | { ok: false; text: string }> {
+  if (f.size > IMPORT_LIMIT) return { ok: false, text: errorText('payload_too_large') }
+  try {
+    return { ok: true, body: JSON.parse(await f.text()) }
+  } catch {
+    return { ok: false, text: ui.settings.notJSON }
+  }
+}
+
 function DataSection() {
   const qc = useQueryClient()
   const accountList = useAccounts(true).data
@@ -545,14 +564,12 @@ function DataSection() {
   }
   const importFile = async (f: File) => {
     setMessage(null)
-    let body: unknown
+    // The same file can be picked again after any attempt (issue #220).
+    if (file.current) file.current.value = ''
+    const read = await readImport(f)
+    if (!read.ok) return setMessage({ ok: false, text: read.text })
     try {
-      body = JSON.parse(await f.text())
-    } catch {
-      return setMessage({ ok: false, text: ui.settings.notJSON })
-    }
-    try {
-      const res = await post<{ transactions: number }>('/import', body)
+      const res = await post<{ transactions: number }>('/import', read.body)
       await qc.invalidateQueries()
       setMessage({ ok: true, text: ui.settings.imported(res.transactions) })
     } catch (x) {
@@ -754,7 +771,12 @@ function NotificationsSection({ me }: { me: User }) {
     await refresh()
   }
   const toggle = async (kind: 'due' | 'over' | 'pace', on: boolean) => {
-    qc.setQueryData(['me'], await patch<User>('/me', { notifications: { [kind]: on } }))
+    // A failure is said, never silent (issue #220); the switch stays as /me has it.
+    try {
+      qc.setQueryData(['me'], await patch<User>('/me', { notifications: { [kind]: on } }))
+    } catch (x) {
+      showError(x)
+    }
   }
   const since = (d: Device) => ui.settings.notifSince(formatDayMonth(d.created_at.slice(0, 10), Number(today().slice(0, 4))), d.label)
   const kinds = [
