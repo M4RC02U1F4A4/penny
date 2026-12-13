@@ -42,7 +42,7 @@ func (a *api) createUser(w http.ResponseWriter, r *http.Request, _ *Caller) erro
 		}
 		role = *b.Role
 	}
-	in, err := b.check()
+	in, err := b.check(r.Context())
 	if err != nil {
 		return err
 	}

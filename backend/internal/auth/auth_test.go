@@ -1,7 +1,8 @@
 package auth
 
 import (
-	"runtime"
+	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -9,37 +10,41 @@ import (
 )
 
 func TestPasswordRoundTrip(t *testing.T) {
-	h, err := HashPassword("correct horse battery")
+	ctx := t.Context()
+	h, err := HashPassword(ctx, "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ok, err := VerifyPassword(h, "correct horse battery")
+	ok, err := VerifyPassword(ctx, h, "correct horse battery")
 	if err != nil || !ok {
 		t.Fatalf("verify: %v %v", ok, err)
 	}
 }
 
 func TestWrongPassword(t *testing.T) {
-	h, _ := HashPassword("correct horse battery")
-	if ok, _ := VerifyPassword(h, "correct horse batterY"); ok {
+	ctx := t.Context()
+	h, _ := HashPassword(ctx, "correct horse battery")
+	if ok, _ := VerifyPassword(ctx, h, "correct horse batterY"); ok {
 		t.Fatal("wrong password accepted")
 	}
 }
 
 func TestHashIsPHC(t *testing.T) {
-	h, _ := HashPassword("correct horse battery")
+	ctx := t.Context()
+	h, _ := HashPassword(ctx, "correct horse battery")
 	if !strings.HasPrefix(h, "$argon2id$v=19$m=65536,t=3,p=2$") {
 		t.Fatalf("hash %q", h)
 	}
-	h2, _ := HashPassword("correct horse battery")
+	h2, _ := HashPassword(ctx, "correct horse battery")
 	if h == h2 {
 		t.Fatal("same salt twice")
 	}
 }
 
 func TestVerifyRejectsGarbage(t *testing.T) {
+	ctx := t.Context()
 	for _, h := range []string{"", "x", "$argon2id$v=19$m=65536,t=3,p=2$!!$!!", "$argon2i$v=19$m=65536,t=3,p=2$c2FsdA$aGFzaA"} {
-		if ok, err := VerifyPassword(h, "pw"); ok || err == nil {
+		if ok, err := VerifyPassword(ctx, h, "pw"); ok || err == nil {
 			t.Errorf("%q: %v %v", h, ok, err)
 		}
 	}
@@ -63,8 +68,10 @@ func TestAPITokenShape(t *testing.T) {
 	}
 }
 
-// Issue #81: at most one argon2 run per CPU at a time.
+// Issues #81 and #208: at most maxArgonRuns argon2 runs at a time, whatever
+// the core count, since each takes 64 MiB.
 func TestArgonRunsAreBounded(t *testing.T) {
+	ctx := t.Context()
 	var mu sync.Mutex
 	running, most := 0, 0
 	real := idKey
@@ -78,24 +85,58 @@ func TestArgonRunsAreBounded(t *testing.T) {
 		time.Sleep(5 * time.Millisecond) // a run takes a while: the others pile up
 		return real(pw, salt, 1, 8, 1, keyLen)
 	}
-	h, err := HashPassword("correct horse battery")
+	h, err := HashPassword(ctx, "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	for i := range 8 * runtime.NumCPU() {
+	for i := range 32 {
 		wg.Go(func() {
 			if i%2 == 0 {
-				_, _ = VerifyPassword(h, "correct horse battery")
+				_, _ = VerifyPassword(ctx, h, "correct horse battery")
 			} else {
-				_, _ = HashPassword("correct horse battery")
+				_, _ = HashPassword(ctx, "correct horse battery")
 			}
 		})
 	}
 	wg.Wait()
-	if most > runtime.NumCPU() {
-		t.Fatalf("%d argon2 runs at once on %d CPUs", most, runtime.NumCPU())
+	if most > 2 {
+		t.Fatalf("%d argon2 runs at once, want at most 2", most)
 	}
+}
+
+// Issue #208: a caller waiting for a slot leaves when its request is gone.
+func TestArgonWaitEndsWithContext(t *testing.T) {
+	real := idKey
+	t.Cleanup(func() { idKey = real })
+	started, release := make(chan struct{}), make(chan struct{})
+	idKey = func(pw, salt []byte, _, _ uint32, _ uint8, keyLen uint32) []byte {
+		started <- struct{}{}
+		<-release
+		return real(pw, salt, 1, 8, 1, keyLen)
+	}
+	var busy sync.WaitGroup
+	for range maxArgonRuns {
+		busy.Go(func() { _, _ = HashPassword(context.Background(), "correct horse battery") })
+		<-started
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := VerifyPassword(ctx, dummyHash, "correct horse battery")
+		done <- err
+	}()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiter did not leave when its context ended")
+	}
+	close(release)
+	busy.Wait()
 }
 
 func TestSessionToken(t *testing.T) {

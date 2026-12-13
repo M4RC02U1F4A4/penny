@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -25,27 +26,45 @@ const (
 
 var b64 = base64.RawStdEncoding
 
-// argonSlots bounds the argon2 runs going on at once: each takes 64 MiB,
-// and more runs than CPUs only share them. Extra callers wait their turn.
-var argonSlots = make(chan struct{}, runtime.NumCPU())
+// maxArgonRuns bounds the argon2 runs going on at once (issue #208): each
+// takes 64 MiB, so the bound is a fixed number, not the core count of a
+// host whose container may have a slice of it. Extra callers wait their
+// turn in argonSlots, as long as their request lasts.
+const maxArgonRuns = 2
+
+var argonSlots = make(chan struct{}, maxArgonRuns)
 
 // idKey is argon2.IDKey (tests watch it).
 var idKey = argon2.IDKey
 
-// argonKey runs idKey in one of the argonSlots.
-func argonKey(pw, salt []byte, t, m uint32, p uint8, keyLen uint32) []byte {
-	argonSlots <- struct{}{}
+// argonKey runs idKey in one of the argonSlots, or gives up with the
+// context's error when ctx ends first.
+func argonKey(ctx context.Context, pw, salt []byte, t, m uint32, p uint8, keyLen uint32) ([]byte, error) {
+	select {
+	case argonSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-argonSlots }()
-	return idKey(pw, salt, t, m, p, keyLen)
+	key := idKey(pw, salt, t, m, p, keyLen)
+	// The run's 64 MiB are garbage now. Left to the collector's pace, the
+	// heap grows to twice the live runs (two dead blocks beside two live
+	// ones) before they are reused; collecting them before the slot is
+	// given back lets the next run take their place (issue #208).
+	runtime.GC()
+	return key, nil
 }
 
 // HashPassword returns the PHC string of an argon2id hash of pw.
-func HashPassword(pw string) (string, error) {
+func HashPassword(ctx context.Context, pw string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argonKey([]byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key, err := argonKey(ctx, []byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
@@ -54,7 +73,7 @@ var errBadHash = errors.New("not an argon2id hash")
 
 // VerifyPassword checks pw against a PHC string made by HashPassword (with
 // whatever parameters it records).
-func VerifyPassword(hash, pw string) (bool, error) {
+func VerifyPassword(ctx context.Context, hash, pw string) (bool, error) {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, errBadHash
@@ -76,15 +95,18 @@ func VerifyPassword(hash, pw string) (bool, error) {
 	if err != nil || len(want) == 0 {
 		return false, errBadHash
 	}
-	got := argonKey([]byte(pw), salt, t, m, p, uint32(len(want)))
+	got, err := argonKey(ctx, []byte(pw), salt, t, m, p, uint32(len(want)))
+	if err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
 // dummyHash is checked when the user does not exist, so a login takes as
 // long for an unknown name as for a wrong password.
-var dummyHash, _ = HashPassword("penny-dummy-password")
+var dummyHash, _ = HashPassword(context.Background(), "penny-dummy-password")
 
 // DummyVerify spends the time of one verification and returns false.
-func DummyVerify(pw string) {
-	_, _ = VerifyPassword(dummyHash, pw)
+func DummyVerify(ctx context.Context, pw string) {
+	_, _ = VerifyPassword(ctx, dummyHash, pw)
 }

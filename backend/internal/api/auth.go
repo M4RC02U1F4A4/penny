@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -85,7 +86,7 @@ type registerBody struct {
 	Email       *string `json:"email"`
 }
 
-func (b *registerBody) check() (store.NewUser, error) {
+func (b *registerBody) check(ctx context.Context) (store.NewUser, error) {
 	b.Username = strings.TrimSpace(b.Username)
 	b.DisplayName, b.Email = trimPtr(b.DisplayName), trimPtr(b.Email)
 	fs := append(checkUsername(b.Username), checkPassword("password", b.Password)...)
@@ -93,7 +94,7 @@ func (b *registerBody) check() (store.NewUser, error) {
 	if len(fs) > 0 {
 		return store.NewUser{}, invalid(fs...)
 	}
-	hash, err := auth.HashPassword(b.Password)
+	hash, err := auth.HashPassword(ctx, b.Password)
 	if err != nil {
 		return store.NewUser{}, err
 	}
@@ -117,7 +118,7 @@ func (a *api) register(w http.ResponseWriter, r *http.Request, _ *Caller) error 
 	if reg == store.RegistrationClosed {
 		return problem(http.StatusConflict, store.CodeRegistrationClosed, "registration is closed")
 	}
-	in, err := b.check()
+	in, err := b.check(r.Context())
 	if err != nil {
 		return err
 	}
@@ -165,7 +166,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 		if ok, after := reserve(a.loginUnknownAny, name, a.loginUnknown, name+"|"+addr); !ok {
 			return rateLimited(after)
 		}
-		auth.DummyVerify(b.Password)
+		auth.DummyVerify(r.Context(), b.Password)
 		return errBadLogin
 	}
 	if err != nil {
@@ -175,7 +176,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request, _ *Caller) error {
 	if ok, after := reserve(a.loginUserAny, u.ID, a.loginUser, userKey); !ok {
 		return rateLimited(after)
 	}
-	ok, err := auth.VerifyPassword(u.PasswordHash, b.Password)
+	ok, err := auth.VerifyPassword(r.Context(), u.PasswordHash, b.Password)
 	if err != nil {
 		return err
 	}
@@ -271,11 +272,11 @@ func (a *api) patchMe(w http.ResponseWriter, r *http.Request, c *Caller) error {
 // password or the deletion of the account. Failures count in the same
 // per-user limiter as the login's: a slot is reserved before the check and
 // given back on success.
-func (a *api) checkOwnPassword(c *Caller, pw, fieldName string) error {
+func (a *api) checkOwnPassword(ctx context.Context, c *Caller, pw, fieldName string) error {
 	if ok, after := a.loginUser.Allow(c.UserID()); !ok {
 		return rateLimited(after)
 	}
-	ok, err := auth.VerifyPassword(c.User.PasswordHash, pw)
+	ok, err := auth.VerifyPassword(ctx, c.User.PasswordHash, pw)
 	if err != nil {
 		return err
 	}
@@ -295,7 +296,7 @@ func (a *api) deleteMe(w http.ResponseWriter, r *http.Request, c *Caller) error 
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	if err := a.checkOwnPassword(c, b.Password, "password"); err != nil {
+	if err := a.checkOwnPassword(r.Context(), c, b.Password, "password"); err != nil {
 		return err
 	}
 	if err := a.store.DeleteUser(r.Context(), c.UserID()); err != nil {
@@ -323,10 +324,10 @@ func (a *api) changePassword(w http.ResponseWriter, r *http.Request, c *Caller) 
 	if fs := checkPassword("new_password", b.NewPassword); len(fs) > 0 {
 		return invalid(fs...)
 	}
-	if err := a.checkOwnPassword(c, b.CurrentPassword, "current_password"); err != nil {
+	if err := a.checkOwnPassword(r.Context(), c, b.CurrentPassword, "current_password"); err != nil {
 		return err
 	}
-	hash, err := auth.HashPassword(b.NewPassword)
+	hash, err := auth.HashPassword(r.Context(), b.NewPassword)
 	if err != nil {
 		return err
 	}
