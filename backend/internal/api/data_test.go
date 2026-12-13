@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
@@ -262,5 +264,37 @@ func TestImportRefusesEndOnARepeatingBudget(t *testing.T) {
 	p := alice.wantProblem(http.MethodPost, "/import", doc, http.StatusUnprocessableEntity, codeValidationFailed)
 	if len(p.Errors) != 1 || p.Errors[0].Field != "budgets[0].end" || p.Errors[0].Code != "invalid" {
 		t.Fatalf("%+v", p.Errors)
+	}
+}
+
+// Issue #214: the import and the export read "today" in the installation's
+// time zone (Europe/Rome by default), not in UTC. Just after midnight in
+// Rome a budget that ended yesterday there is over, so another budget of
+// its category can be live, and the export's file is named after the
+// local day.
+func TestImportExportLocalDay(t *testing.T) {
+	ts := newTestServer(t)
+	ts.clock.Advance(13*time.Hour + 30*time.Minute) // 2026-11-30 23:30 UTC, 00:30 of 2026-12-01 in Rome
+	alice := ts.register("alice")
+	end := civil.MustParse("2026-11-30")
+	doc := exportdoc.Document{Format: exportdoc.Format, Version: exportdoc.Version,
+		Accounts: []exportdoc.Account{}, Merchants: []exportdoc.Merchant{}, Valuations: []exportdoc.Valuation{},
+		Transactions: []exportdoc.Transaction{}, Transfers: []exportdoc.Transfer{}, Series: []exportdoc.Series{}, Occurrences: []exportdoc.Occurrence{},
+		Categories: []exportdoc.Category{{Key: "cibo", Name: "Cibo", Color: "#16a34a", Icon: "utensils"}},
+		Budgets: []exportdoc.Budget{
+			{CategoryKey: "cibo", Period: "custom", Start: civil.MustParse("2026-11-01"), End: &end,
+				Amounts: []exportdoc.BudgetAmount{{From: civil.MustParse("2026-11-01"), Amount: 30000}}},
+			{CategoryKey: "cibo", Period: "month", Start: civil.MustParse("2026-12-01"),
+				Amounts: []exportdoc.BudgetAmount{{From: civil.MustParse("2026-12-01"), Amount: 40000}}},
+		}}
+	alice.must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+
+	var got exportdoc.Document
+	r := alice.must(http.MethodGet, "/export", nil, http.StatusOK, &got)
+	if cd := r.header.Get("Content-Disposition"); cd != `attachment; filename="penny-export-2026-12-01.json"` {
+		t.Fatalf("content disposition %q", cd)
+	}
+	if len(got.Budgets) != 2 {
+		t.Fatalf("budgets %+v", got.Budgets)
 	}
 }

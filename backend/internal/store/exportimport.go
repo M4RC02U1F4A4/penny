@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
-	"time"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/exportdoc"
@@ -40,8 +39,9 @@ func (k *keyer) of(id *string) *string {
 
 func (k *keyer) must(id string) string { return *k.of(&id) }
 
-// Export writes everything the user owns as an export document.
-func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, error) {
+// Export writes everything the user owns as an export document. today is
+// the installation's day.
+func (s *Store) Export(ctx context.Context, userID string, today civil.Date) (exportdoc.Document, error) {
 	doc := exportdoc.Document{Format: exportdoc.Format, Version: exportdoc.Version, ExportedAt: s.stamp(),
 		Accounts: []exportdoc.Account{}, Categories: []exportdoc.Category{}, Merchants: []exportdoc.Merchant{},
 		Valuations: []exportdoc.Valuation{}, Transactions: []exportdoc.Transaction{}, Transfers: []exportdoc.Transfer{},
@@ -96,7 +96,7 @@ func (s *Store) Export(ctx context.Context, userID string) (exportdoc.Document, 
 		}
 		sort.SliceStable(doc.Valuations, func(i, j int) bool { return doc.Valuations[i].AccountKey < doc.Valuations[j].AccountKey })
 
-		evs, err := listEvents(ctx, tx, userID, true, civil.Today(time.UTC, s.now()))
+		evs, err := listEvents(ctx, tx, userID, true, today)
 		if err != nil {
 			return err
 		}
@@ -220,7 +220,8 @@ func (e *ImportError) Unwrap() error { return e.Err }
 const importedSuffix = " (importata)"
 
 // Import loads a validated document into an empty user, all or nothing.
-func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Document) error {
+// today, the installation's day, tells which budgets are still live.
+func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Document, today civil.Date) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		empty, err := userIsEmpty(ctx, tx, userID)
 		if err != nil {
@@ -453,7 +454,6 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				return wrap("splits", i, err)
 			}
 		}
-		today := civil.Today(time.UTC, s.now())
 		for i, b := range doc.Budgets {
 			// The checks of POST /budgets, with the archived ones archived
 			// on their own date.

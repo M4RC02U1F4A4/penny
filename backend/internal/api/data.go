@@ -10,7 +10,7 @@ import (
 )
 
 func (a *api) export(w http.ResponseWriter, r *http.Request, c *Caller) error {
-	doc, err := a.store.Export(r.Context(), c.UserID())
+	doc, err := a.store.Export(r.Context(), c.UserID(), a.today())
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (a *api) importDoc(w http.ResponseWriter, r *http.Request, c *Caller) error
 		}
 		return invalid(fs...)
 	}
-	err = a.store.Import(r.Context(), c.UserID(), doc)
+	err = a.store.Import(r.Context(), c.UserID(), doc, a.today())
 	var ie *store.ImportError
 	if errors.As(err, &ie) {
 		f, ok := storeFieldError(ie.Err)
