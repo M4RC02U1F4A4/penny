@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -135,7 +137,33 @@ func (a *api) createTransaction(w http.ResponseWriter, r *http.Request, c *Calle
 }
 
 type batchBody struct {
-	Items []transactionBody `json:"items"`
+	Items batchItems `json:"items"`
+}
+
+// batchItems decodes the items one by one and stops at the first past
+// maxBatch, before building the rest (issue #209).
+type batchItems []transactionBody
+
+func (items *batchItems) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
+		// null, or not an array: the standard decoding says which.
+		return json.Unmarshal(data, (*[]transactionBody)(items))
+	}
+	*items = (*items)[:0]
+	for dec.More() {
+		if len(*items) == maxBatch {
+			return invalid(field("items", "count"))
+		}
+		var b transactionBody
+		if err := dec.Decode(&b); err != nil {
+			return err
+		}
+		*items = append(*items, b)
+	}
+	_, err := dec.Token()
+	return err
 }
 
 func (a *api) createTransactionBatch(w http.ResponseWriter, r *http.Request, c *Caller) error {

@@ -57,5 +57,10 @@ func decode(r *http.Request, dst any) error {
 	if errors.As(err, &tooLarge) {
 		return problem(http.StatusRequestEntityTooLarge, codePayloadTooLarge, "the body is larger than "+strconv.FormatInt(tooLarge.Limit, 10)+" bytes")
 	}
+	// A field that refuses itself while decoding (batchItems) has its answer.
+	var p *Problem
+	if errors.As(err, &p) {
+		return p
+	}
 	return problem(http.StatusBadRequest, codeInvalidRequest, "the body is not the expected JSON: "+err.Error())
 }
