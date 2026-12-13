@@ -1,4 +1,5 @@
 // What the event cards and page compute from the API's figures (issue #136).
+import type { Transaction } from '../api/types'
 import { ui } from '../i18n'
 import { daysBetween, formatDayMonthLong, parse } from './dates'
 
@@ -35,4 +36,14 @@ export function eventSegments(
   return e.categories
     .filter((c) => c.spent > 0)
     .map((c) => ({ color: color(c.category_id), width: Math.round((c.spent / scale) * 1000) / 10 }))
+}
+
+/** Whether a movement of the list can be put in an event (issue #136): an
+ * income or expense of a cash account, not a transfer, a split, a cashback
+ * or a management cost. cashIds are the ids of the cash accounts. */
+export function canGoInEvent(
+  t: Pick<Transaction, 'transfer_id' | 'split_id' | 'cashback_of' | 'fee_cost_account_id' | 'account_id'>,
+  cashIds: ReadonlySet<string>,
+): boolean {
+  return !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && !!t.account_id && cashIds.has(t.account_id)
 }

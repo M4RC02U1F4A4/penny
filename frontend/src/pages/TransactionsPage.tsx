@@ -14,6 +14,7 @@ import { accountName } from '../lib/accounts'
 import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
+import { canGoInEvent } from '../lib/events'
 import { formatCents } from '../lib/money'
 import { openOwed } from '../lib/owed'
 import { useDebounced } from '../lib/useDebounced'
@@ -338,7 +339,7 @@ export function TransactionsPage() {
   const allEvents = useEvents().data ?? []
   const events = allEvents.filter((e) => e.state !== 'ended')
   const cashIds = new Set(accounts.filter((a) => a.kind === 'cash').map((a) => a.id))
-  const pickable = (t: Transaction) => !t.transfer_id && !t.split_id && !t.cashback_of && !t.fee_cost_account_id && !!t.account_id && cashIds.has(t.account_id)
+  const pickable = (t: Transaction) => canGoInEvent(t, cashIds)
   const open = (t: Transaction | null) => {
     if (!selecting) return panelOpen(t)
     if (t && pickable(t)) setChosen((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))

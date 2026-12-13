@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventSegments, eventWhen } from './events'
+import { canGoInEvent, eventSegments, eventWhen } from './events'
 
 const ev = (start: string | null, end: string | null, state: string) => ({ start, end, state })
 
@@ -27,5 +27,21 @@ describe('eventSegments', () => {
   })
   it('leaves out categories with nothing spent', () => {
     expect(eventSegments({ amount: 1000, spent: 0, categories: [{ category_id: 'cibo', spent: -200 }] }, color)).toEqual([])
+  })
+})
+
+describe('canGoInEvent', () => {
+  const cash = new Set(['corrente'])
+  const spesa = { transfer_id: null, split_id: null, cashback_of: null, fee_cost_account_id: null, account_id: 'corrente' }
+  it('takes an income or expense of a cash account', () => {
+    expect(canGoInEvent(spesa, cash)).toBe(true)
+  })
+  it('leaves out transfers, splits, cashbacks, management costs, drafts without account and other accounts', () => {
+    expect(canGoInEvent({ ...spesa, transfer_id: 'g' }, cash)).toBe(false)
+    expect(canGoInEvent({ ...spesa, split_id: 's' }, cash)).toBe(false)
+    expect(canGoInEvent({ ...spesa, cashback_of: 'x' }, cash)).toBe(false)
+    expect(canGoInEvent({ ...spesa, fee_cost_account_id: 'fondo' }, cash)).toBe(false)
+    expect(canGoInEvent({ ...spesa, account_id: null }, cash)).toBe(false)
+    expect(canGoInEvent({ ...spesa, account_id: 'fondo' }, cash)).toBe(false)
   })
 })
