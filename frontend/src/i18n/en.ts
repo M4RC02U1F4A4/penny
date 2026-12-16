@@ -170,6 +170,8 @@ export const en: Dict = {
     feeOf: (from: string, to: string) => `on the transfer ${from} → ${to}`,
     uncategorised: 'Uncategorised',
     none: 'No transactions match these filters.',
+    /** The columns of the Movimenti CSV (issue #233). */
+    csvHeader: ['Date', 'Type', 'Account', 'To account', 'Category', 'Subcategory', 'Merchant', 'Description', 'Note', 'Amount'],
   },
   confirm: {
     avatar: 'Remove the profile picture?',

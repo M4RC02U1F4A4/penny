@@ -164,6 +164,8 @@ export const de: Dict = {
     feeOf: (from: string, to: string) => `der Umbuchung ${from} → ${to}`,
     uncategorised: 'Ohne Kategorie',
     none: 'Keine Buchungen mit diesen Filtern.',
+    /** The columns of the Movimenti CSV (issue #233). */
+    csvHeader: ['Datum', 'Art', 'Konto', 'Zielkonto', 'Kategorie', 'Unterkategorie', 'Händler', 'Beschreibung', 'Notiz', 'Betrag'],
   },
   confirm: {
     avatar: 'Profilfoto entfernen?',

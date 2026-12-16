@@ -172,6 +172,8 @@ export const it = {
     feeOf: (from: string, to: string) => `del trasferimento ${from} → ${to}`,
     uncategorised: 'Senza categoria',
     none: 'Nessun movimento con questi filtri.',
+    /** The columns of the Movimenti CSV (issue #233). */
+    csvHeader: ['Data', 'Tipo', 'Conto', 'Conto di arrivo', 'Categoria', 'Sottocategoria', 'Esercente', 'Descrizione', 'Nota', 'Importo'],
   },
   confirm: {
     avatar: 'Togliere la foto profilo?',

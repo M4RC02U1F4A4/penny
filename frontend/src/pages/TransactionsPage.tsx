@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, ListChecks, Plus, Receipt, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChevronDown, CircleAlert, Divide, Download, ListChecks, Plus, Receipt, X } from 'lucide-react'
 import { useAccounts, useCategories, useEvents, useMerchants, useTransactions, useWrite, writes, type TransactionFilter } from '../api/queries'
 import type { Account, BudgetEvent, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
@@ -16,7 +16,10 @@ import { foldLateCashbacks, lateCashback } from '../lib/cashback'
 import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { canGoInEvent } from '../lib/events'
+import { csvBlob } from '../lib/csv'
+import { downloadFile } from '../lib/download'
 import { formatCents } from '../lib/money'
+import { showError } from '../lib/notice'
 import { openOwed } from '../lib/owed'
 import { useDebounced } from '../lib/useDebounced'
 import { usePhone } from '../lib/usePhone'
@@ -27,6 +30,7 @@ import { MoreChips, MoreFilters, amountCents, eventOptions, moreCount, noMore, s
 import { FilterSheet } from './movements/PhoneFilters'
 import { AnalysisView } from './movements/AnalysisView'
 import { CompareView } from './movements/CompareView'
+import { allMovements, movementsCSV } from './movements/exportCSV'
 import '../styles/transactions.css'
 
 /** The account of a row, after a dot of its colour (D3, issue #171). */
@@ -351,6 +355,19 @@ export function TransactionsPage() {
   }
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const totals = query.data?.pages[0]?.totals
+  // Every movement the filters select as a CSV, not only the loaded pages
+  // (issue #233).
+  const [exporting, setExporting] = useState(false)
+  const exportCSV = () => {
+    if (exporting) return
+    setExporting(true)
+    const { from: since, to: until } = range as { from?: string; to?: string }
+    const name = since && until ? `penny-movements-${since}-${until}.csv` : 'penny-movements.csv'
+    allMovements(filter)
+      .then((all) => downloadFile(name, csvBlob(movementsCSV(all, accounts, categories, !!account))))
+      .catch(showError)
+      .finally(() => setExporting(false))
+  }
 
   // With no filter, a cashback credited on another day than its expense
   // shows under the expense with its date, not on a day of its own (issue
@@ -467,6 +484,7 @@ export function TransactionsPage() {
       bodyClass="tx-body"
       phone={{
         period: <PeriodBar value={period} onChange={pickPeriod} />,
+        more: view === '' ? [{ label: ui.actions.exportCSV, onClick: exportCSV }] : undefined,
         // Analisi and Confronta have no search: their Filtri button ends
         // the row of the views instead (issue #203).
         search:
@@ -523,6 +541,11 @@ export function TransactionsPage() {
             {ui.tx.count(totals.count)} · <span className="up num">{formatCents(totals.income, { sign: true })}</span> ·{' '}
             <span className={`num ${totals.expenses > 0 ? 'down' : ''}`}>{formatCents(-totals.expenses)}</span>
           </span>
+        )}
+        {view === '' && totals && totals.count > 0 && (
+          <button type="button" className="chip d-only" disabled={exporting} onClick={exportCSV}>
+            <Download /> {ui.actions.exportCSV}
+          </button>
         )}
       </div>
       {view !== '' && kind === 'transfer' && (

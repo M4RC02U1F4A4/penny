@@ -164,6 +164,8 @@ export const es: Dict = {
     feeOf: (from: string, to: string) => `de la transferencia ${from} → ${to}`,
     uncategorised: 'Sin categoría',
     none: 'Ningún movimiento con estos filtros.',
+    /** The columns of the Movimenti CSV (issue #233). */
+    csvHeader: ['Fecha', 'Tipo', 'Cuenta', 'Cuenta de destino', 'Categoría', 'Subcategoría', 'Comercio', 'Descripción', 'Nota', 'Importe'],
   },
   confirm: {
     avatar: '¿Quitar la foto de perfil?',
