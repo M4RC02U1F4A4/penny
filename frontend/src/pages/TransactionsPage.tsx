@@ -499,7 +499,7 @@ export function TransactionsPage() {
         <>
           {view === '' && <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />}
           <PeriodPicker value={period} onChange={pickPeriod} />
-          <button type="button" className="btn dark new-tx" onClick={() => open(null)}>
+          <button type="button" className="btn dark new-tx" title={`${ui.actions.newTransaction} (N)`} onClick={() => open(null)}>
             <Plus />
             {ui.actions.newTransaction}
           </button>

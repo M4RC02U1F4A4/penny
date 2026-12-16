@@ -929,6 +929,18 @@ export const de: Dict = {
     changedNote: (now: string, before: string) => `nach Kategorie, ${now} gegen ${before}`,
     difference: 'Differenz',
   },
+  // Keyboard shortcuts on a computer (issue #234).
+  shortcuts: {
+    title: 'Tastenkürzel',
+    newMovement: 'Neue Buchung',
+    newTransfer: 'Neue Umbuchung',
+    search: 'Buchungen durchsuchen',
+    help: 'Diese Liste',
+    inPanel: 'Im Bereich einer Buchung',
+    save: 'Speichern',
+    saveAndNew: 'Speichern und eine weitere auf demselben Konto und Tag öffnen',
+    close: 'Bereich schließen',
+  },
   phone: {
     more: 'Mehr',
     nav: 'Navigation',

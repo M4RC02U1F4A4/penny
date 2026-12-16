@@ -264,6 +264,7 @@ export function Panel({ title, icon, onClose, children, footer }: {
   const phone = usePhone()
   const body = useRef<HTMLDivElement>(null)
   const swipe = useSwipeDown(onClose, body)
+  usePanelEscape(onClose)
   return (
     <section className="panel" aria-label={typeof title === 'string' ? title : undefined} {...(phone ? { ...swipe, onTouchCancel: swipe.onTouchEnd } : {})}>
       {phone && <div className="sheet-handle panel-handle" aria-hidden />}
@@ -280,4 +281,21 @@ export function Panel({ title, icon, onClose, children, footer }: {
       {footer && <div className="panel-ft">{footer}</div>}
     </section>
   )
+}
+
+/** Escape closes the panel (issue #234), unless something over it took the
+ * key first: a menu inside it, or a dialog over the page. */
+function usePanelEscape(onClose: () => void) {
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.scrim')) return
+      close.current()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [])
 }

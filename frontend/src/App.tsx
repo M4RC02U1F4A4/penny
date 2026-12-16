@@ -7,6 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { ErrorNotice } from './components/ErrorNotice'
 import { PeriodProvider } from './components/period'
 import { Sidebar } from './components/Shell'
+import { ShortcutsDialog, useShortcuts } from './components/Shortcuts'
 import { language, resolveLanguage, setLanguage, ui } from './i18n'
 import { forgetThisDevice } from './lib/push'
 import { onSession } from './lib/session'
@@ -43,12 +44,14 @@ function NotDrawn({ title }: { title: string }) {
 function Shell() {
   const [newAccount, setNewAccount] = useState(false)
   const openTx = useTransactionPanel()
+  const keys = useShortcuts(openTx)
   const { pathname } = useLocation()
   return (
     <div className="app">
       <Sidebar onNewAccount={() => setNewAccount(true)} />
       <PhoneNav onNew={() => openTx(null)} onNewAccount={() => setNewAccount(true)} />
       {newAccount && <AccountDialog onClose={() => setNewAccount(false)} />}
+      {keys.help && <ShortcutsDialog onClose={keys.closeHelp} />}
       <ErrorNotice />
       <main className="main">
         <ErrorBoundary resetKey={pathname} frame={(fallback) => <Page title={ui.app} phone={{}}>{fallback}</Page>}>

@@ -221,3 +221,11 @@
   .top .search { min-width: 0; flex-basis: 180px; }
   .top .search kbd { display: none; }
 }
+
+/* The keyboard shortcuts dialog (issue #234). */
+.keys { margin: 0; display: grid; gap: 8px; }
+.keys > div { display: flex; align-items: center; gap: 12px; }
+.keys dt { display: flex; gap: 4px; min-width: 92px; }
+.keys dd { margin: 0; font-size: 13px; }
+.keys kbd { font-family: inherit; font-size: 12px; font-weight: 600; min-width: 22px; text-align: center; border-radius: 6px; padding: 2px 6px; background: var(--inset); color: var(--s); box-shadow: inset 0 -1px 0 var(--line); }
+.keys-h { margin: 18px 0 10px; font-size: 12px; font-weight: 600; color: var(--s); text-transform: uppercase; letter-spacing: .04em; }

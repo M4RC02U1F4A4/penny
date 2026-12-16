@@ -27,6 +27,13 @@ export function MerchantInput({ id, value, onChange, merchants }: { id: string; 
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          // Escape closes the menu, not the panel around it (issue #234).
+          if (e.key !== 'Escape' || !show) return
+          e.preventDefault()
+          e.stopPropagation()
+          setOpen(false)
+        }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
       />
       {show && (

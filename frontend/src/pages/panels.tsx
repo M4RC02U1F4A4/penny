@@ -7,7 +7,10 @@ import type { Transaction } from '../api/types'
 import { get } from '../api/client'
 import { TransactionPanel, type Preset } from './TransactionPanel'
 
-type PanelState = { kind: 'transaction'; tx: Transaction | null; preset?: Preset } | { kind: 'custom'; node: ReactNode } | null
+// seq tells two openings apart, so a new movement opened right after one
+// was saved starts empty (issue #234).
+type PanelState = { kind: 'transaction'; tx: Transaction | null; preset?: Preset; seq?: number } | { kind: 'custom'; node: ReactNode } | null
+let seq = 0
 
 const Ctx = createContext<{ state: PanelState; set: (s: PanelState) => void } | null>(null)
 
@@ -53,7 +56,15 @@ export function CurrentPanel() {
   const { state, set } = usePanelCtx()
   if (!state) return null
   if (state.kind === 'custom') return <>{state.node}</>
-  return <TransactionPanel key={state.tx?.id ?? 'new'} tx={state.tx} preset={state.preset} onClose={() => set(null)} />
+  return (
+    <TransactionPanel
+      key={`${state.tx?.id ?? 'new'}-${state.seq ?? 0}`}
+      tx={state.tx}
+      preset={state.preset}
+      onClose={() => set(null)}
+      onAnother={(preset) => set({ kind: 'transaction', tx: null, preset, seq: ++seq })}
+    />
+  )
 }
 
 /** A page: its top bar, its body, and the side panel when one is open. */

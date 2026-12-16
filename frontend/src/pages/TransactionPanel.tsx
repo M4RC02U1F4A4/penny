@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2, X } from 'lucide-react'
 import { ApiError, toApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMerchants, useOwed, useTransactions, useWrite, writes } from '../api/queries'
@@ -26,6 +26,7 @@ export interface Preset {
   kind?: Kind
   account?: string
   to?: string
+  date?: string
 }
 
 /** "1,5" (per cent) as basis points, 1 to 10000; null when it is not one. */
@@ -84,7 +85,9 @@ function Field({ label, htmlFor, error, children }: { label: string; htmlFor: st
   )
 }
 
-export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | null; preset?: Preset; onClose: () => void }) {
+/** The movement panel. onAnother opens a new one after saving, for
+ * Ctrl+Shift+Enter (issue #234). */
+export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Transaction | null; preset?: Preset; onClose: () => void; onAnother?: (p: Preset) => void }) {
   const accounts = useAccounts().data ?? []
   const allAccounts = useAccounts(true).data ?? accounts
   const categories = useCategories().data ?? []
@@ -102,7 +105,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
   const [account, setAccount] = useState(tr?.from_account_id ?? tx?.account_id ?? preset?.account ?? '')
   const [to, setTo] = useState(tr?.to_account_id ?? preset?.to ?? '')
   const [amount, setAmount] = useState(tr ? amountText(tr.amount) : sp ? amountText(sp.amount) : tx ? amountText(tx.amount) : '')
-  const [date, setDate] = useState(tr?.date ?? tx?.date ?? today())
+  const [date, setDate] = useState(tr?.date ?? tx?.date ?? preset?.date ?? today())
   const [description, setDescription] = useState(sp ? sp.description : tx && !tr ? tx.description : '')
   const [category, setCategory] = useState(tx?.category_id ?? '')
   const [merchant, setMerchant] = useState(sp ? sp.merchant_name ?? '' : tx?.merchant_name ?? '')
@@ -275,13 +278,26 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     if (ok) remove.mutate(undefined, { onSuccess: onClose })
   }
 
+  // Ctrl+Shift+Enter on a new movement: after saving, another one on the
+  // same account and day (issue #234).
+  const another = useRef(false)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    const next = another.current && !editing && onAnother ? { kind, account, to, date } : null
+    another.current = false
     save.mutate(undefined, {
-      onSuccess: onClose,
+      onSuccess: () => (next ? onAnother!(next) : onClose()),
       onError: (err) => setError(toApiError(err)),
     })
+  }
+  /** Ctrl+Enter (⌘+Enter on a Mac) saves from any field. */
+  const saveKeys = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey) return
+    e.preventDefault()
+    if (save.isPending) return
+    another.current = e.shiftKey
+    e.currentTarget.requestSubmit()
   }
   const fieldErr = (name: string) => local[name] ?? (error?.fieldCode(name) ? fieldText(error.fieldCode(name)) : undefined)
 
@@ -339,7 +355,7 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
     )
 
   return (
-    <form className="panel-form" onSubmit={submit} noValidate>
+    <form className="panel-form" onSubmit={submit} onKeyDown={saveKeys} noValidate>
       <Panel
         title={title}
         icon={icon}
@@ -400,7 +416,8 @@ export function TransactionPanel({ tx, preset, onClose }: { tx: Transaction | nu
             </Field>
             <div className="row2">
               <Field label={ui.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
-                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
+                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00"
+                  autoFocus={!editing} />
               </Field>
               <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
                 <DateField id="tp-date" value={date} onChange={setDate} required />

@@ -931,6 +931,18 @@ export const it = {
     changedNote: (now: string, before: string) => `per categoria, ${now} contro ${before}`,
     difference: 'Differenza',
   },
+  // Keyboard shortcuts on a computer (issue #234).
+  shortcuts: {
+    title: 'Scorciatoie da tastiera',
+    newMovement: 'Nuovo movimento',
+    newTransfer: 'Nuovo trasferimento',
+    search: 'Cerca nei movimenti',
+    help: 'Questo elenco',
+    inPanel: 'Nel pannello di un movimento',
+    save: 'Salva',
+    saveAndNew: 'Salva e aprine un altro sullo stesso conto e giorno',
+    close: 'Chiudi il pannello',
+  },
   phone: {
     more: 'Altro',
     nav: 'Navigazione',
