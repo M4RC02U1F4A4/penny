@@ -189,10 +189,13 @@ type Series struct {
 	AnchorDate        civil.Date  `json:"anchor_date"`
 	StartDate         civil.Date  `json:"start_date"`
 	EndDate           *civil.Date `json:"end_date"`
-	Active            bool        `json:"active"`
-	AutoPost          bool        `json:"auto_post"`
-	CreatedOn         civil.Date  `json:"created_on"`
-	PostsFrom         *civil.Date `json:"posts_from,omitempty"`
+	// WeekendShift is left out for none: a document from before it existed
+	// imports as it was (issue #231).
+	WeekendShift string      `json:"weekend_shift,omitempty"`
+	Active       bool        `json:"active"`
+	AutoPost     bool        `json:"auto_post"`
+	CreatedOn    civil.Date  `json:"created_on"`
+	PostsFrom    *civil.Date `json:"posts_from,omitempty"`
 }
 
 type Occurrence struct {
@@ -510,6 +513,11 @@ func Validate(d Document) []Problem {
 		}
 		if !schedule.ValidUnit(s.Unit) {
 			bad("series[%d].unit", "invalid", i)
+		}
+		if s.WeekendShift != "" && !schedule.ValidWeekendShift(s.WeekendShift) {
+			bad("series[%d].weekend_shift", "invalid", i)
+		} else if s.Unit == schedule.Day && s.WeekendShift != "" && s.WeekendShift != schedule.ShiftNone {
+			bad("series[%d].weekend_shift", "not_with_day_unit", i)
 		}
 		if (s.Kind == schedule.SeriesTransfer && s.Amount <= 0) || s.Amount == 0 || s.Fee < 0 || !ledger.ValidAmount(s.Amount) || !ledger.ValidAmount(s.Fee) {
 			bad("series[%d].amount", "invalid", i)

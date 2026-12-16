@@ -47,6 +47,8 @@ export const it = {
     onDayOfMonth: (d: number) => `il giorno ${d}`,
     onDate: (d: number, month: string) => `il ${d} ${month}`,
     join: (every: string, day: string) => `${every}, ${day}`,
+    // A due date on a weekend moved (issue #231), after the day.
+    weekend: { previous_friday: 'nel fine settimana il venerdì prima', next_monday: 'nel fine settimana il lunedì dopo' } as Record<string, string>,
   },
   // The categories the server creates, shown by their system_key whatever
   // name they were stored with.
@@ -594,6 +596,8 @@ export const it = {
     kindTransfer: 'Trasferimento',
     expectedAmount: 'Importo previsto',
     repeat: 'Ripetizione',
+    weekendShift: 'Se cade nel fine settimana',
+    weekendOptions: { none: 'Non spostare', previous_friday: 'Venerdì prima', next_monday: 'Lunedì dopo' } as Record<string, string>,
     units: { day: ['giorno', 'giorni'], week: ['settimana', 'settimane'], month: ['mese', 'mesi'], year: ['anno', 'anni'] } as Record<string, [string, string]>,
     start: 'Inizio',
     end: 'Fine',
@@ -1017,6 +1021,7 @@ export const it = {
     due_date_in_future: 'Non ancora scaduta',
     limit_reached: 'Limite raggiunto',
     range_too_long: 'Intervallo troppo lungo',
+    not_with_day_unit: 'Non per le serie giornaliere',
   } as Record<string, string>,
 }
 

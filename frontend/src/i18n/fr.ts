@@ -46,6 +46,8 @@ export const fr: Dict = {
     onDayOfMonth: (d: number) => `le ${nth(d)}`,
     onDate: (d: number, month: string) => `le ${nth(d)} ${month}`,
     join: (every: string, day: string) => `${every}, ${day}`,
+    // A due date on a weekend moved (issue #231), after the day.
+    weekend: { previous_friday: 'le week-end, le vendredi d’avant', next_monday: 'le week-end, le lundi d’après' } as Record<string, string>,
   },
   systemCategories: {
     investments: 'Investissements',
@@ -591,6 +593,8 @@ export const fr: Dict = {
     kindTransfer: 'Virement',
     expectedAmount: 'Montant prévu',
     repeat: 'Répétition',
+    weekendShift: 'Si elle tombe un week-end',
+    weekendOptions: { none: 'Ne pas déplacer', previous_friday: 'Vendredi d’avant', next_monday: 'Lundi d’après' } as Record<string, string>,
     units: { day: ['jour', 'jours'], week: ['semaine', 'semaines'], month: ['mois', 'mois'], year: ['an', 'ans'] } as Record<string, [string, string]>,
     start: 'Début',
     end: 'Fin',
@@ -1020,5 +1024,6 @@ export const fr: Dict = {
     due_date_in_future: 'Pas encore échue',
     limit_reached: 'Limite atteinte',
     range_too_long: 'Intervalle trop long',
+    not_with_day_unit: 'Pas pour les séries quotidiennes',
   } as Record<string, string>,
 }

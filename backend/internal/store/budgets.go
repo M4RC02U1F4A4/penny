@@ -307,8 +307,10 @@ func (s *Store) LoadBudgets(ctx context.Context, userID string, today civil.Date
 			return err
 		}
 		for _, sr := range srs {
-			stored, err := queryAll(ctx, tx, scanOccurrence, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
-				WHERE user_id = $1 AND series_id = $2 AND due_date >= $3 AND due_date <= $4`, userID, sr.ID, from, to)
+			// Stored by nominal date, counted on the day it posts (issue
+			// #231): the nominal date may lie two days outside the range.
+			stored, err := queryAll(ctx, tx, scanOccurrence, `SELECT `+occurrenceColumns+` FROM occurrences
+				WHERE user_id = $1 AND series_id = $2 AND due_date >= $3 AND due_date <= $4`, userID, sr.ID, from.AddDays(-2), to.AddDays(2))
 			if err != nil {
 				return err
 			}
@@ -316,12 +318,12 @@ func (s *Store) LoadBudgets(ctx context.Context, userID string, today civil.Date
 			for _, o := range stored {
 				state[o.DueDate] = o.State
 			}
-			for _, d := range schedule.DueDates(sr.Schedule(), from, to) {
-				st, ok := state[d]
+			for _, d := range schedule.Dues(sr.Schedule(), from, to) {
+				st, ok := state[d.Nominal]
 				waiting := ok && st == OccurrencePending
-				upcoming := !ok && d >= today && d >= sr.CreatedOn
+				upcoming := !ok && d.Date >= today && d.Date >= sr.CreatedOn
 				if waiting || upcoming {
-					due = append(due, report.Due{SeriesID: sr.ID, CategoryID: *sr.CategoryID, Description: sr.Description, Date: d, Amount: sr.Amount})
+					due = append(due, report.Due{SeriesID: sr.ID, CategoryID: *sr.CategoryID, Description: sr.Description, Date: d.Date, Amount: sr.Amount})
 				}
 			}
 		}

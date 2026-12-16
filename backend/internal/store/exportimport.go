@@ -147,10 +147,11 @@ func (s *Store) Export(ctx context.Context, userID string, today civil.Date) (ex
 				ToAccountKey: accounts.of(sr.ToAccountID), Amount: sr.Amount, Fee: sr.Fee, FeeAccountKey: accounts.of(sr.FeeAccountID),
 				FeeCostAccountKey: accounts.of(sr.FeeCostAccountID), Description: sr.Description, CategoryKey: categories.of(sr.CategoryID),
 				MerchantKey: merchants.of(sr.MerchantID), Note: sr.Note, EveryN: sr.EveryN, Unit: sr.Unit, AnchorDate: sr.AnchorDate,
-				StartDate: sr.StartDate, EndDate: sr.EndDate, Active: sr.Active, AutoPost: sr.AutoPost, CreatedOn: sr.CreatedOn, PostsFrom: sr.PostsFrom})
+				StartDate: sr.StartDate, EndDate: sr.EndDate, WeekendShift: exportedShift(sr.WeekendShift), Active: sr.Active, AutoPost: sr.AutoPost,
+				CreatedOn: sr.CreatedOn, PostsFrom: sr.PostsFrom})
 		}
 
-		occs, err := queryAll(ctx, tx, scanOccurrence, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
+		occs, err := queryAll(ctx, tx, scanOccurrence, `SELECT `+occurrenceColumns+` FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
 		if err != nil {
 			return err
 		}
@@ -413,11 +414,11 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			}
 			set("s", sr.Key, NewID())
 			_, err := tx.ExecContext(ctx, `INSERT INTO series (id, user_id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id,
-				description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, posts_from)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23)`,
+				description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, posts_from, weekend_shift)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23, $24)`,
 				get("s", sr.Key), userID, sr.Kind, get("a", sr.AccountKey), opt("a", sr.ToAccountKey), sr.Amount, sr.Fee, opt("a", sr.FeeAccountKey), opt("a", sr.FeeCostAccountKey),
 				sr.Description, opt("c", sr.CategoryKey), opt("m", sr.MerchantKey), sr.Note, sr.EveryN, sr.Unit, sr.AnchorDate, sr.StartDate, sr.EndDate,
-				b2i(sr.Active), b2i(sr.AutoPost), sr.CreatedOn, now, sr.PostsFrom)
+				b2i(sr.Active), b2i(sr.AutoPost), sr.CreatedOn, now, sr.PostsFrom, shiftOrNone(sr.WeekendShift))
 			if err := wrap("series", i, err); err != nil {
 				return err
 			}
@@ -475,4 +476,12 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 		}
 		return nil
 	})
+}
+
+// exportedShift leaves a weekend shift of none out of the document.
+func exportedShift(v string) string {
+	if v == ShiftNone {
+		return ""
+	}
+	return v
 }

@@ -1415,12 +1415,13 @@ paths:
     get:
       tags: [recurring]
       summary: The due dates of a series in a range (default from a year ago to three months ahead)
+      description: The range is on `date`, the day each due date posts after the series' weekend shift.
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
       responses:
         "200":
-          description: Occurrences in date order
+          description: Occurrences in order of `date`
           content:
             application/json:
               schema:
@@ -1433,7 +1434,7 @@ paths:
     post:
       tags: [recurring]
       summary: Post by hand a due date that was never stored (for example one before the series existed)
-      description: A due date after today is refused with `due_date_in_future`; the server posts it when it comes.
+      description: "`due_date` is the nominal due date, as occurrences list it; the movement is dated on the day it shifts to (`date`). A due date that posts after today is refused with `due_date_in_future`; the server posts it when it comes."
       requestBody:
         required: true
         content:
@@ -2050,7 +2051,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Series" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000050, kind: transaction, account_id: 0193a8e2-7c00-7000-8000-000000000005, to_account_id: null, amount: -1199, fee: 0, fee_account_id: null, fee_cost_account_id: null, description: Telefono, category_id: 0193a8e2-7c00-7000-8000-000000000014, merchant_id: 0193a8e2-7c00-7000-8000-000000000022, note: "", every_n: 1, unit: month, anchor_date: "2026-01-05", start_date: "2026-01-05", end_date: null, active: true, auto_post: true, created_on: "2026-01-05", posts_from: null, created_at: "2026-01-05T08:00:00Z", updated_at: "2026-01-05T08:00:00Z", next_due: "2026-12-05", pending: [] }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000050, kind: transaction, account_id: 0193a8e2-7c00-7000-8000-000000000005, to_account_id: null, amount: -1199, fee: 0, fee_account_id: null, fee_cost_account_id: null, description: Telefono, category_id: 0193a8e2-7c00-7000-8000-000000000014, merchant_id: 0193a8e2-7c00-7000-8000-000000000022, note: "", every_n: 1, unit: month, anchor_date: "2026-01-05", start_date: "2026-01-05", end_date: null, weekend_shift: none, active: true, auto_post: true, created_on: "2026-01-05", posts_from: null, created_at: "2026-01-05T08:00:00Z", updated_at: "2026-01-05T08:00:00Z", next_due: "2026-12-05", pending: [] }
     Budget:
       description: A budget
       content:
@@ -2074,7 +2075,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Occurrence" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000060, series_id: 0193a8e2-7c00-7000-8000-000000000050, due_date: "2026-11-27", state: posted, transaction_id: 0193a8e2-7c00-7000-8000-000000000061, transfer_id: null }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000060, series_id: 0193a8e2-7c00-7000-8000-000000000050, due_date: "2026-11-27", date: "2026-11-27", state: posted, transaction_id: 0193a8e2-7c00-7000-8000-000000000061, transfer_id: null }
   schemas:
     Problem:
       type: object
@@ -2187,6 +2188,7 @@ components:
         - out_of_range: an amount beyond ±1000000000000 cents.
         - before_from: a report's to before its from.
         - before_start: a series' end_date before its start_date.
+        - not_with_day_unit: a weekend shift on a daily series.
         - range_too_long: a report over about 50 years, occurrences over
           about 10, a custom budget over five years.
         - exclusive_with_merchant_id: merchant and merchant_id both given.
@@ -2208,6 +2210,7 @@ components:
         - out_of_range
         - before_from
         - before_start
+        - not_with_day_unit
         - range_too_long
         - exclusive_with_merchant_id
         - not_allowed
@@ -2502,7 +2505,7 @@ components:
         external_id: { type: [string, "null"] }
     Series:
       type: object
-      required: [id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, posts_from, created_at, updated_at, next_due, pending]
+      required: [id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, weekend_shift, active, auto_post, created_on, posts_from, created_at, updated_at, next_due, pending]
       properties:
         id: { type: string }
         kind: { type: string, enum: [transaction, transfer] }
@@ -2521,13 +2524,14 @@ components:
         anchor_date: { type: string, format: date, description: "due dates are anchor + k × every_n units; months keep the anchor's day, clamped" }
         start_date: { type: string, format: date }
         end_date: { type: [string, "null"], format: date }
+        weekend_shift: { type: string, enum: [none, previous_friday, next_monday], description: "a due date on a Saturday or a Sunday posts on that day (none), on the Friday before or on the Monday after; start_date and end_date bound the nominal dates, so the shifted one may fall up to two days outside them. Not with unit day (not_with_day_unit)" }
         active: { type: boolean }
         auto_post: { type: boolean, description: "false leaves each due date pending until confirmed" }
         created_on: { type: string, format: date, description: "due dates before it are only posted by hand" }
         posts_from: { type: [string, "null"], format: date, description: "the day the series was last resumed or rescheduled: due dates before it are only posted by hand" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-        next_due: { type: [string, "null"], format: date }
+        next_due: { type: [string, "null"], format: date, description: "the day the next due date not stored yet posts on, after the weekend shift" }
         pending: { type: array, items: { $ref: "#/components/schemas/Occurrence" } }
     SeriesInput:
       type: object
@@ -2550,15 +2554,17 @@ components:
         anchor_date: { type: string, format: date }
         start_date: { type: string, format: date }
         end_date: { type: [string, "null"], format: date }
+        weekend_shift: { type: string, enum: [none, previous_friday, next_monday], description: "none by default" }
         active: { type: boolean }
         auto_post: { type: boolean }
     Occurrence:
       type: object
-      required: [id, series_id, due_date, state, transaction_id, transfer_id]
+      required: [id, series_id, due_date, date, state, transaction_id, transfer_id]
       properties:
         id: { type: [string, "null"], description: "null for computed dates (upcoming, none)" }
         series_id: { type: string }
-        due_date: { type: string, format: date }
+        due_date: { type: string, format: date, description: "the nominal due date, which identifies the occurrence whatever the weekend shift" }
+        date: { type: string, format: date, description: "the date of the movement a posted occurrence created; otherwise the day it posts under the series' current weekend shift" }
         state:
           type: string
           enum: [pending, posted, skipped, upcoming, none]
@@ -2847,6 +2853,7 @@ components:
               anchor_date: { type: string, format: date }
               start_date: { type: string, format: date }
               end_date: { type: [string, "null"], format: date }
+              weekend_shift: { type: string, enum: [none, previous_friday, next_monday], description: "left out for none, as in documents from before it existed" }
               active: { type: boolean }
               auto_post: { type: boolean }
               created_on: { type: string, format: date }

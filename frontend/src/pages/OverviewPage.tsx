@@ -282,7 +282,7 @@ function RecurringCard() {
   const categories = useCategories().data ?? []
   const rows = series
     .flatMap((s) => [
-      ...s.pending.map((o) => ({ s, date: o.due_date, pending: true })),
+      ...s.pending.map((o) => ({ s, date: o.date, pending: true })),
       ...(s.next_due ? [{ s, date: s.next_due, pending: !s.auto_post }] : []),
     ])
     .sort((a, b) => (a.date < b.date ? -1 : 1))

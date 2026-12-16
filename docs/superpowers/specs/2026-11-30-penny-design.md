@@ -312,6 +312,13 @@ can only point at its owner's account, category and merchant.
   a schedule (every N days, weeks, months or years from an anchor date;
   monthly series keep the anchor's day, clamped to the month's last day);
   start date, optional end date; active or paused; `auto_post` on or off.
+- **Weekend shift** (issue #231): a due date on a Saturday or a Sunday is
+  posted on that day (`none`, the default), on the Friday before or on the
+  Monday after; holidays are not considered. The occurrence keeps the
+  nominal date as its identity, and start and end bound nominal dates, so
+  a series ending on a Saturday still posts its last due date on the
+  Monday. Changing the shift is not a reschedule: what was handled stays
+  handled. Daily series have no shift.
 - Each due date is an **occurrence** with a state: `pending`, `posted`
   (linked to the transaction or transfer it created) or `skipped`. The
   pair (series, due date) is unique, so a date can never be posted twice.

@@ -146,7 +146,8 @@ func (n *Notifier) due(ctx context.Context, u store.PushUser, today civil.Date) 
 	}
 	for _, s := range series {
 		for _, o := range s.Pending {
-			if o.DueDate > today {
+			// Date is the day it posts, after a weekend shift (issue #231).
+			if o.Date > today {
 				continue
 			}
 			ref := s.ID + "|" + o.DueDate.String()
@@ -156,7 +157,7 @@ func (n *Notifier) due(ctx context.Context, u store.PushUser, today civil.Date) 
 					what = name[s.AccountID] + " → " + name[*s.ToAccountID]
 				}
 				body := name[s.AccountID]
-				if o.DueDate < today {
+				if o.Date < today {
 					body = t.overdue + " · " + body
 				}
 				return Message{Title: t.due(what), Body: body, URL: "/ricorrenze", Tag: KindDue + ":" + ref}

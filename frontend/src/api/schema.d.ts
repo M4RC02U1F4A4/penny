@@ -3123,7 +3123,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The due dates of a series in a range (default from a year ago to three months ahead) */
+        /**
+         * The due dates of a series in a range (default from a year ago to three months ahead)
+         * @description The range is on `date`, the day each due date posts after the series' weekend shift.
+         */
         get: {
             parameters: {
                 query?: {
@@ -3138,7 +3141,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Occurrences in date order */
+                /** @description Occurrences in order of `date` */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3157,7 +3160,7 @@ export interface paths {
         put?: never;
         /**
          * Post by hand a due date that was never stored (for example one before the series existed)
-         * @description A due date after today is refused with `due_date_in_future`; the server posts it when it comes.
+         * @description `due_date` is the nominal due date, as occurrences list it; the movement is dated on the day it shifts to (`date`). A due date that posts after today is refused with `due_date_in_future`; the server posts it when it comes.
          */
         post: {
             parameters: {
@@ -4053,6 +4056,7 @@ export interface components {
          *     - out_of_range: an amount beyond ±1000000000000 cents.
          *     - before_from: a report's to before its from.
          *     - before_start: a series' end_date before its start_date.
+         *     - not_with_day_unit: a weekend shift on a daily series.
          *     - range_too_long: a report over about 50 years, occurrences over
          *       about 10, a custom budget over five years.
          *     - exclusive_with_merchant_id: merchant and merchant_id both given.
@@ -4066,7 +4070,7 @@ export interface components {
          *     - one_share_only: an amount received given with more than one share.
          * @enum {string}
          */
-        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate" | "one_share_only";
+        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "not_with_day_unit" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate" | "one_share_only";
         User: {
             id: string;
             username: string;
@@ -4404,6 +4408,11 @@ export interface components {
             start_date: string;
             /** Format: date */
             end_date: string | null;
+            /**
+             * @description a due date on a Saturday or a Sunday posts on that day (none), on the Friday before or on the Monday after; start_date and end_date bound the nominal dates, so the shifted one may fall up to two days outside them. Not with unit day (not_with_day_unit)
+             * @enum {string}
+             */
+            weekend_shift: "none" | "previous_friday" | "next_monday";
             active: boolean;
             /** @description false leaves each due date pending until confirmed */
             auto_post: boolean;
@@ -4421,7 +4430,10 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description the day the next due date not stored yet posts on, after the weekend shift
+             */
             next_due: string | null;
             pending: components["schemas"]["Occurrence"][];
         };
@@ -4449,6 +4461,11 @@ export interface components {
             start_date?: string;
             /** Format: date */
             end_date?: string | null;
+            /**
+             * @description none by default
+             * @enum {string}
+             */
+            weekend_shift?: "none" | "previous_friday" | "next_monday";
             active?: boolean;
             auto_post?: boolean;
         };
@@ -4456,8 +4473,16 @@ export interface components {
             /** @description null for computed dates (upcoming, none) */
             id: string | null;
             series_id: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description the nominal due date, which identifies the occurrence whatever the weekend shift
+             */
             due_date: string;
+            /**
+             * Format: date
+             * @description the date of the movement a posted occurrence created; otherwise the day it posts under the series' current weekend shift
+             */
+            date: string;
             /**
              * @description upcoming: a due date from today on not stored yet; none: a due date before today, or before the series existed, never stored (only a person can post it)
              * @enum {string}
@@ -4793,6 +4818,11 @@ export interface components {
                 start_date: string;
                 /** Format: date */
                 end_date?: string | null;
+                /**
+                 * @description left out for none, as in documents from before it existed
+                 * @enum {string}
+                 */
+                weekend_shift?: "none" | "previous_friday" | "next_monday";
                 active?: boolean;
                 auto_post?: boolean;
                 /** Format: date */
@@ -5164,6 +5194,7 @@ export interface components {
                  *       "anchor_date": "2026-01-05",
                  *       "start_date": "2026-01-05",
                  *       "end_date": null,
+                 *       "weekend_shift": "none",
                  *       "active": true,
                  *       "auto_post": true,
                  *       "created_on": "2026-01-05",
@@ -5289,6 +5320,7 @@ export interface components {
                  *       "id": "0193a8e2-7c00-7000-8000-000000000060",
                  *       "series_id": "0193a8e2-7c00-7000-8000-000000000050",
                  *       "due_date": "2026-11-27",
+                 *       "date": "2026-11-27",
                  *       "state": "posted",
                  *       "transaction_id": "0193a8e2-7c00-7000-8000-000000000061",
                  *       "transfer_id": null

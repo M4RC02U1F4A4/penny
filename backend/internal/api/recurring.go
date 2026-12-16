@@ -30,6 +30,7 @@ type seriesBody struct {
 	AnchorDate       *civil.Date          `json:"anchor_date"`
 	StartDate        *civil.Date          `json:"start_date"`
 	EndDate          optional[civil.Date] `json:"end_date"`
+	WeekendShift     *string              `json:"weekend_shift"`
 	Active           *bool                `json:"active"`
 	AutoPost         *bool                `json:"auto_post"`
 }
@@ -39,7 +40,8 @@ func seriesInput(s store.Series) store.SeriesInput {
 		Kind: s.Kind, AccountID: s.AccountID, ToAccountID: s.ToAccountID, Amount: s.Amount, Fee: s.Fee,
 		FeeAccountID: s.FeeAccountID, FeeCostAccountID: s.FeeCostAccountID, Description: s.Description,
 		CategoryID: s.CategoryID, MerchantID: s.MerchantID, Note: s.Note, EveryN: s.EveryN, Unit: s.Unit,
-		AnchorDate: s.AnchorDate, StartDate: s.StartDate, EndDate: s.EndDate, Active: s.Active, AutoPost: s.AutoPost,
+		AnchorDate: s.AnchorDate, StartDate: s.StartDate, EndDate: s.EndDate, WeekendShift: s.WeekendShift,
+		Active: s.Active, AutoPost: s.AutoPost,
 	}
 }
 
@@ -53,6 +55,7 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	set(&in.Kind, b.Kind)
 	set(&in.AccountID, b.AccountID)
 	set(&in.Unit, b.Unit)
+	set(&in.WeekendShift, b.WeekendShift)
 	set(&in.Note, b.Note)
 	if b.Description != nil {
 		in.Description = strings.TrimSpace(*b.Description)
@@ -142,6 +145,13 @@ func (b seriesBody) apply(in store.SeriesInput, create bool) (store.SeriesInput,
 	if !schedule.ValidUnit(in.Unit) {
 		fs = append(fs, field("unit", "invalid"))
 	}
+	// Daily series cannot move off the weekend: Saturday, Sunday and Monday
+	// would post on the same day (issue #231).
+	if !schedule.ValidWeekendShift(in.WeekendShift) {
+		fs = append(fs, field("weekend_shift", "invalid"))
+	} else if in.Unit == schedule.Day && in.WeekendShift != schedule.ShiftNone {
+		fs = append(fs, field("weekend_shift", "not_with_day_unit"))
+	}
 	if in.EndDate != nil && *in.EndDate < in.StartDate {
 		fs = append(fs, field("end_date", "before_start"))
 	}
@@ -170,7 +180,7 @@ func (a *api) createSeries(w http.ResponseWriter, r *http.Request, c *Caller) er
 	if err := decode(r, &b); err != nil {
 		return err
 	}
-	in, err := b.apply(store.SeriesInput{EveryN: 1, Unit: schedule.Month, Active: true, AutoPost: true}, true)
+	in, err := b.apply(store.SeriesInput{EveryN: 1, Unit: schedule.Month, WeekendShift: schedule.ShiftNone, Active: true, AutoPost: true}, true)
 	if err != nil {
 		return err
 	}

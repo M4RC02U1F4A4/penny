@@ -29,6 +29,13 @@ const (
 	OccurrenceNone     = "none"
 )
 
+// Weekend shifts of a series (issue #231).
+const (
+	ShiftNone           = schedule.ShiftNone
+	ShiftPreviousFriday = schedule.ShiftPreviousFriday
+	ShiftNextMonday     = schedule.ShiftNextMonday
+)
+
 // Series is a recurring transaction or transfer.
 type Series struct {
 	ID               string      `json:"id"`
@@ -48,9 +55,11 @@ type Series struct {
 	AnchorDate       civil.Date  `json:"anchor_date"`
 	StartDate        civil.Date  `json:"start_date"`
 	EndDate          *civil.Date `json:"end_date"`
-	Active           bool        `json:"active"`
-	AutoPost         bool        `json:"auto_post"`
-	CreatedOn        civil.Date  `json:"created_on"`
+	// WeekendShift moves a due date off Saturday and Sunday (issue #231).
+	WeekendShift string     `json:"weekend_shift"`
+	Active       bool       `json:"active"`
+	AutoPost     bool       `json:"auto_post"`
+	CreatedOn    civil.Date `json:"created_on"`
 	// PostsFrom is the day the series was last resumed or rescheduled:
 	// due dates before it, like those before CreatedOn, are posted only by
 	// hand (issue #22).
@@ -64,7 +73,7 @@ type Series struct {
 
 // Schedule returns the series' schedule.
 func (s Series) Schedule() schedule.Schedule {
-	return schedule.Schedule{EveryN: s.EveryN, Unit: s.Unit, Anchor: s.AnchorDate, Start: s.StartDate, End: s.EndDate}
+	return schedule.Schedule{EveryN: s.EveryN, Unit: s.Unit, Anchor: s.AnchorDate, Start: s.StartDate, End: s.EndDate, WeekendShift: s.WeekendShift}
 }
 
 // SeriesInput is a whole series. MerchantName finds or creates a merchant.
@@ -86,19 +95,31 @@ type SeriesInput struct {
 	AnchorDate       civil.Date
 	StartDate        civil.Date
 	EndDate          *civil.Date
+	WeekendShift     string
 	Active           bool
 	AutoPost         bool
 }
 
-// Occurrence is one due date of a series.
+// Occurrence is one due date of a series. DueDate is the nominal date,
+// which identifies it; Date is the date of the movement it posted, or else
+// the day it posts under the series' current weekend shift (issue #231).
 type Occurrence struct {
 	ID            *string    `json:"id"`
 	SeriesID      string     `json:"series_id"`
 	DueDate       civil.Date `json:"due_date"`
+	Date          civil.Date `json:"date"`
 	State         string     `json:"state"`
 	TransactionID *string    `json:"transaction_id"`
 	TransferID    *string    `json:"transfer_id"`
+	// postedOn is the date of the movement a posted occurrence created.
+	postedOn *civil.Date
 }
+
+// occurrenceColumns are what scanOccurrence reads, the date of the posted
+// movement last.
+const occurrenceColumns = `id, series_id, due_date, state, transaction_id, transfer_id,
+	COALESCE((SELECT t.date FROM transactions t WHERE t.id = occurrences.transaction_id),
+		(SELECT f.date FROM transfers f WHERE f.id = occurrences.transfer_id))`
 
 // Override changes what a confirmed or hand-posted occurrence records.
 type Override struct {
@@ -109,14 +130,14 @@ type Override struct {
 
 const seriesColumns = `id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id,
 	merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at,
-	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id), posts_from`
+	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id), posts_from, weekend_shift`
 
 func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	var s Series
 	var to, feeAcc, feeCost, cat, mer, end, last, postsFrom sql.NullString
 	var active, auto int
 	err := row.Scan(&s.ID, &s.Kind, &s.AccountID, &to, &s.Amount, &s.Fee, &feeAcc, &feeCost, &s.Description, &cat,
-		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last, &postsFrom)
+		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last, &postsFrom, &s.WeekendShift)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Series{}, ErrNotFound
 	}
@@ -149,16 +170,37 @@ func getSeries(ctx context.Context, q querier, userID, id string) (Series, error
 	return scanSeries(q.QueryRowContext(ctx, `SELECT `+seriesColumns+` FROM series WHERE id = $1 AND user_id = $2`, id, userID))
 }
 
-// decorate fills NextDue and Pending.
+// dated fills the day of an occurrence: the date of the movement it
+// posted, otherwise the day it posts under the series' current rule.
+func (s Series) dated(o Occurrence) Occurrence {
+	if o.postedOn != nil {
+		o.Date = *o.postedOn
+	} else {
+		o.Date = s.Schedule().Shifted(o.DueDate)
+	}
+	return o
+}
+
+// decorate fills NextDue and Pending. NextDue is the day the next due date
+// not stored yet posts on: a shifted date may come before the nominal date
+// of the last stored one, so the walk starts two days earlier and skips
+// what is stored.
 func decorate(ctx context.Context, q querier, userID string, s *Series, today civil.Date) error {
 	if s.Active {
+		sch := s.Schedule()
 		after := today.AddDays(-1)
-		if s.lastStored != nil && *s.lastStored > after {
-			after = *s.lastStored
+		if s.lastStored != nil {
+			after = max(after, s.lastStored.AddDays(-3))
 		}
-		s.NextDue = schedule.Next(s.Schedule(), after)
+		next := schedule.NextDue(sch, after)
+		for next != nil && s.lastStored != nil && next.Nominal <= *s.lastStored {
+			next = schedule.NextDue(sch, next.Date)
+		}
+		if next != nil {
+			s.NextDue = &next.Date
+		}
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
+	rows, err := q.QueryContext(ctx, `SELECT `+occurrenceColumns+` FROM occurrences
 		WHERE user_id = $1 AND series_id = $2 AND state = $3 ORDER BY due_date`, userID, s.ID, OccurrencePending)
 	if err != nil {
 		return err
@@ -169,7 +211,7 @@ func decorate(ctx context.Context, q querier, userID string, s *Series, today ci
 		if err != nil {
 			return err
 		}
-		s.Pending = append(s.Pending, o)
+		s.Pending = append(s.Pending, s.dated(o))
 	}
 	return rows.Err()
 }
@@ -177,8 +219,8 @@ func decorate(ctx context.Context, q querier, userID string, s *Series, today ci
 func scanOccurrence(row interface{ Scan(...any) error }) (Occurrence, error) {
 	var o Occurrence
 	var id string
-	var tr, tf sql.NullString
-	err := row.Scan(&id, &o.SeriesID, &o.DueDate, &o.State, &tr, &tf)
+	var tr, tf, postedOn sql.NullString
+	err := row.Scan(&id, &o.SeriesID, &o.DueDate, &o.State, &tr, &tf, &postedOn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Occurrence{}, ErrNotFound
 	}
@@ -187,6 +229,13 @@ func scanOccurrence(row interface{ Scan(...any) error }) (Occurrence, error) {
 	}
 	o.ID = &id
 	o.TransactionID, o.TransferID = strPtr(tr), strPtr(tf)
+	if postedOn.Valid {
+		d, err := civil.Parse(postedOn.String)
+		if err != nil {
+			return Occurrence{}, err
+		}
+		o.postedOn = &d
+	}
 	return o, nil
 }
 
@@ -240,11 +289,11 @@ func (s *Store) CreateSeries(ctx context.Context, userID string, in SeriesInput,
 		}
 		now := s.stamp()
 		_, err := tx.ExecContext(ctx, `INSERT INTO series (id, user_id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id,
-			description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22)`,
+			description, category_id, merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at, weekend_shift)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $22, $23)`,
 			id, userID, in.Kind, in.AccountID, in.ToAccountID, in.Amount, in.Fee, in.FeeAccountID, in.FeeCostAccountID,
 			in.Description, in.CategoryID, in.MerchantID, in.Note, in.EveryN, in.Unit, in.AnchorDate, in.StartDate, in.EndDate,
-			b2i(in.Active), b2i(in.AutoPost), today, now)
+			b2i(in.Active), b2i(in.AutoPost), today, now, shiftOrNone(in.WeekendShift))
 		if err != nil {
 			return err
 		}
@@ -309,16 +358,21 @@ func (s *Store) UpdateSeries(ctx context.Context, userID, id string, merge func(
 		}
 		// Resuming or rescheduling changes only what comes next: the due
 		// dates between the last one handled and today are not posted
-		// (design, "Recurring series").
+		// (design, "Recurring series"). A new weekend shift is neither:
+		// occurrences are identified by their nominal date, so one already
+		// handled stays handled, and one not handled yet posts on its new
+		// day (issue #231).
 		postsFrom := cur.PostsFrom
 		if (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
 			postsFrom = &today
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE series SET kind = $1, account_id = $2, to_account_id = $3, amount = $4, fee = $5, fee_account_id = $6,
 			fee_cost_account_id = $7, description = $8, category_id = $9, merchant_id = $10, note = $11, every_n = $12, unit = $13,
-			anchor_date = $14, start_date = $15, end_date = $16, active = $17, auto_post = $18, updated_at = $19, posts_from = $20 WHERE id = $21 AND user_id = $22`,
+			anchor_date = $14, start_date = $15, end_date = $16, active = $17, auto_post = $18, updated_at = $19, posts_from = $20,
+			weekend_shift = $23 WHERE id = $21 AND user_id = $22`,
 			in.Kind, in.AccountID, in.ToAccountID, in.Amount, in.Fee, in.FeeAccountID, in.FeeCostAccountID, in.Description, in.CategoryID,
-			in.MerchantID, in.Note, in.EveryN, in.Unit, in.AnchorDate, in.StartDate, in.EndDate, b2i(in.Active), b2i(in.AutoPost), s.stamp(), postsFrom, id, userID)
+			in.MerchantID, in.Note, in.EveryN, in.Unit, in.AnchorDate, in.StartDate, in.EndDate, b2i(in.Active), b2i(in.AutoPost), s.stamp(), postsFrom, id, userID,
+			shiftOrNone(in.WeekendShift))
 		if err != nil {
 			return err
 		}
@@ -374,13 +428,14 @@ func (s *Store) post(ctx context.Context, tx *sql.Tx, userID string, sr Series, 
 	return &id, nil, err
 }
 
-// occur stores the occurrence of a due date: posted with its transaction or
-// transfer, or pending. The unique (series, due date) decides who stores it:
-// a date already there is left alone and reported as not stored.
-func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series, due civil.Date, postIt bool, o Override) (bool, error) {
+// occur stores the occurrence of a due date: posted on its shifted date with
+// its transaction or transfer, or pending. The unique (series, nominal due
+// date) decides who stores it: a date already there, whatever day it was
+// posted on, is left alone and reported as not stored.
+func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series, due schedule.Due, postIt bool, o Override) (bool, error) {
 	id := NewID()
 	res, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state) VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (series_id, due_date) DO NOTHING`, id, userID, sr.ID, due, OccurrencePending)
+		ON CONFLICT (series_id, due_date) DO NOTHING`, id, userID, sr.ID, due.Nominal, OccurrencePending)
 	if err != nil {
 		return false, err
 	}
@@ -390,7 +445,7 @@ func (s *Store) occur(ctx context.Context, tx *sql.Tx, userID string, sr Series,
 	if !postIt {
 		return true, nil
 	}
-	txID, trID, err := s.post(ctx, tx, userID, sr, o, due)
+	txID, trID, err := s.post(ctx, tx, userID, sr, o, due.Date)
 	if err != nil {
 		return false, err
 	}
@@ -409,25 +464,26 @@ func markPosted(ctx context.Context, tx *sql.Tx, id string, txID, trID *string) 
 // It also bounds the work of one run whatever a series says.
 const maxCatchUpDays = 400
 
-// runSeries stores the due dates of one series from the later of its start,
-// its creation, its last resume or reschedule and the day after its last
-// stored date, up to today.
+// runSeries stores the due dates of one series that post from the later of
+// its creation and its last resume or reschedule up to today, and whose
+// nominal date is after its last stored one (the schedule bounds nominal
+// dates by start and end itself).
 func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, today civil.Date) (posted, pending int, err error) {
 	sr, err := getSeries(ctx, tx, userID, id)
 	if err != nil || !sr.Active {
 		return 0, 0, err
 	}
-	from := max(sr.StartDate, sr.CreatedOn, today.AddDays(-maxCatchUpDays))
+	from := max(sr.CreatedOn, today.AddDays(-maxCatchUpDays))
 	if sr.PostsFrom != nil {
 		from = max(from, *sr.PostsFrom)
 	}
-	if sr.lastStored != nil {
-		from = max(from, sr.lastStored.AddDays(1))
-	}
-	for _, due := range schedule.DueDates(sr.Schedule(), from, today) {
+	for _, due := range schedule.Dues(sr.Schedule(), from, today) {
+		if sr.lastStored != nil && due.Nominal <= *sr.lastStored {
+			continue
+		}
 		stored, err := s.occur(ctx, tx, userID, sr, due, sr.AutoPost, Override{})
 		if err != nil {
-			return posted, pending, fmt.Errorf("series %s on %s: %w", sr.ID, due, err)
+			return posted, pending, fmt.Errorf("series %s on %s: %w", sr.ID, due.Nominal, err)
 		}
 		switch {
 		case stored && sr.AutoPost:
@@ -465,9 +521,11 @@ func (s *Store) RunDue(ctx context.Context, today civil.Date) (posted, pending i
 	return posted, pending, errs
 }
 
-// ListOccurrences returns the due dates of a series within [from, to]: the
-// stored ones as they are, the others computed (upcoming from today on,
-// none before today or before the series existed).
+// ListOccurrences returns the due dates of a series that post within
+// [from, to]: the stored ones as they are, the others computed (upcoming
+// from today on, none before today or before the series existed). A stored
+// date is found by its nominal date, which may lie up to two days outside
+// the range.
 func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, from, to, today civil.Date) ([]Occurrence, error) {
 	out := []Occurrence{}
 	err := s.read(ctx, func(tx *sql.Tx) error {
@@ -475,32 +533,36 @@ func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, fr
 		if err != nil {
 			return err
 		}
-		list, err := queryAll(ctx, tx, scanOccurrence, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
-			WHERE user_id = $1 AND series_id = $2 AND due_date >= $3 AND due_date <= $4`, userID, seriesID, from, to)
+		sch := sr.Schedule()
+		list, err := queryAll(ctx, tx, scanOccurrence, `SELECT `+occurrenceColumns+` FROM occurrences
+			WHERE user_id = $1 AND series_id = $2 AND due_date >= $3 AND due_date <= $4`, userID, seriesID, from.AddDays(-2), to.AddDays(2))
 		if err != nil {
 			return err
 		}
 		stored := map[civil.Date]Occurrence{}
 		for _, o := range list {
-			stored[o.DueDate] = o
+			stored[o.DueDate] = sr.dated(o)
 		}
-		for _, due := range schedule.DueDates(sr.Schedule(), from, to) {
-			if o, ok := stored[due]; ok {
+		for _, due := range schedule.Dues(sch, from, to) {
+			if o, ok := stored[due.Nominal]; ok {
 				out = append(out, o)
-				delete(stored, due)
+				delete(stored, due.Nominal)
 				continue
 			}
 			state := OccurrenceUpcoming
 			// Before creation, before the last resume or reschedule (issue #22)
 			// or simply past without being stored: never posted by itself.
-			if due < sr.CreatedOn || due < today {
+			if due.Date < sr.CreatedOn || due.Date < today {
 				state = OccurrenceNone
 			}
-			out = append(out, Occurrence{SeriesID: seriesID, DueDate: due, State: state})
+			out = append(out, Occurrence{SeriesID: seriesID, DueDate: due.Nominal, Date: due.Date, State: state})
 		}
-		// Stored dates the schedule no longer has (it was edited) stay listed.
+		// Stored dates the schedule no longer has (it was edited) stay
+		// listed; the ones it has were listed above if they post in range.
 		for _, o := range stored {
-			out = append(out, o)
+			if !schedule.IsDue(sch, o.DueDate) && o.Date >= from && o.Date <= to {
+				out = append(out, o)
+			}
 		}
 		sortOccurrences(out)
 		return nil
@@ -510,7 +572,7 @@ func (s *Store) ListOccurrences(ctx context.Context, userID, seriesID string, fr
 
 func sortOccurrences(os []Occurrence) {
 	for i := 1; i < len(os); i++ {
-		for j := i; j > 0 && os[j].DueDate < os[j-1].DueDate; j-- {
+		for j := i; j > 0 && os[j].Date < os[j-1].Date; j-- {
 			os[j], os[j-1] = os[j-1], os[j]
 		}
 	}
@@ -521,9 +583,10 @@ func errHandled() error {
 }
 
 // PostByHand posts a due date of the series that was never stored (one
-// from before the series existed, or a missed one). A date after today is
-// refused: the run starts after the last stored date, so a future one would
-// make it skip the dates before it.
+// from before the series existed, or a missed one), given by its nominal
+// date, on the day it shifts to. One that posts after today is refused: the
+// run starts after the last stored date, so a future one would make it skip
+// the dates before it.
 func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civil.Date, o Override, today civil.Date) (Occurrence, error) {
 	var out Occurrence
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -531,28 +594,31 @@ func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civ
 		if err != nil {
 			return err
 		}
-		if !schedule.IsDue(sr.Schedule(), due) {
+		sch := sr.Schedule()
+		if !schedule.IsDue(sch, due) {
 			return invalid("due_date", "not_a_due_date", "the series is not due on this date")
 		}
-		if due > today {
+		d := schedule.Due{Nominal: due, Date: sch.Shifted(due)}
+		if d.Date > today {
 			return invalid("due_date", "due_date_in_future", "a due date after today is posted by the server when it comes")
 		}
-		stored, err := s.occur(ctx, tx, userID, sr, due, true, o)
+		stored, err := s.occur(ctx, tx, userID, sr, d, true, o)
 		if err != nil {
 			return err
 		}
 		if !stored {
 			return errHandled()
 		}
-		out, err = scanOccurrence(tx.QueryRowContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
+		out, err = scanOccurrence(tx.QueryRowContext(ctx, `SELECT `+occurrenceColumns+` FROM occurrences
 			WHERE user_id = $1 AND series_id = $2 AND due_date = $3`, userID, seriesID, due))
+		out = sr.dated(out)
 		return err
 	})
 	return out, err
 }
 
 func getOccurrence(ctx context.Context, q querier, userID, id string) (Occurrence, error) {
-	return scanOccurrence(q.QueryRowContext(ctx, `SELECT id, series_id, due_date, state, transaction_id, transfer_id FROM occurrences
+	return scanOccurrence(q.QueryRowContext(ctx, `SELECT `+occurrenceColumns+` FROM occurrences
 		WHERE id = $1 AND user_id = $2`, id, userID))
 }
 
@@ -572,7 +638,7 @@ func (s *Store) ConfirmOccurrence(ctx context.Context, userID, id string, o Over
 		if err != nil {
 			return err
 		}
-		txID, trID, err := s.post(ctx, tx, userID, sr, o, cur.DueDate)
+		txID, trID, err := s.post(ctx, tx, userID, sr, o, sr.Schedule().Shifted(cur.DueDate))
 		if err != nil {
 			return err
 		}
@@ -580,6 +646,7 @@ func (s *Store) ConfirmOccurrence(ctx context.Context, userID, id string, o Over
 			return err
 		}
 		out, err = getOccurrence(ctx, tx, userID, id)
+		out = sr.dated(out)
 		return err
 	})
 	return out, err
@@ -599,8 +666,21 @@ func (s *Store) SkipOccurrence(ctx context.Context, userID, id string) (Occurren
 		if _, err := tx.ExecContext(ctx, `UPDATE occurrences SET state = $1 WHERE id = $2`, OccurrenceSkipped, id); err != nil {
 			return err
 		}
+		sr, err := getSeries(ctx, tx, userID, cur.SeriesID)
+		if err != nil {
+			return err
+		}
 		out, err = getOccurrence(ctx, tx, userID, id)
+		out = sr.dated(out)
 		return err
 	})
 	return out, err
+}
+
+// shiftOrNone stores an unset weekend shift as none.
+func shiftOrNone(v string) string {
+	if v == "" {
+		return ShiftNone
+	}
+	return v
 }

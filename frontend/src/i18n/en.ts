@@ -45,6 +45,8 @@ export const en: Dict = {
     onDayOfMonth: (d: number) => `on day ${d}`,
     onDate: (d: number, month: string) => `on ${d} ${month}`,
     join: (every: string, day: string) => `${every}, ${day}`,
+    // A due date on a weekend moved (issue #231), after the day.
+    weekend: { previous_friday: 'on weekends, the Friday before', next_monday: 'on weekends, the Monday after' } as Record<string, string>,
   },
   // The categories the server creates, shown by their system_key whatever
   // name they were stored with.
@@ -592,6 +594,8 @@ export const en: Dict = {
     kindTransfer: 'Transfer',
     expectedAmount: 'Expected amount',
     repeat: 'Repeats',
+    weekendShift: 'If it falls on a weekend',
+    weekendOptions: { none: 'Don’t move', previous_friday: 'Friday before', next_monday: 'Monday after' } as Record<string, string>,
     units: { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'], year: ['year', 'years'] } as Record<string, [string, string]>,
     start: 'Start',
     end: 'End',
@@ -1017,5 +1021,6 @@ export const en: Dict = {
     due_date_in_future: 'Not due yet',
     limit_reached: 'Limit reached',
     range_too_long: 'Range too long',
+    not_with_day_unit: 'Not for daily series',
   } as Record<string, string>,
 }

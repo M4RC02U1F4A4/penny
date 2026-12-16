@@ -57,7 +57,8 @@ function scheduleLine(s: Series, accounts: Account[]): ReactNode {
 
 function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; accounts: Account[]; categories: Category[] }) {
   const [amount, setAmount] = useState(formatCents(s.amount, { currency: true }))
-  const [date, setDate] = useState(o.due_date)
+  // The day it posts, after the weekend shift (issue #231).
+  const [date, setDate] = useState(o.date)
   const [error, setError] = useState<string | null>(null)
   const confirm = useWrite(async () => {
     const cents = parseEuro(amount)
@@ -72,7 +73,7 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
       <div className="rc-main">
         <b>{seriesTitle(s, accounts)}</b>
         <small>
-          {formatShortDay(o.due_date)} · {ui.recurring.expected} <span className="num">{formatCents(s.amount)}</span>
+          {formatShortDay(o.date)} · {ui.recurring.expected} <span className="num">{formatCents(s.amount)}</span>
         </small>
         {error && <small className="down">{error}</small>}
       </div>
@@ -91,7 +92,8 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
 
 function PastList({ s }: { s: Series }) {
   const now = today()
-  const occ = (useOccurrences(s.id).data ?? []).filter((o) => o.due_date <= now)
+  // Listed by the day each posts; posted by hand by its nominal due_date.
+  const occ = (useOccurrences(s.id).data ?? []).filter((o) => o.date <= now)
   const post_ = useWrite((due: string) => post(`/recurring/${s.id}/occurrences`, { due_date: due }))
   if (occ.length === 0) return null
   return (
@@ -101,7 +103,7 @@ function PastList({ s }: { s: Series }) {
         {occ.slice(-6).map((o) => (
           <div className="rc-past-row" key={o.due_date}>
             {o.state === 'posted' ? <Check className="up" /> : <History className="faint" />}
-            <span>{formatShortDay(o.due_date)}</span>
+            <span>{formatShortDay(o.date)}</span>
             {o.state === 'none' && <small className="faint">{ui.recurring.beforeCreation}</small>}
             <span className="rc-past-end">
               {o.state === 'none' && (
@@ -145,6 +147,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
   const merchantText = merchant ?? merchants.find((m) => m.id === s?.merchant_id)?.name ?? ''
   const [everyN, setEveryN] = useState(String(s?.every_n ?? 1))
   const [unit, setUnit] = useState(s?.unit ?? 'month')
+  const [shift, setShift] = useState<Series['weekend_shift']>(s?.weekend_shift ?? 'none')
   const [start, setStart] = useState(s?.start_date ?? today())
   const [end, setEnd] = useState(s?.end_date ?? '')
   const [active, setActive] = useState(s?.active ?? true)
@@ -164,6 +167,8 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
     const common = {
       kind, account_id: account, every_n: Number(everyN) || 0, unit, start_date: start,
       end_date: end || null, active, auto_post: autoPost,
+      // Daily series do not move off the weekend (issue #231).
+      weekend_shift: unit === 'day' ? 'none' : shift,
       ...(s && s.start_date !== start ? { anchor_date: start } : {}),
     }
     const body =
@@ -186,7 +191,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
     return text && <span className="field-error">{text}</span>
   }
   const general = formErrorText(error, [
-    'account_id', 'amount', 'every_n', 'unit', 'start_date', 'anchor_date', 'end_date',
+    'account_id', 'amount', 'every_n', 'unit', 'weekend_shift', 'start_date', 'anchor_date', 'end_date',
     ...(kind === 'transfer' ? ['to_account_id', 'fee'] : ['category_id', 'description', 'merchant']),
   ])
   const n = Number(everyN) || 1
@@ -312,6 +317,19 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
           </div>
           {slot('every_n', 'unit')}
         </div>
+        {unit !== 'day' && (
+          <div className="field">
+            <label htmlFor="s-shift">{ui.recurring.weekendShift}</label>
+            <select id="s-shift" className="input" value={shift} onChange={(e) => setShift(e.target.value as Series['weekend_shift'])}>
+              {(['none', 'previous_friday', 'next_monday'] as const).map((v) => (
+                <option key={v} value={v}>
+                  {ui.recurring.weekendOptions[v]}
+                </option>
+              ))}
+            </select>
+            {slot('weekend_shift')}
+          </div>
+        )}
         <div className="row2">
           <div className="field">
             <label htmlFor="s-start">{ui.recurring.start}</label>
@@ -356,7 +374,7 @@ export function RecurringPage() {
     setOpenId(s?.id ?? null)
     panel.open(<SeriesPanel key={s?.id ?? 'new'} id={s?.id ?? null} onClose={() => { setOpenId(null); panel.close() }} />)
   }
-  const pending = series.flatMap((s) => s.pending.map((o) => ({ o, s }))).sort((a, b) => (a.o.due_date < b.o.due_date ? -1 : 1))
+  const pending = series.flatMap((s) => s.pending.map((o) => ({ o, s }))).sort((a, b) => (a.o.date < b.o.date ? -1 : 1))
   const sorted = [...series].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1
     return (a.next_due ?? '9999') < (b.next_due ?? '9999') ? -1 : 1

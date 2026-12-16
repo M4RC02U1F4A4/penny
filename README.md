@@ -27,7 +27,8 @@ can do it too.
   refunds lower the expense they refund.
 - **Analysis**: look at a period by day, merchant, weekday and size, or
   compare it with another period and the 6-month average.
-- **Recurring payments** that post themselves on their due date.
+- **Recurring payments** that post themselves on their due date, or on
+  the Friday before or the Monday after when it falls on a weekend.
 - **Budgets** per category or per event, with carry-over.
 - **Reports**: income and expenses by category, a cash flow diagram, net
   worth over time, investment return per year.

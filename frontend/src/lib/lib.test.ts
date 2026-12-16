@@ -79,6 +79,16 @@ describe('schedules', () => {
     expect(describeSchedule({ every_n: 2, unit: 'week', anchor_date: '2026-11-30' })).toBe('ogni 2 settimane, di lunedì')
     expect(describeSchedule({ every_n: 3, unit: 'day', anchor_date: '2026-11-30' })).toBe('ogni 3 giorni')
   })
+  it('says where a weekend due date moves', () => {
+    expect(describeSchedule({ every_n: 1, unit: 'month', anchor_date: '2027-01-02', weekend_shift: 'next_monday' })).toBe(
+      'ogni mese, il giorno 2, nel fine settimana il lunedì dopo',
+    )
+    expect(describeSchedule({ every_n: 1, unit: 'week', anchor_date: '2027-01-02', weekend_shift: 'previous_friday' })).toBe(
+      'ogni settimana, di sabato, nel fine settimana il venerdì prima',
+    )
+    expect(describeSchedule({ every_n: 1, unit: 'month', anchor_date: '2027-01-02', weekend_shift: 'none' })).toBe('ogni mese, il giorno 2')
+    expect(describeSchedule({ every_n: 1, unit: 'day', anchor_date: '2027-01-02', weekend_shift: 'next_monday' })).toBe('ogni giorno')
+  })
   it('gives a daily series no day of the period', () => {
     expect(scheduleDay({ unit: 'day', anchor_date: '2026-11-30' })).toBeNull()
     expect(scheduleDay({ unit: 'month', anchor_date: '2026-11-30' })).toBe('il giorno 30')
