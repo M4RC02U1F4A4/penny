@@ -36,6 +36,18 @@ func TestFirstUserIsAdmin(t *testing.T) {
 	}
 }
 
+// Issue #232: the configuration says which version runs, the one /healthz
+// gives, to anyone (the sign-in page shows the app before any account).
+func TestAuthConfigGivesTheVersion(t *testing.T) {
+	ts := newTestServer(t)
+	ts.api.version = "1.2.3"
+	var out struct{ Version string }
+	ts.browser().must(http.MethodGet, "/auth/config", nil, http.StatusOK, &out)
+	if out.Version != "1.2.3" {
+		t.Fatalf("version %q", out.Version)
+	}
+}
+
 func TestRegisterClosed(t *testing.T) {
 	ts := newTestServer(t)
 	ts.register("alice")

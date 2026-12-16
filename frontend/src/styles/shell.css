@@ -24,6 +24,8 @@
 .brand { display: flex; align-items: center; gap: 9px; padding: 2px 10px 12px; }
 .brand b { font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.03em; color: var(--side-p); }
 .logo { width: 28px; height: 28px; display: block; flex: none; }
+/* The running version, a label like the sidebar counters (issue #232). */
+.brand .ver { margin-left: auto; padding: 4px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; line-height: 1; color: var(--side-s); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .sidebar .logo { width: 24px; height: 24px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 10px; border-radius: 10px; color: var(--s); font-weight: 600; font-size: 13px; }

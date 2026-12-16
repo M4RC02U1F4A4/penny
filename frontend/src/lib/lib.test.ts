@@ -70,6 +70,16 @@ describe('csv', () => {
 })
 
 import { describeSchedule, scheduleDay } from './schedule'
+import { shownVersion } from './version'
+
+describe('version label', () => {
+  it('shows a released version and hides the rest', () => {
+    expect(shownVersion('0.88.0')).toBe('v0.88.0')
+    expect(shownVersion('dev')).toBeNull()
+    expect(shownVersion('')).toBeNull()
+    expect(shownVersion(undefined)).toBeNull()
+  })
+})
 
 describe('schedules', () => {
   it('reads like the drawing', () => {

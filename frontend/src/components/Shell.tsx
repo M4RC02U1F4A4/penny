@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { ArrowLeftRight, ChartPie, ChevronLeft, Ellipsis, Eye, EyeOff, HandCoins, LayoutDashboard, LogOut, Plus, Repeat, Search, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ActionSheet, useLogout, useSwipeDown } from './PhoneNav'
 import { usePhone } from '../lib/usePhone'
-import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useOwed, useReviewCount } from '../api/queries'
+import { useAccounts, useBudgetReport, useCategories, useMe, useMerchants, useOwed, useReviewCount, useVersion } from '../api/queries'
 import type { Account } from '../api/types'
 import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
@@ -53,6 +53,7 @@ function Group({ label, accounts }: { label: string; accounts: Account[] }) {
 export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
   const me = useMe().data
   const logout = useLogout()
+  const version = useVersion()
   const accountsQ = useAccounts()
   const accounts = accountsQ.data ?? []
   const review = useReviewCount().data ?? 0
@@ -78,6 +79,7 @@ export function Sidebar({ onNewAccount }: { onNewAccount?: () => void }) {
       <div className="brand">
         <img className="logo" src="/logo.png" alt="" />
         <b>{ui.app}</b>
+        {version && <span className="ver num">{version}</span>}
       </div>
       <nav className="nav">
         {/* The order of the D3 sidebar (issue #171); the counts are pills. */}

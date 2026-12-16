@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, ChartPie, ChevronRight, HandCoins, LayoutDashboard, Menu, Plus, Repeat, SlidersHorizontal, Store, Tag, Target, TrendingUp, X } from 'lucide-react'
 import { ApiError, post } from '../api/client'
-import { useAccounts, useCategories, useMe, useMerchants, useOwed, useReviewCount } from '../api/queries'
+import { useAccounts, useCategories, useMe, useMerchants, useOwed, useReviewCount, useVersion } from '../api/queries'
 import type { Account } from '../api/types'
 import { ui } from '../i18n'
 import { formatCents } from '../lib/money'
@@ -118,6 +118,7 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
   const me = useMe().data
   const logout = useLogout()
   const changes = useLast30Days()
+  const version = useVersion()
   const swipe = useSwipeDown(onClose)
   const go = (to: string) => {
     navigate(to)
@@ -188,6 +189,13 @@ function MoreSheet({ onClose, onNewAccount }: { onClose: () => void; onNewAccoun
             </div>
           )}
         </div>
+        {version && (
+          <div className="sheet-version">
+            <img className="logo" src="/logo.png" alt="" />
+            <span>{ui.app}</span>
+            <span className="ver num">{version}</span>
+          </div>
+        )}
       </div>
     </div>
   )

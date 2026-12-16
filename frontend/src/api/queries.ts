@@ -6,6 +6,7 @@ import { systemCategoryName } from '../i18n'
 import { setTimeZone } from '../lib/dates'
 import { showError } from '../lib/notice'
 import { makeUserTracker } from '../lib/session'
+import { shownVersion } from '../lib/version'
 import { del, get, patch, post, qs } from './client'
 import type {
   Account,
@@ -88,11 +89,14 @@ export const useAuthConfig = () =>
   useQuery({
     queryKey: ['auth-config'],
     queryFn: () =>
-      get<{ registration: 'first_user' | 'open' | 'closed'; time_zone?: string }>('/auth/config').then((c) => {
+      get<{ registration: 'first_user' | 'open' | 'closed'; time_zone?: string; version?: string }>('/auth/config').then((c) => {
         setTimeZone(c.time_zone)
         return c
       }),
   })
+
+/** The running server's version as shown next to the logo, or null. */
+export const useVersion = () => shownVersion(useAuthConfig().data?.version)
 
 export const useAccounts = (archived = false) =>
   useQuery({ queryKey: ['accounts', archived], queryFn: () => get<{ items: Account[] }>('/accounts' + qs({ archived })).then((r) => r.items) })

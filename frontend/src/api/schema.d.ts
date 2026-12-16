@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether registration is open, closed, or waiting for the first user, and the server's time zone */
+        /** Whether registration is open, closed, or waiting for the first user, the server's time zone and version */
         get: {
             parameters: {
                 query?: never;
@@ -30,7 +30,8 @@ export interface paths {
                         /**
                          * @example {
                          *       "registration": "closed",
-                         *       "time_zone": "Europe/Rome"
+                         *       "time_zone": "Europe/Rome",
+                         *       "version": "0.88.0"
                          *     }
                          */
                         "application/json": {
@@ -38,6 +39,8 @@ export interface paths {
                             registration: "first_user" | "open" | "closed";
                             /** @description the IANA zone the server counts days in (PENNY_TIMEZONE) */
                             time_zone: string;
+                            /** @description the version of the running server, as GET /healthz gives it; dev for a build without one */
+                            version: string;
                         };
                     };
                 };
