@@ -138,10 +138,32 @@ tiles.
 
 Words go into all five dictionaries, Italian first.
 
-## 78B, after
+## The story (78B, issue #236)
 
-The story cards reuse `/reports/year`; designed and built after 78A
-ships, with its own issue.
+The same numbers, one card at a time, from the same `/reports/year`.
+
+- **When**: from 15 December to 31 January; in January it tells the year
+  just ended. Panoramica shows a notice above its cards that opens the
+  story; its × hides it for that year (kept in the browser). The Anno
+  tab of that year has a button to open it again while the period lasts.
+- **Hidden amounts**: neither the notice nor the button shows.
+- **Look**: always dark, the hero's ground. Full screen on the phone, a
+  phone-sized window over a scrim on a computer. Segments on top, × to
+  close; a tap or click on the right third goes forward, on the left
+  third back; ←, → and Esc do the same.
+- **Cards**, a card left out when it has nothing to tell:
+  1. put aside: amount, share of income, the year before, the twelve
+     bars, the best month;
+  2. where it went: expenses and their change, the first four
+     categories, the biggest rise and fall;
+  3. investments (with investment accounts): gain, return, paid in, the
+     best account, net worth from start to end;
+  4. recurring (with series): total, share of expenses, the three
+     costliest, the new ones;
+  5. budgets (with budgets): kept out of all, the ones over;
+  6. the year in numbers: movements entered, the most frequent merchant,
+     recurring, budgets kept, cashback; a link to the Anno tab of that
+     year (`/resoconti?tab=year&year=2026`).
 
 ## Calls made without the maintainer
 

@@ -1,5 +1,9 @@
 /* Resoconti › Anno (frame 78A, issue #235). */
 .yr-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 30px; padding: 26px 28px; }
+.yr-k-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.yr-story-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--hero-p); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .yr-story-btn:hover { background: rgba(255, 255, 255, 0.18); } }
+.yr-story-btn svg { width: 14px; height: 14px; color: #cfc8ff; }
 .yr-k { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hero-s); }
 .yr-big { font-family: var(--font-display); font-size: 60px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin-top: 10px; }
 .yr-big.neg { color: #ff8b77; }

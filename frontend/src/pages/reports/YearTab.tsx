@@ -1,14 +1,18 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
-import { useAccounts, useBudgets, useCategories, useMerchants, useSeries, useYearReview } from '../../api/queries'
+import { useYearReview } from '../../api/queries'
 import type { Category, YearReview } from '../../api/types'
 import { categoryColor } from '../../components/CategoryPill'
 import { LoadError } from '../../components/LoadError'
 import { ui } from '../../i18n'
-import { formatDayMonthLong, monthName } from '../../lib/dates'
+import { formatDayMonthLong, monthName, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
 import { changeBP, monthBars, topCategories, yearCSV } from './year'
+import { storyYear } from './story'
+import { YearStory } from './YearStory'
+import { useYearNames } from './yearNames'
 import '../../styles/overview.css'
 import '../../styles/year.css'
 
@@ -26,7 +30,7 @@ function Change({ bp, goodWhenUp }: { bp: number | null; goodWhenUp: boolean }) 
   return <span className={good ? 'up' : 'down'}>{formatBP(bp, { sign: true, whole: true })}</span>
 }
 
-function Hero({ y, hidden }: { y: YearReview; hidden: boolean }) {
+function Hero({ y, hidden, onStory }: { y: YearReview; hidden: boolean; onStory?: () => void }) {
   const s = y.summary
   const p = y.previous_summary
   const prevYear = String(y.year - 1)
@@ -42,8 +46,16 @@ function Hero({ y, hidden }: { y: YearReview; hidden: boolean }) {
   return (
     <section className="hero yr-hero">
       <div className="yr-hero-main">
-        <div className="yr-k">
-          {ui.reports.year.title(String(y.year))} · {formatDayMonthLong(y.from)} – {formatDayMonthLong(y.to)}
+        <div className="yr-k-row">
+          <div className="yr-k">
+            {ui.reports.year.title(String(y.year))} · {formatDayMonthLong(y.from)} – {formatDayMonthLong(y.to)}
+          </div>
+          {onStory && (
+            <button type="button" className="yr-story-btn" onClick={onStory}>
+              <Sparkles />
+              {ui.reports.story.open}
+            </button>
+          )}
         </div>
         {/* A year that spent more than came in: the amount over, and a lead saying so. */}
         <div className={`yr-big num ${s.put_aside < 0 ? 'neg' : ''}`}>{eur(Math.abs(s.put_aside))}</div>
@@ -175,11 +187,9 @@ export function YearTab({ year, onCSV }: { year: string; onCSV: (csv: (() => str
   const q = useYearReview(year)
   const y = q.data
   const hidden = usePrivate()
-  const categories = useCategories().data ?? []
-  const merchants = useMerchants().data ?? []
-  const series = useSeries().data ?? []
-  const accounts = [...(useAccounts().data ?? []), ...(useAccounts(true).data ?? [])]
-  const budgets = [...(useBudgets().data ?? []), ...(useBudgets(true).data ?? [])]
+  const names = useYearNames()
+  const [story, setStory] = useState(false)
+  const { categories, merchants } = names
   useEffect(() => {
     if (!y) return
     onCSV(() => yearCSV(y), { from: y.from, to: y.to })
@@ -189,23 +199,20 @@ export function YearTab({ year, onCSV }: { year: string; onCSV: (csv: (() => str
   if (!y) return null
 
   const prevYear = String(y.year - 1)
-  const seriesName = (id: string) => {
-    const s = series.find((x) => x.id === id)
-    if (!s) return ui.form.transfer
-    return s.description || merchants.find((m) => m.id === s.merchant_id)?.name || (s.kind === 'transfer' ? ui.form.transfer : ui.tx.uncategorised)
-  }
-  const budgetOf = (id: string) => budgets.find((b) => b.id === id)
-  const budgetName = (id: string) => categories.find((c) => c.id === budgetOf(id)?.category_id)?.name ?? ''
+  const { seriesName, budgetName, budgetPeriod } = names
   const kept = y.budgets.items.filter((b) => b.over === 0).length
   const overs = y.budgets.items.filter((b) => b.over > 0)
   const share = formatBP(y.summary.expenses > 0 ? Math.round((y.recurring.total / y.summary.expenses) * 10000) : null, { whole: true })
 
   return (
     <>
-      <Hero y={y} hidden={hidden} />
+      {/* The story of the year opens again here while Panoramica offers it
+          (issue #236); never with the amounts hidden. */}
+      <Hero y={y} hidden={hidden} onStory={!hidden && storyYear(today()) === y.year ? () => setStory(true) : undefined} />
+      {story && <YearStory year={y.year} onClose={() => setStory(false)} />}
       <div className={`yr-grid ${y.investments ? 'two' : ''}`}>
         <WhereItWent y={y} categories={categories} />
-        {y.investments && <Investments inv={y.investments} accountName={(id) => accounts.find((a) => a.id === id)?.name ?? ''} />}
+        {y.investments && <Investments inv={y.investments} accountName={names.accountName} />}
       </div>
       <div className="yr-grid three">
         <section className="card yr-card yr-facts">
@@ -269,7 +276,7 @@ export function YearTab({ year, onCSV }: { year: string; onCSV: (csv: (() => str
               <div className="yr-row" key={b.budget_id}>
                 <span>{budgetName(b.budget_id)}</span>
                 <span className="down">
-                  {b.periods === 1 ? ui.reports.year.over : ui.reports.year.overIn(b.over, b.periods, budgetOf(b.budget_id)?.period ?? 'custom')}
+                  {b.periods === 1 ? ui.reports.year.over : ui.reports.year.overIn(b.over, b.periods, budgetPeriod(b.budget_id))}
                 </span>
               </div>
             ))}

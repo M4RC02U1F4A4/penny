@@ -29,6 +29,7 @@ import { useTransactionPanel } from './panels'
 import { useNetWorthVeil } from '../lib/veil'
 import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/overview.css'
+import { OverviewYearStory } from './reports/YearStory'
 
 export function NetWorthCard() {
   const now = today()
@@ -420,6 +421,7 @@ export function OverviewPage() {
         </>
       }
     >
+      <OverviewYearStory />
       <div className="ov-top">
         <NetWorthCard />
         <MonthCard />

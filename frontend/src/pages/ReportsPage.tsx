@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Download } from 'lucide-react'
 import { useCashflow, useCategories } from '../api/queries'
 import type { Cashflow, Category, SankeyLink, SankeyNode } from '../api/types'
@@ -135,13 +136,22 @@ export function csvName(tab: string, w: CsvWindow): string {
 }
 
 export function ReportsPage() {
-  const [tab, setTab] = useState<Tab>('cashflow')
+  // ?tab=year&year=2026 opens a tab on a year, as the last card of the
+  // year's story does (issue #236); the address is cleared once read.
+  const [params, setParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') ?? '') in ui.reports.tabs ? (params.get('tab') as Tab) : 'cashflow')
   // The CSV of the tab on screen, set by the tab once its data is there and
   // cleared when it changes or goes, so the button never saves another's.
   // A tab with a period of its own names the file with it (issue #220).
   const [csv, setCSV] = useState<{ text: () => string; window?: CsvWindow } | null>(null)
   const onCSV = useCallback((f: (() => string) | null, window?: CsvWindow) => setCSV(f ? { text: f, window } : null), [])
   const [period, setPeriod] = usePeriodState(currentYear, 'reports')
+  useEffect(() => {
+    const y = params.get('year')
+    if (!params.has('tab') && !y) return
+    if (y && /^\d{4}$/.test(y)) setPeriod({ kind: 'year', value: y })
+    setParams({}, { replace: true })
+  }, [params, setParams, setPeriod])
   const range = periodRange(period)
   const cashflow = useCashflow(range)
   const data = cashflow.data
