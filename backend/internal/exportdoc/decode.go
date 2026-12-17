@@ -33,20 +33,23 @@ type listLimit struct {
 // listLimits are the longest lists a document may carry, by path without
 // the indexes: the same bounds, paths and codes as Validate's.
 var listLimits = map[string]listLimit{
-	"accounts":        {limits.Accounts, "too_many"},
-	"categories":      {limits.Categories, "too_many"},
-	"merchants":       {limits.Merchants, "too_many"},
-	"valuations":      {limits.Valuations, "too_many"},
-	"transactions":    {limits.Transactions, "too_many"},
-	"transfers":       {limits.Transfers, "too_many"},
-	"series":          {limits.Series, "too_many"},
-	"occurrences":     {limits.Occurrences, "too_many"},
-	"budgets":         {limits.Budgets, "too_many"},
-	"events":          {limits.Events, "too_many"},
-	"splits":          {limits.Transactions, "too_many"},
-	"owed":            {limits.Transactions, "too_many"},
-	"budgets.amounts": {limits.BudgetAmounts, "invalid"},
-	"splits.parts":    {limits.SplitParts, "invalid"},
+	"accounts":           {limits.Accounts, "too_many"},
+	"categories":         {limits.Categories, "too_many"},
+	"merchants":          {limits.Merchants, "too_many"},
+	"valuations":         {limits.Valuations, "too_many"},
+	"transactions":       {limits.Transactions, "too_many"},
+	"transfers":          {limits.Transfers, "too_many"},
+	"series":             {limits.Series, "too_many"},
+	"occurrences":        {limits.Occurrences, "too_many"},
+	"budgets":            {limits.Budgets, "too_many"},
+	"events":             {limits.Events, "too_many"},
+	"splits":             {limits.Transactions, "too_many"},
+	"owed":               {limits.Transactions, "too_many"},
+	"goals":              {limits.Goals, "too_many"},
+	"goals.moves":        {limits.GoalMoves, "too_many"},
+	"goals.account_keys": {limits.Accounts, "too_many"},
+	"budgets.amounts":    {limits.BudgetAmounts, "invalid"},
+	"splits.parts":       {limits.SplitParts, "invalid"},
 }
 
 // Decode reads one document from r as encoding/json would, unknown fields

@@ -12,6 +12,7 @@ import (
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
+	"github.com/M4RC02U1F4A4/penny/backend/internal/report"
 )
 
 // The demo user is invented from code, with a fixed seed: it is the data of
@@ -209,6 +210,14 @@ func demoDocument() Document {
 	review := d.txn("carta", "2026-11-29", -2140, "Pagamento POS 4471", "", "")
 	d.Transactions[len(d.Transactions)-1].NeedsReview = true
 	_ = review
+	// Two goals (issue #237): a pot in the current account, and the deposit
+	// account followed whole.
+	corrente, due := "corrente", civil.MustParse("2027-07-31")
+	d.Goals = []Goal{
+		{Key: "vacanza", Name: "Vacanza", Target: 300000, Due: &due, Icon: "plane", Color: "#61c9ea", Kind: report.GoalPot, AccountKey: &corrente,
+			Moves: []GoalMove{{civil.MustParse("2026-09-01"), 40000}, {civil.MustParse("2026-10-01"), 40000}, {civil.MustParse("2026-11-01"), 40000}}},
+		{Key: "emergenze", Name: "Fondo emergenze", Target: 600000, Icon: "vault", Color: "#4da568", Kind: report.GoalAccounts, AccountKeys: []string{"deposito"}},
+	}
 	return d.Document
 }
 

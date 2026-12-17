@@ -20,6 +20,7 @@ const (
 	Series     = 1_000
 	Budgets    = 2_000
 	Events     = 1_000
+	Goals      = 500
 )
 
 // BudgetAmounts is how many amounts the history of one budget may have:
@@ -55,6 +56,7 @@ const (
 	Transactions = 200_000
 	Transfers    = 100_000
 	Occurrences  = 200_000
+	GoalMoves    = 100_000
 )
 
 // Lengths of texts: names, descriptions and notes in characters, external

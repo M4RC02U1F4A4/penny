@@ -50,6 +50,7 @@ tags:
   - name: recurring
   - name: budgets
   - name: events
+  - name: goals
   - name: reports
   - name: data
 paths:
@@ -1319,6 +1320,142 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
+  /goals:
+    get:
+      tags: [goals]
+      summary: Savings goals with how each is doing today (issue #237)
+      description: |
+        A goal follows the balance of some accounts (kind accounts) or is a
+        pot inside one cash account (kind pot), filled and emptied with
+        moves that are not transactions: balances, reports and budgets never
+        see them. An account counts, for a goal that follows it, its value
+        minus what its pots hold, so no money is counted twice; with since,
+        only what that part gained from that day. Pace is what saved grew
+        in the last three months, divided by 3. With a due date and saved
+        below the target, needed is what is missing over the months left
+        (rounded up) and expected_bp the share of the time gone, from
+        since, a pot's first move or the creation day.
+      parameters:
+        - { name: archived, in: query, schema: { type: boolean }, description: "include the archived goals" }
+        - { name: account, in: query, schema: { type: string }, description: "only the pots of this account" }
+      responses:
+        "200":
+          description: Goals, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [goals]
+      summary: Create a goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GoalInput" }
+            example: { name: Vacanza, target: 400000, due: "2027-08-31", kind: pot, account_id: 0193a8e2-7c00-7000-8000-000000000006 }
+      responses:
+        "201": { $ref: "#/components/responses/Goal" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /goals/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [goals]
+      summary: One goal with its figures
+      responses:
+        "200": { $ref: "#/components/responses/Goal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [goals]
+      summary: Change a goal, or archive it (it is done); kind and a pot's account never change
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GoalInput" }
+            example: { target: 450000 }
+      responses:
+        "200": { $ref: "#/components/responses/Goal" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [goals]
+      summary: Delete a goal and its moves
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /goals/{id}/moves:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [goals]
+      summary: The moves of a pot, newest first (not_a_pot for a goal that follows accounts)
+      responses:
+        "200":
+          description: Moves
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/GoalMove" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [goals]
+      summary: Put money in a pot (a positive amount) or take it out (a negative one); more_than_saved when it would hold less than nothing on any day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                date: { type: string, format: date, description: today by default }
+                amount: { type: integer, description: "cents, not 0" }
+            example: { amount: 40000 }
+      responses:
+        "201":
+          description: The move
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalMove" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /goal-moves/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      tags: [goals]
+      summary: Delete a move, unless the pot would then hold less than nothing
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /recurring:
     get:
       tags: [recurring]
@@ -2085,6 +2222,11 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Budget" }
           example: { id: 0193a8e2-7c00-7000-8000-000000000070, category_id: 0193a8e2-7c00-7000-8000-000000000011, period: month, start: "2026-12-01", end: null, carry: true, amounts: [{ from: "2026-12-01", amount: 40000, reset_carry: false }], archived: false, archived_on: null, created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" }
+    Goal:
+      description: A savings goal
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Goal" }
     Event:
       description: An event
       content:
@@ -2136,6 +2278,10 @@ components:
             - account_not_empty
             - account_in_use
             - account_kind_locked
+            - account_taken
+            - pot_not_cash
+            - not_a_pot
+            - more_than_saved
             - valuation_on_cash_account
             - capital_flow_on_cash_account
             - fee_cost_on_investment_account
@@ -2227,6 +2373,7 @@ components:
         - duplicate: an import occurrence whose series already has that
           due date.
         - one_share_only: an amount received given with more than one share.
+        - read_only: a goal's kind, or a pot's account, which never change.
       enum:
         - required
         - invalid
@@ -2246,6 +2393,7 @@ components:
         - unknown_key
         - duplicate
         - one_share_only
+        - read_only
     User:
       type: object
       required: [id, username, display_name, email, role, disabled, created_at, last_login_at, language, notifications]
@@ -2695,6 +2843,53 @@ components:
         icon: { type: string }
         color: { type: string }
         archived: { type: boolean }
+    Goal:
+      type: object
+      required: [id, name, target, due, icon, color, kind, account_ids, since, account_id, archived, archived_on, created_at, updated_at, saved, missing, pace, needed, expected_bp, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        target: { type: integer, minimum: 1 }
+        due: { type: [string, "null"], format: date, description: "the last day of the month to reach it by" }
+        icon: { type: string }
+        color: { type: string }
+        kind: { type: string, enum: [accounts, pot] }
+        account_ids: { type: array, items: { type: string }, description: "the accounts a goal of kind accounts follows; empty for a pot" }
+        since: { type: [string, "null"], format: date, description: "kind accounts: count only what the accounts gained from this day" }
+        account_id: { type: [string, "null"], description: "the cash account a pot lives in" }
+        archived: { type: boolean }
+        archived_on: { type: [string, "null"], format: date }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        saved: { type: integer }
+        missing: { type: integer, minimum: 0 }
+        pace: { type: integer, description: "what saved grew per month over the last three months" }
+        needed: { type: [integer, "null"], description: "per month until due; null without a due date or once reached" }
+        expected_bp: { type: [integer, "null"], description: "the share of the time to due gone by today" }
+        status: { type: string, enum: [reached, on_track, behind, open] }
+    GoalInput:
+      type: object
+      description: "On create, name, target and kind are required, with account_ids (kind accounts) or account_id (kind pot); icon defaults to piggy-bank, color to #4da568. A due date is moved to the last day of its month."
+      properties:
+        name: { type: string }
+        target: { type: integer, minimum: 1 }
+        due: { type: [string, "null"], format: date }
+        icon: { type: string }
+        color: { type: string }
+        kind: { type: string, enum: [accounts, pot] }
+        account_ids: { type: array, items: { type: string }, description: "account_taken when another goal not archived follows one of them" }
+        since: { type: [string, "null"], format: date }
+        account_id: { type: string, description: "a cash account (pot_not_cash otherwise)" }
+        archived: { type: boolean }
+    GoalMove:
+      type: object
+      required: [id, goal_id, date, amount, created_at]
+      properties:
+        id: { type: string }
+        goal_id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer }
+        created_at: { type: string, format: date-time }
     SplitPart:
       type: object
       required: [category_id, amount]

@@ -95,16 +95,22 @@ func TestDecodeStopsAtTheLimit(t *testing.T) {
 	for path, lim := range listLimits {
 		section, nested, _ := strings.Cut(path, ".")
 		head, at, tail := `{"format":"penny","version":1,"`+section+`":[`, section, `]}`
+		row := "{}"
 		if nested != "" {
 			head, at, tail = head+`{"`+nested+`":[`, section+"[0]."+nested, `]}]}`
+			// A list of keys holds strings, not objects.
+			st := reflect.TypeFor[Document]().Field(fieldsOf(reflect.TypeFor[Document]()).byName[section].index).Type.Elem()
+			if st.Field(fieldsOf(st).byName[nested].index).Type.Elem().Kind() == reflect.String {
+				row = `"k"`
+			}
 		}
-		_, err := Decode(io.MultiReader(strings.NewReader(head+strings.Repeat("{},", lim.max+1)), errReader{}))
+		_, err := Decode(io.MultiReader(strings.NewReader(head+strings.Repeat(row+",", lim.max+1)), errReader{}))
 		var le *LimitError
 		if !errors.As(err, &le) || le.Path != at || le.Code != lim.code {
 			t.Errorf("%s: %v, want %s %s", path, err, at, lim.code)
 		}
 		// At the limit, the list is read whole.
-		body := head + strings.TrimSuffix(strings.Repeat("{},", lim.max), ",") + tail
+		body := head + strings.TrimSuffix(strings.Repeat(row+",", lim.max), ",") + tail
 		if _, err := Decode(strings.NewReader(body)); err != nil {
 			t.Errorf("%s at its limit: %v", path, err)
 		}

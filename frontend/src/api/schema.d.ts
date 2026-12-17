@@ -2899,6 +2899,314 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Savings goals with how each is doing today (issue
+         * @description A goal follows the balance of some accounts (kind accounts) or is a
+         *     pot inside one cash account (kind pot), filled and emptied with
+         *     moves that are not transactions: balances, reports and budgets never
+         *     see them. An account counts, for a goal that follows it, its value
+         *     minus what its pots hold, so no money is counted twice; with since,
+         *     only what that part gained from that day. Pace is what saved grew
+         *     in the last three months, divided by 3. With a due date and saved
+         *     below the target, needed is what is missing over the months left
+         *     (rounded up) and expected_bp the share of the time gone, from
+         *     since, a pot's first move or the creation day.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description include the archived goals */
+                    archived?: boolean;
+                    /** @description only the pots of this account */
+                    account?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Goals, oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["Goal"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a goal */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Vacanza",
+                     *       "target": 400000,
+                     *       "due": "2027-08-31",
+                     *       "kind": "pot",
+                     *       "account_id": "0193a8e2-7c00-7000-8000-000000000006"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GoalInput"];
+                };
+            };
+            responses: {
+                201: components["responses"]["Goal"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** One goal with its figures */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Goal"];
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a goal and its moves */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a goal, or archive it (it is done); kind and a pot's account never change */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "target": 450000
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GoalInput"];
+                };
+            };
+            responses: {
+                200: components["responses"]["Goal"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
+    "/goals/{id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** The moves of a pot, newest first (not_a_pot for a goal that follows accounts) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Moves */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["GoalMove"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** Put money in a pot (a positive amount) or take it out (a negative one); more_than_saved when it would hold less than nothing on any day */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": 40000
+                     *     }
+                     */
+                    "application/json": {
+                        /**
+                         * Format: date
+                         * @description today by default
+                         */
+                        date?: string;
+                        /** @description cents, not 0 */
+                        amount: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The move */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GoalMove"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                409: components["responses"]["Problem"];
+                413: components["responses"]["PayloadTooLarge"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goal-moves/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a move, unless the pot would then hold less than nothing */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Problem"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recurring": {
         parameters: {
             query?: never;
@@ -4079,7 +4387,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed" | "too_many" | "owed_not_expense" | "owed_over_amount" | "owed_closed" | "owed_refund_read_only" | "owed_already_linked" | "owed_account_not_cash" | "owed_amount_too_large" | "owed_not_income";
+            code: "invalid_request" | "validation_failed" | "invalid" | "unauthorized" | "forbidden" | "session_required" | "token_read_only" | "csrf_rejected" | "not_found" | "rate_limited" | "payload_too_large" | "wrong_password" | "import_in_progress" | "internal" | "registration_closed" | "username_taken" | "last_admin" | "cannot_disable_self" | "name_taken" | "account_not_empty" | "account_in_use" | "account_kind_locked" | "account_taken" | "pot_not_cash" | "not_a_pot" | "more_than_saved" | "valuation_on_cash_account" | "capital_flow_on_cash_account" | "fee_cost_on_investment_account" | "fee_cost_not_investment" | "cashback_not_expense" | "cashback_account_required" | "cashback_read_only" | "cashback_before_expense" | "valuation_date_taken" | "category_depth_exceeded" | "system_category_locked" | "category_not_assignable" | "duplicate_external_id" | "transfer_leg_read_only" | "transfer_same_account" | "not_positive" | "fee_payer_invalid" | "fee_cost_not_changeable" | "occurrence_already_handled" | "not_a_due_date" | "due_date_in_future" | "user_not_empty" | "export_version_unsupported" | "limit_reached" | "budget_exists" | "budget_system_category" | "budget_start_invalid" | "budget_amounts_invalid" | "budget_fixed" | "event_not_allowed" | "split_part_read_only" | "split_not_cash" | "split_replaces_invalid" | "account_required" | "draft_not_allowed" | "too_many" | "owed_not_expense" | "owed_over_amount" | "owed_closed" | "owed_refund_read_only" | "owed_already_linked" | "owed_account_not_cash" | "owed_amount_too_large" | "owed_not_income";
             detail?: string;
             errors?: {
                 /** @description the field; in an import, the row's path in the document (accounts[0].color, series[2]) */
@@ -4125,9 +4433,10 @@ export interface components {
          *     - duplicate: an import occurrence whose series already has that
          *       due date.
          *     - one_share_only: an amount received given with more than one share.
+         *     - read_only: a goal's kind, or a pot's account, which never change.
          * @enum {string}
          */
-        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "not_with_day_unit" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate" | "one_share_only";
+        FieldCode: "required" | "invalid" | "too_long" | "too_short" | "zero" | "negative" | "out_of_range" | "before_from" | "before_start" | "not_with_day_unit" | "range_too_long" | "exclusive_with_merchant_id" | "not_allowed" | "count" | "too_many" | "unknown_key" | "duplicate" | "one_share_only" | "read_only";
         User: {
             id: string;
             username: string;
@@ -4685,6 +4994,73 @@ export interface components {
             icon?: string;
             color?: string;
             archived?: boolean;
+        };
+        Goal: {
+            id: string;
+            name: string;
+            target: number;
+            /**
+             * Format: date
+             * @description the last day of the month to reach it by
+             */
+            due: string | null;
+            icon: string;
+            color: string;
+            /** @enum {string} */
+            kind: "accounts" | "pot";
+            /** @description the accounts a goal of kind accounts follows; empty for a pot */
+            account_ids: string[];
+            /**
+             * Format: date
+             * @description kind accounts: count only what the accounts gained from this day
+             */
+            since: string | null;
+            /** @description the cash account a pot lives in */
+            account_id: string | null;
+            archived: boolean;
+            /** Format: date */
+            archived_on: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            saved: number;
+            missing: number;
+            /** @description what saved grew per month over the last three months */
+            pace: number;
+            /** @description per month until due; null without a due date or once reached */
+            needed: number | null;
+            /** @description the share of the time to due gone by today */
+            expected_bp: number | null;
+            /** @enum {string} */
+            status: "reached" | "on_track" | "behind" | "open";
+        };
+        /** @description On create, name, target and kind are required, with account_ids (kind accounts) or account_id (kind pot); icon defaults to piggy-bank, color to #4da568. A due date is moved to the last day of its month. */
+        GoalInput: {
+            name?: string;
+            target?: number;
+            /** Format: date */
+            due?: string | null;
+            icon?: string;
+            color?: string;
+            /** @enum {string} */
+            kind?: "accounts" | "pot";
+            /** @description account_taken when another goal not archived follows one of them */
+            account_ids?: string[];
+            /** Format: date */
+            since?: string | null;
+            /** @description a cash account (pot_not_cash otherwise) */
+            account_id?: string;
+            archived?: boolean;
+        };
+        GoalMove: {
+            id: string;
+            goal_id: string;
+            /** Format: date */
+            date: string;
+            amount: number;
+            /** Format: date-time */
+            created_at: string;
         };
         SplitPart: {
             /** @description an ordinary category (category_not_assignable for a system one) */
@@ -5371,6 +5747,15 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["Budget"];
+            };
+        };
+        /** @description A savings goal */
+        Goal: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Goal"];
             };
         };
         /** @description An event */

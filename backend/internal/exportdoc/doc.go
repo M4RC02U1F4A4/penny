@@ -5,6 +5,7 @@ package exportdoc
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -48,6 +49,32 @@ type Document struct {
 	// Owed are the shares others owe back of expenses, open or closed, in
 	// their order; left out when empty (issue #200).
 	Owed []Owed `json:"owed,omitempty"`
+	// Goals carry their accounts and, for a pot, its moves; left out when
+	// empty (issue #237).
+	Goals []Goal `json:"goals,omitempty"`
+}
+
+// Goal is a savings goal: kind accounts with AccountKeys (and Since), or
+// kind pot with AccountKey and Moves.
+type Goal struct {
+	Key         string      `json:"key"`
+	Name        string      `json:"name"`
+	Target      int64       `json:"target"`
+	Due         *civil.Date `json:"due"`
+	Icon        string      `json:"icon"`
+	Color       string      `json:"color"`
+	Kind        string      `json:"kind"`
+	AccountKeys []string    `json:"account_keys,omitempty"`
+	Since       *civil.Date `json:"since,omitempty"`
+	AccountKey  *string     `json:"account_key,omitempty"`
+	Moves       []GoalMove  `json:"moves,omitempty"`
+	ArchivedOn  *civil.Date `json:"archived_on"`
+}
+
+// GoalMove is money put in (positive) or taken out of a pot.
+type GoalMove struct {
+	Date   civil.Date `json:"date"`
+	Amount int64      `json:"amount"`
 }
 
 // Owed is what one person owes back of an expense of Transactions: open,
@@ -262,6 +289,7 @@ func Validate(d Document) []Problem {
 		{"events", len(d.Events), limits.Events},
 		{"splits", len(d.Splits), limits.Transactions},
 		{"owed", len(d.Owed), limits.Transactions},
+		{"goals", len(d.Goals), limits.Goals},
 	} {
 		if s.n > s.max {
 			bad(s.name, "too_many")
@@ -414,6 +442,73 @@ func Validate(d Document) []Problem {
 		if e.Start != nil && e.End != nil && *e.End < *e.Start {
 			bad("events[%d].end", "before_start", i)
 		}
+	}
+	// Goals: the checks of POST /goals and of the moves of a pot.
+	followed := map[string]bool{}
+	moves := 0
+	for i, g := range d.Goals {
+		if len(g.AccountKeys) > limits.Accounts {
+			bad("goals[%d].account_keys", "too_many", i)
+			continue
+		}
+		if len(g.Moves) > limits.GoalMoves {
+			bad("goals[%d].moves", "too_many", i)
+			continue
+		}
+		if g.Key == "" {
+			bad("goals[%d].key", "invalid", i)
+		}
+		if !limits.ValidName(g.Name) {
+			bad("goals[%d].name", "invalid", i)
+		}
+		look("goals", i, g.Color, g.Icon)
+		if g.Target <= 0 || !ledger.ValidAmount(g.Target) {
+			bad("goals[%d].target", "out_of_range", i)
+		}
+		switch g.Kind {
+		case report.GoalAccounts:
+			if len(g.AccountKeys) == 0 || g.AccountKey != nil || len(g.Moves) > 0 {
+				bad("goals[%d].account_keys", "invalid", i)
+			}
+			for j := range g.AccountKeys {
+				k := g.AccountKeys[j]
+				ref(accounts, &k, "goals[%d].account_keys[%d]", i, j)
+				if g.ArchivedOn == nil {
+					if followed[k] {
+						bad("goals[%d].account_keys[%d]", "account_taken", i, j)
+					}
+					followed[k] = true
+				}
+			}
+		case report.GoalPot:
+			if g.AccountKey == nil || len(g.AccountKeys) > 0 || g.Since != nil {
+				bad("goals[%d].account_key", "invalid", i)
+				break
+			}
+			ref(accounts, g.AccountKey, "goals[%d].account_key", i)
+			if kind[*g.AccountKey] == ledger.Investment {
+				bad("goals[%d].account_key", "pot_not_cash", i)
+			}
+			var sum int64
+			ms := append([]GoalMove(nil), g.Moves...)
+			sortMoves(ms)
+			for j, m := range ms {
+				if m.Amount == 0 || !ledger.ValidAmount(m.Amount) {
+					bad("goals[%d].moves", "out_of_range", i)
+				}
+				sum += m.Amount
+				if (j == len(ms)-1 || ms[j+1].Date != m.Date) && sum < 0 {
+					bad("goals[%d].moves", "more_than_saved", i)
+					break
+				}
+			}
+		default:
+			bad("goals[%d].kind", "invalid", i)
+		}
+		moves += len(g.Moves)
+	}
+	if moves > limits.GoalMoves {
+		bad("goals", "too_many")
 	}
 	for i, sp := range d.Splits {
 		k := sp.AccountKey
@@ -573,4 +668,9 @@ func Validate(d Document) []Problem {
 		}
 	}
 	return ps
+}
+
+// sortMoves orders moves by date, keeping the order within a day.
+func sortMoves(ms []GoalMove) {
+	sort.SliceStable(ms, func(i, j int) bool { return ms[i].Date < ms[j].Date })
 }

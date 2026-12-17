@@ -43,6 +43,10 @@ func seedWorld(c *client) world {
 	w.ids["budget"] = c.budget(monthlyBody(w.ids["category"], "2026-11-01", 40000)).ID
 	w.ids["event"] = c.event(map[string]any{"name": "Trasloco", "amount": 200000}).ID
 	w.ids["split"] = c.split(map[string]any{"account_id": cash, "date": "2026-11-28", "parts": []map[string]any{{"category_id": w.ids["category"], "amount": -100}, {"category_id": nil, "amount": -200}}}).ID
+	var g, mv struct{ ID string }
+	c.must(http.MethodPost, "/goals", map[string]any{"name": "Vacanza", "target": 400000, "kind": "pot", "account_id": cash}, http.StatusCreated, &g)
+	c.must(http.MethodPost, "/goals/"+g.ID+"/moves", map[string]any{"date": "2026-11-30", "amount": 40000}, http.StatusCreated, &mv)
+	w.ids["goal"], w.ids["goal_move"] = g.ID, mv.ID
 	return w
 }
 
@@ -91,6 +95,12 @@ var crossUserCases = map[string]struct {
 	"PATCH /events/{id}":               {"event", map[string]any{"amount": 1}},
 	"DELETE /events/{id}":              {"event", nil},
 	"POST /events/{id}/transactions":   {"event", map[string]any{"ids": []string{"x"}}},
+	"GET /goals/{id}":                  {"goal", nil},
+	"PATCH /goals/{id}":                {"goal", map[string]any{"target": 1}},
+	"DELETE /goals/{id}":               {"goal", nil},
+	"GET /goals/{id}/moves":            {"goal", nil},
+	"POST /goals/{id}/moves":           {"goal", map[string]any{"amount": 1}},
+	"DELETE /goal-moves/{id}":          {"goal_move", nil},
 }
 
 var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": true}
@@ -99,7 +109,7 @@ var notData = map[string]bool{"PATCH /users/{id}": true, "DELETE /users/{id}": t
 func snapshot(t *testing.T, ts *testServer, userID string) string {
 	t.Helper()
 	var b strings.Builder
-	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events", "splits", "owed_shares"} {
+	for _, table := range []string{"accounts", "valuations", "api_tokens", "categories", "merchants", "transactions", "transfers", "series", "occurrences", "budgets", "events", "splits", "owed_shares", "goals", "goal_moves"} {
 		rows, err := ts.store.DB().QueryContext(context.Background(), `SELECT * FROM `+table+` WHERE user_id = $1 ORDER BY id`, userID)
 		if err != nil {
 			t.Fatal(err)

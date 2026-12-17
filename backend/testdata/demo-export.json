@@ -4273,5 +4273,45 @@
    "transaction_key": null,
    "transfer_key": "transfer-55"
   }
+ ],
+ "goals": [
+  {
+   "key": "vacanza",
+   "name": "Vacanza",
+   "target": 300000,
+   "due": "2027-07-31",
+   "icon": "plane",
+   "color": "#61c9ea",
+   "kind": "pot",
+   "account_key": "corrente",
+   "moves": [
+    {
+     "date": "2026-09-01",
+     "amount": 40000
+    },
+    {
+     "date": "2026-10-01",
+     "amount": 40000
+    },
+    {
+     "date": "2026-11-01",
+     "amount": 40000
+    }
+   ],
+   "archived_on": null
+  },
+  {
+   "key": "emergenze",
+   "name": "Fondo emergenze",
+   "target": 600000,
+   "due": null,
+   "icon": "vault",
+   "color": "#4da568",
+   "kind": "accounts",
+   "account_keys": [
+    "deposito"
+   ],
+   "archived_on": null
+  }
  ]
 }

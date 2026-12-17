@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
@@ -106,6 +107,26 @@ func (s *Store) Export(ctx context.Context, userID string, today civil.Date) (ex
 				Icon: e.Icon, Color: e.Color, ArchivedOn: e.ArchivedOn})
 		}
 
+		gs, err := listGoals(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		for i, g := range gs {
+			eg := exportdoc.Goal{Key: fmt.Sprintf("goal-%d", i+1), Name: g.Name, Target: g.Target, Due: g.Due, Icon: g.Icon, Color: g.Color,
+				Kind: g.Kind, Since: g.Since, AccountKey: accounts.of(g.AccountID), ArchivedOn: g.ArchivedOn}
+			for _, a := range g.AccountIDs {
+				eg.AccountKeys = append(eg.AccountKeys, accounts.must(a))
+			}
+			moves, err := listGoalMoves(ctx, tx, userID, g.ID)
+			if err != nil {
+				return err
+			}
+			for j := len(moves) - 1; j >= 0; j-- { // oldest first
+				eg.Moves = append(eg.Moves, exportdoc.GoalMove{Date: moves[j].Date, Amount: moves[j].Amount})
+			}
+			doc.Goals = append(doc.Goals, eg)
+		}
+
 		txs, err := queryAll(ctx, tx, scanTransaction, transactionSelect+` WHERE t.user_id = $1 AND t.transfer_id IS NULL AND t.cashback_of IS NULL AND t.split_id IS NULL ORDER BY t.date, t.id`, userID)
 		if err != nil {
 			return err
@@ -203,6 +224,7 @@ func userIsEmpty(ctx context.Context, q querier, userID string) (bool, error) {
 		(SELECT COUNT(*) FROM merchants WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM series WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM events WHERE user_id = $1) +
+		(SELECT COUNT(*) FROM goals WHERE user_id = $1) +
 		(SELECT COUNT(*) FROM categories WHERE user_id = $1 AND system_key IS NULL)`, userID).Scan(&n)
 	return n == 0, err
 }
@@ -472,6 +494,31 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			}
 			if err := writeAmounts(ctx, tx, id, in.Amounts); err != nil {
 				return wrap("budgets", i, err)
+			}
+		}
+		// Goals, with their archived date, accounts and moves as they were;
+		// Validate already checked them as POST /goals would.
+		for i, g := range doc.Goals {
+			id := NewID()
+			if _, err := tx.ExecContext(ctx, `INSERT INTO goals (id, user_id, name, target, due, icon, color, kind, account_id, since, archived_on, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
+				id, userID, g.Name, g.Target, g.Due, g.Icon, g.Color, g.Kind, opt("a", g.AccountKey), g.Since, g.ArchivedOn, now); err != nil {
+				return wrap("goals", i, err)
+			}
+			var accs []string
+			for _, k := range g.AccountKeys {
+				if !slices.Contains(accs, get("a", k)) {
+					accs = append(accs, get("a", k))
+				}
+			}
+			if err := setGoalAccounts(ctx, tx, userID, id, accs); err != nil {
+				return wrap("goals", i, err)
+			}
+			for _, m := range g.Moves {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO goal_moves (id, user_id, goal_id, date, amount, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+					NewID(), userID, id, m.Date, m.Amount, now); err != nil {
+					return wrap("goals", i, err)
+				}
 			}
 		}
 		return nil
