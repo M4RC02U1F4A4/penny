@@ -1,0 +1,72 @@
+/* Resoconti › Anno (frame 78A, issue #235). */
+.yr-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 30px; padding: 26px 28px; }
+.yr-k { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hero-s); }
+.yr-big { font-family: var(--font-display); font-size: 60px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin-top: 10px; }
+.yr-big.neg { color: #ff8b77; }
+.yr-lead { font-size: 15px; color: rgba(255, 255, 255, 0.75); margin: 10px 0 0; line-height: 1.45; }
+.yr-lead.small { font-size: 12.5px; margin-top: 14px; }
+.yr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.yr-stat { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+.yr-stat .lbl { font-size: 12px; font-weight: 600; }
+.yr-stat .v { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.03em; margin-top: 4px; white-space: nowrap; }
+.yr-stat .c { font-size: 12px; margin-top: 2px; color: var(--hero-s); }
+.hero :where(.yr-stat, .yr-lead) .up { color: #6fe0ad; }
+.hero :where(.yr-stat, .yr-lead) .down { color: #ff8b77; }
+.hero .yr-stat .muted { color: var(--hero-s); }
+.yr-cap { display: flex; justify-content: space-between; font-size: 12px; color: var(--hero-s); margin-bottom: 12px; }
+/* Twelve columns: what was put aside above the line, a month that went
+   negative below it, months not reached yet empty. */
+.yr-cols { display: flex; gap: 8px; position: relative; }
+.yr-cols::before { content: ''; position: absolute; left: 0; right: 0; top: 160px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.yr-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.yr-col .pos { height: 160px; display: flex; align-items: flex-end; }
+.yr-col .neg { height: 40px; }
+.yr-col i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(#a99dff, var(--violet)); }
+.yr-col .neg i { background: #ff8b77; border-radius: 3px 3px 6px 6px; max-height: 40px; }
+.yr-col .m { font-size: 11px; color: var(--hero-s); text-align: center; margin-top: 6px; }
+
+.yr-grid { display: grid; gap: 14px; margin-top: 14px; }
+.yr-grid.two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.yr-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.yr-card h2 { font-size: 15px; }
+.yr-card .card-hd { flex-wrap: wrap; row-gap: 2px; }
+.yr-cat { display: grid; grid-template-columns: 10px minmax(90px, 140px) minmax(0, 1fr) 96px 64px; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.yr-cat:first-of-type { border-top: 0; }
+.yr-cat .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-cat .name a { color: inherit; }
+@media (hover: hover) { .yr-cat .name a:hover { text-decoration: underline; } }
+.yr-cat .track { height: 8px; border-radius: 99px; background: var(--inset); overflow: hidden; }
+.yr-cat .track i { display: block; height: 100%; border-radius: 99px; }
+.yr-card .r { text-align: right; font-weight: 600; }
+.yr-card .chg { text-align: right; font-size: 12px; font-weight: 600; }
+.yr-note { margin: 10px 0 0; }
+.yr-minis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.yr-mini { background: var(--surface); border-radius: 14px; padding: 12px 14px; }
+.yr-mini .lbl { font-size: 12px; color: var(--s); font-weight: 600; }
+.yr-mini .v { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.03em; margin: 3px 0 2px; }
+.yr-acc { display: grid; grid-template-columns: minmax(0, 1fr) 96px 64px; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.yr-acc b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-big2 { font-family: var(--font-display); font-size: 30px; font-weight: 800; letter-spacing: -0.03em; margin: 8px 0 2px; }
+.yr-rows { margin-top: 12px; }
+.yr-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.yr-row:first-child { border-top: 0; }
+.yr-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-row .down { font-weight: 600; white-space: nowrap; }
+.yr-row .ink { font-weight: 700; }
+.yr-pills { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.yr-foot { margin: 14px 2px 0; }
+
+/* A narrow desktop window: the chart under the figures. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .yr-hero { grid-template-columns: minmax(0, 1fr); }
+  .yr-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .yr-hero { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 20px 18px; }
+  .yr-big { font-size: 46px; }
+  .yr-stats { grid-template-columns: minmax(0, 1fr); }
+  .yr-grid.two, .yr-grid.three { grid-template-columns: minmax(0, 1fr); }
+  .yr-cols { gap: 5px; }
+  .yr-cat { grid-template-columns: 10px minmax(0, 1fr) 84px 52px; }
+  .yr-cat .track { display: none; }
+}

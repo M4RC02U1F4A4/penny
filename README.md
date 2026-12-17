@@ -31,7 +31,8 @@ can do it too.
   the Friday before or the Monday after when it falls on a weekend.
 - **Budgets** per category or per event, with carry-over.
 - **Reports**: income and expenses by category, a cash flow diagram, net
-  worth over time, investment return per year.
+  worth over time, investment return per year, and a whole year at a
+  glance against the year before.
 - **On the phone**: installable as an app, with push notifications that
   never show an amount.
 - **Your way**: Italian, English, French, Spanish or German; light or dark

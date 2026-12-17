@@ -116,8 +116,8 @@ export function usePeriod() {
 }
 
 /** The "Novembre 2026" button: months of this and last year, and every year
- * from the first account's on. */
-export function PeriodPicker({ value, onChange, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean }) {
+ * from the first account's on; monthsOnly or yearsOnly keep one column. */
+export function PeriodPicker({ value, onChange, monthsOnly, yearsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean }) {
   const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
@@ -137,13 +137,13 @@ export function PeriodPicker({ value, onChange, monthsOnly }: { value: PeriodVal
       </button>
       {open && (
         <div className="picker-menu" role="menu">
-          <div className="picker-col">
+          {!yearsOnly && <div className="picker-col">
             {months.map((p) => (
               <button type="button" role="menuitem" key={p.value} aria-current={p.value === value.value} onClick={() => pick(p)}>
                 {periodLabel(p)}
               </button>
             ))}
-          </div>
+          </div>}
           {!monthsOnly && <div className="picker-col">
             {yearList.map((p) => (
               <button type="button" role="menuitem" key={p.value} aria-current={p.value === value.value} onClick={() => pick(p)}>
@@ -159,14 +159,14 @@ export function PeriodPicker({ value, onChange, monthsOnly }: { value: PeriodVal
 
 /** The period bar of a phone header (frame T1, issue #165): the arrows step
  * to the period before or after, the middle opens the period menu. */
-export function PeriodBar({ value, onChange, monthsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean }) {
+export function PeriodBar({ value, onChange, monthsOnly, yearsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean }) {
   const step = canStep(value)
   return (
     <div className="mh-period">
       <button type="button" className="mh-arr" aria-label={ui.actions.prevPeriod} disabled={!step.prev} onClick={() => onChange(previousPeriod(value))}>
         <ChevronLeft />
       </button>
-      <PeriodPicker value={value} onChange={onChange} monthsOnly={monthsOnly} />
+      <PeriodPicker value={value} onChange={onChange} monthsOnly={monthsOnly} yearsOnly={yearsOnly} />
       <button type="button" className="mh-arr" aria-label={ui.actions.nextPeriod} disabled={!step.next} onClick={() => onChange(nextPeriod(value))}>
         <ChevronRight />
       </button>

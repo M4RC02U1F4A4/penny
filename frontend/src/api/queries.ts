@@ -21,6 +21,7 @@ import type {
   NewUser,
   Occurrence,
   MonthSummary,
+  YearReview,
   Point,
   AccountValue,
   Budget,
@@ -224,6 +225,10 @@ export const useNetWorth = (p: Period, account?: string, enabled = true) =>
     enabled,
     queryFn: () => get<{ items: Point[] }>('/reports/net-worth' + qs({ ...p, account })).then((r) => r.items),
   })
+
+/** The year in review (issue #235): year is "2026". */
+export const useYearReview = (year: string) =>
+  useQuery({ queryKey: ['reports', 'year', year], queryFn: () => get<YearReview>('/reports/year' + qs({ year })) })
 
 export const useInvestments = () =>
   useQuery({

@@ -48,6 +48,8 @@ export type Point = Elem<Ok<'/reports/net-worth'>['items']>
 /** Cash: change over |start|; investment: return of the period. */
 export type AccountValue = Elem<Ok<'/reports/net-worth'>['accounts']>
 export type MonthSummary = Elem<Ok<'/reports/summary'>['months']>
+/** GET /reports/year (issue #235). */
+export type YearReview = S['YearReview']
 
 export interface Page<T> {
   items: T[]
