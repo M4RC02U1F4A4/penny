@@ -169,3 +169,45 @@ func TestMovementsReport(t *testing.T) {
 		t.Fatalf("bob sees %+v", r)
 	}
 }
+
+// The year in review (issue #235): the current year up to today against
+// the same days of the one before, a series posted by the server named
+// with what it cost, and a later year refused.
+func TestReportYear(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 100000)
+	spesa := alice.category("Spesa", "")
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2025-04-10", "amount": -4000, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2025-12-10", "amount": -9000, "category_id": spesa.ID}) // after 30 November
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-03-10", "amount": -6000, "category_id": spesa.ID})
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-12-20", "amount": -7000, "category_id": spesa.ID}) // after today
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1199, "description": "Telefono",
+		"every_n": 1, "unit": "month", "start_date": "2026-11-30", "auto_post": true})
+
+	var y report.YearReview
+	alice.must(http.MethodGet, "/reports/year", nil, http.StatusOK, &y)
+	if y.Year != 2026 || !y.Partial || y.To.String() != "2026-11-30" || y.Previous.To.String() != "2025-11-30" {
+		t.Fatalf("period %+v", y)
+	}
+	if len(y.Categories) != 2 || *y.Categories[0].CategoryID != spesa.ID || y.Categories[0].Spent != 6000 || y.Categories[0].Previous != 4000 {
+		t.Fatalf("categories %+v", y.Categories)
+	}
+	if y.Recurring.Total != 1199 || len(y.Recurring.Series) != 1 || y.Recurring.Series[0].SeriesID != s.ID || len(y.Recurring.New) != 1 {
+		t.Fatalf("recurring %+v", y.Recurring)
+	}
+	// The account opens today: on 31 December 2025 only its earlier
+	// movements count, its opening balance not yet.
+	if y.Movements.Count != 2 || y.NetWorth.Start != -13000 || y.NetWorth.End != 100000-13000-6000-1199 {
+		t.Fatalf("movements %+v, net worth %+v", y.Movements, y.NetWorth)
+	}
+	alice.must(http.MethodGet, "/reports/year?year=2025", nil, http.StatusOK, &y)
+	if y.Partial || y.To.String() != "2025-12-31" || y.Summary.Expenses != 13000 {
+		t.Fatalf("2025 %+v", y)
+	}
+	for _, q := range []string{"2027", "abc", "1899"} {
+		if p := alice.wantProblem(http.MethodGet, "/reports/year?year="+q, nil, http.StatusUnprocessableEntity, "validation_failed"); len(p.Errors) != 1 || p.Errors[0].Field != "year" {
+			t.Fatalf("%s: %+v", q, p)
+		}
+	}
+}

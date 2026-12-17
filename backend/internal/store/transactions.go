@@ -765,6 +765,11 @@ const (
 const fromSeries = `(EXISTS (SELECT 1 FROM occurrences o WHERE o.transaction_id = t.id AND o.user_id = t.user_id)
 	OR (t.transfer_id IS NOT NULL AND EXISTS (SELECT 1 FROM occurrences o WHERE o.transfer_id = t.transfer_id AND o.user_id = t.user_id)))`
 
+// seriesOf is the series a transaction or a leg of a transfer was posted
+// by, NULL for one entered by hand: the same two lookups as fromSeries.
+const seriesOf = `COALESCE((SELECT o.series_id FROM occurrences o WHERE o.transaction_id = t.id AND o.user_id = t.user_id LIMIT 1),
+	(SELECT o.series_id FROM occurrences o WHERE t.transfer_id IS NOT NULL AND o.transfer_id = t.transfer_id AND o.user_id = t.user_id LIMIT 1))`
+
 // isCashback is true for a cashback: linked to its expense, or typed by
 // hand in the Cashback system category.
 const isCashback = `(t.cashback_of IS NOT NULL OR t.category_id IN

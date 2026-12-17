@@ -36,17 +36,18 @@ func (s *Store) LoadReportData(ctx context.Context, userID string, to civil.Date
 		}
 
 		// Recurring is the list's origin filter, fromSeries, so the two
-		// agree on every leg of a transfer posted by a series (issue #224).
+		// agree on every leg of a transfer posted by a series (issue #224);
+		// seriesOf names the series with the same lookups.
 		d.Transactions, err = queryAll(ctx, tx, func(row scanner) (report.Txn, error) {
 			var t report.Txn
-			var cat, tr, cost, merchant, event sql.NullString
+			var cat, tr, cost, merchant, event, series sql.NullString
 			var capital, recurring int
-			err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost, &recurring, &merchant, &t.Description, &event)
+			err := row.Scan(&t.ID, &t.AccountID, &t.Date, &t.Amount, &cat, &tr, &t.Leg, &capital, &cost, &recurring, &merchant, &t.Description, &event, &series)
 			t.CategoryID, t.TransferID, t.CapitalFlow, t.FeeCostAccount = strPtr(cat), strPtr(tr), capital == 1, strPtr(cost)
-			t.Recurring, t.MerchantID, t.EventID = recurring == 1, strPtr(merchant), strPtr(event)
+			t.Recurring, t.MerchantID, t.EventID, t.SeriesID = recurring == 1, strPtr(merchant), strPtr(event), strPtr(series)
 			return t, err
 		}, `SELECT t.id, t.account_id, t.date, t.amount, t.category_id, t.transfer_id, COALESCE(t.leg, ''), t.capital_flow, t.fee_cost_account_id,
-			`+fromSeries+`, t.merchant_id, t.description, t.event_id
+			`+fromSeries+`, t.merchant_id, t.description, t.event_id, `+seriesOf+`
 			FROM transactions t WHERE t.user_id = $1 AND t.date <= $2 AND t.draft = 0`, userID, to)
 		if err != nil {
 			return err

@@ -1887,6 +1887,32 @@ paths:
                             cashback: { type: integer, description: "the part of net_paid_in that is cashback" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/Problem" }
+  /reports/year:
+    get:
+      tags: [reports]
+      summary: A whole year at a glance, with the same days of the year before (issue #235)
+      description: |
+        The year, or 1 January to today for the current one (partial), and
+        the same days one year earlier (29 February becomes 28 February).
+        Every figure is the one the other reports give for those dates:
+        summary and months as /reports/summary, categories net of refunds
+        as /reports/categories, net worth as /reports/net-worth, the
+        investments' year as /reports/investments. Recurring is what the
+        series cost: the counted expenses they posted, a transfer series its
+        fee only. Movements counts the transactions entered, drafts left
+        out and a transfer once. A budget is listed when one of its periods
+        touches the year: periods is how many, over how many ended (or, the
+        current one, are now) above what was available.
+      parameters:
+        - { name: year, in: query, schema: { type: integer, minimum: 1900 }, description: "the current year by default; a later one is invalid" }
+      responses:
+        "200":
+          description: The review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YearReview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Problem" }
   /export:
     get:
       tags: [data]
@@ -2731,6 +2757,115 @@ components:
         left_over: { type: integer }
         put_aside_bp: { type: [integer, "null"] }
         left_over_bp: { type: [integer, "null"] }
+    YearReview:
+      type: object
+      required: [year, from, to, partial, previous, summary, previous_summary, months, net_worth, categories, investments, recurring, movements, budgets, cashback]
+      properties:
+        year: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        partial: { type: boolean, description: "the current year, up to today" }
+        previous:
+          type: object
+          required: [from, to]
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        summary: { $ref: "#/components/schemas/Summary" }
+        previous_summary: { $ref: "#/components/schemas/Summary" }
+        months:
+          type: array
+          items:
+            type: object
+            required: [start, summary]
+            properties:
+              start: { type: string, format: date }
+              summary: { $ref: "#/components/schemas/Summary" }
+        net_worth:
+          type: object
+          required: [start, end]
+          description: at the end of the day before from, and at to
+          properties:
+            start: { type: integer }
+            end: { type: integer }
+        categories:
+          type: array
+          description: "top-level categories that were an expense in either period, largest spent first; category_id null is the uncategorised"
+          items:
+            type: object
+            required: [category_id, spent, previous]
+            properties:
+              category_id: { type: [string, "null"] }
+              spent: { type: integer, description: "what it took, net of refunds, positive; 0 when it was not an expense" }
+              previous: { type: integer }
+        investments:
+          type: [object, "null"]
+          description: "the year of the investment returns, all accounts together; null when no investment account has the year"
+          required: [paid_in, gain, return_bp, fees, accounts]
+          properties:
+            paid_in: { type: integer }
+            gain: { type: integer }
+            return_bp: { type: [integer, "null"] }
+            fees: { type: integer }
+            accounts:
+              type: array
+              description: largest gain first
+              items:
+                type: object
+                required: [account_id, gain, return_bp]
+                properties:
+                  account_id: { type: string }
+                  gain: { type: integer }
+                  return_bp: { type: [integer, "null"] }
+        recurring:
+          type: object
+          required: [total, series, new]
+          properties:
+            total: { type: integer }
+            series:
+              type: array
+              description: each series that took money, largest first
+              items:
+                type: object
+                required: [series_id, total]
+                properties:
+                  series_id: { type: string }
+                  total: { type: integer }
+            new:
+              type: array
+              description: "of those, the series whose first posting ever falls in the period, in the order they started"
+              items: { type: string }
+        movements:
+          type: object
+          required: [count, merchants, top_merchants]
+          properties:
+            count: { type: integer }
+            merchants: { type: integer, description: distinct merchants of those movements }
+            top_merchants:
+              type: array
+              description: "up to three, most expenses first (then the largest total), from the movements report's merchants"
+              items:
+                type: object
+                required: [merchant_id, count, total]
+                properties:
+                  merchant_id: { type: string }
+                  count: { type: integer }
+                  total: { type: integer }
+        budgets:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              description: in the budgets' order
+              items:
+                type: object
+                required: [budget_id, periods, over]
+                properties:
+                  budget_id: { type: string }
+                  periods: { type: integer }
+                  over: { type: integer }
+        cashback: { type: integer, description: "what came in under the system category Cashback, any account" }
     ExportDocument:
       type: object
       description: |

@@ -3900,6 +3900,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A whole year at a glance, with the same days of the year before (issue
+         * @description The year, or 1 January to today for the current one (partial), and
+         *     the same days one year earlier (29 February becomes 28 February).
+         *     Every figure is the one the other reports give for those dates:
+         *     summary and months as /reports/summary, categories net of refunds
+         *     as /reports/categories, net worth as /reports/net-worth, the
+         *     investments' year as /reports/investments. Recurring is what the
+         *     series cost: the counted expenses they posted, a transfer series its
+         *     fee only. Movements counts the transactions entered, drafts left
+         *     out and a transfer once. A budget is listed when one of its periods
+         *     touches the year: periods is how many, over how many ended (or, the
+         *     current one, are now) above what was available.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description the current year by default; a later one is invalid */
+                    year?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YearReview"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/export": {
         parameters: {
             query?: never;
@@ -4704,6 +4758,84 @@ export interface components {
             left_over: number;
             put_aside_bp: number | null;
             left_over_bp: number | null;
+        };
+        YearReview: {
+            year: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description the current year, up to today */
+            partial: boolean;
+            previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            summary: components["schemas"]["Summary"];
+            previous_summary: components["schemas"]["Summary"];
+            months: {
+                /** Format: date */
+                start: string;
+                summary: components["schemas"]["Summary"];
+            }[];
+            /** @description at the end of the day before from, and at to */
+            net_worth: {
+                start: number;
+                end: number;
+            };
+            /** @description top-level categories that were an expense in either period, largest spent first; category_id null is the uncategorised */
+            categories: {
+                category_id: string | null;
+                /** @description what it took, net of refunds, positive; 0 when it was not an expense */
+                spent: number;
+                previous: number;
+            }[];
+            /** @description the year of the investment returns, all accounts together; null when no investment account has the year */
+            investments: {
+                paid_in: number;
+                gain: number;
+                return_bp: number | null;
+                fees: number;
+                /** @description largest gain first */
+                accounts: {
+                    account_id: string;
+                    gain: number;
+                    return_bp: number | null;
+                }[];
+            } | null;
+            recurring: {
+                total: number;
+                /** @description each series that took money, largest first */
+                series: {
+                    series_id: string;
+                    total: number;
+                }[];
+                /** @description of those, the series whose first posting ever falls in the period, in the order they started */
+                new: string[];
+            };
+            movements: {
+                count: number;
+                /** @description distinct merchants of those movements */
+                merchants: number;
+                /** @description up to three, most expenses first (then the largest total), from the movements report's merchants */
+                top_merchants: {
+                    merchant_id: string;
+                    count: number;
+                    total: number;
+                }[];
+            };
+            budgets: {
+                /** @description in the budgets' order */
+                items: {
+                    budget_id: string;
+                    periods: number;
+                    over: number;
+                }[];
+            };
+            /** @description what came in under the system category Cashback, any account */
+            cashback: number;
         };
         /**
          * @description Version 1. Rows refer to each other by key (unique within a section),

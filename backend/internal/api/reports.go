@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/ledger"
@@ -184,6 +185,32 @@ func (a *api) reportInvestments(w http.ResponseWriter, r *http.Request, c *Calle
 		body["all"] = report.ReturnsAll(d, today)
 	}
 	writeJSON(w, http.StatusOK, body)
+	return nil
+}
+
+// reportYear is the year in review (issue #235): ?year=, the current one
+// by default, never a later one.
+func (a *api) reportYear(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	today := a.today()
+	year := today.Year()
+	if v := r.URL.Query().Get("year"); v != "" {
+		y, err := strconv.Atoi(v)
+		if err != nil || y < 1900 || y > today.Year() {
+			return invalid(field("year", "invalid"))
+		}
+		year = y
+	}
+	defs, due, err := a.store.LoadBudgets(r.Context(), c.UserID(), today)
+	if err != nil {
+		return err
+	}
+	// Up to the end of this year, as a budget's history: a budget's current
+	// period counts the movements dated after today.
+	d, err := a.reportData(r, c, civil.EndOfYear(today))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, report.Year(d, defs, due, year, today))
 	return nil
 }
 

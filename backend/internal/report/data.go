@@ -50,6 +50,10 @@ type Txn struct {
 	// Recurring marks a transaction posted by an occurrence of a series:
 	// a budget's pace does not extrapolate it (issue #135).
 	Recurring bool
+	// SeriesID is the series that posted it, a leg of a transfer posted by
+	// one included (the year review's cost per series, issue #235); the
+	// store sets it whenever Recurring is true.
+	SeriesID *string
 }
 
 // Transfer is what reports need of a transfer.
