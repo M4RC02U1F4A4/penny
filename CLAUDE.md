@@ -83,6 +83,11 @@ their code.
 - **Budgets**: per category (monthly, quarterly, yearly or over chosen
   dates) with carry-over, and per event (expenses of any category added by
   hand). Design: `docs/superpowers/specs/2026-12-01-budget-design.md`.
+- **Savings goals**: a target, maybe by a month, that follows the
+  balance of some accounts or is a pot inside a cash account filled by
+  hand; a pot's money is not a movement, and an account counts for a
+  goal that follows it only the part its pots leave free.
+  Design: `docs/superpowers/specs/2026-12-17-savings-goals-design.md`.
 - **Notifications**: Web Push sent by the server itself (packages `push`
   and `notify`, no outside script): one per recurring payment waiting to
   be confirmed, one when a budget goes over its amount or above its pace;

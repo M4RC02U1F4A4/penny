@@ -30,6 +30,8 @@ can do it too.
 - **Recurring payments** that post themselves on their due date, or on
   the Friday before or the Monday after when it falls on a weekend.
 - **Budgets** per category or per event, with carry-over.
+- **Savings goals** that follow the balance of accounts, or pots inside
+  an account filled by hand.
 - **Reports**: income and expenses by category, a cash flow diagram, net
   worth over time, investment return per year, and a whole year at a
   glance against the year before.

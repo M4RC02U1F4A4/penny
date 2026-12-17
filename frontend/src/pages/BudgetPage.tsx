@@ -12,6 +12,7 @@ import { addMonths, cap, daysInMonth, formatDayMonth, formatMonthYear, monthName
 import { formatCents } from '../lib/money'
 import { BudgetDialog } from './BudgetDialog'
 import { EventsColumn } from './EventPage'
+import { GoalsCard } from './goals/Goals'
 import { Page } from './panels'
 import '../styles/budget.css'
 
@@ -264,7 +265,10 @@ export function BudgetPage() {
             )}
           </div>
         </div>
-        <EventsColumn />
+        <div className="bud-side">
+          <EventsColumn />
+          <GoalsCard />
+        </div>
       </div>
       {dialog && <BudgetDialog budget={dialog.budget} status={items.find((s) => s.budget_id === dialog.budget?.id)} onClose={() => setDialog(null)} />}
     </Page>

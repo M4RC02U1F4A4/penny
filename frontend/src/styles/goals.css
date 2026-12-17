@@ -1,0 +1,66 @@
+/* Savings goals (frames 79A and 79B, issue #237): blocks like the events',
+   a bar with the line of today, and the pots of an account. */
+.bud-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.gl { display: block; width: calc(100% - 32px); margin: 0 16px 10px; padding: 14px 16px 12px; border: 0; border-radius: 20px; background: var(--surface); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+@media (hover: hover) { .gl:hover { background: color-mix(in srgb, var(--inset) 70%, var(--surface)); } }
+.gl.archived { opacity: 0.6; }
+.gl-h { display: flex; align-items: center; gap: 10px; }
+.gl-h > .ic { width: 36px; height: 36px; border-radius: 12px; flex: none; }
+.gl-name { min-width: 0; flex: 1; display: block; }
+.gl-name b { display: block; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-name small { display: block; font-size: 12px; color: var(--s); margin-top: 2px; }
+.gl-amt { text-align: right; flex: none; }
+.gl-amt b { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.gl-amt small { display: block; font-size: 11.5px; color: var(--s); }
+.gl-bar { position: relative; height: 9px; border-radius: 99px; background: var(--inset); margin-top: 12px; }
+.gl-bar i { display: block; height: 100%; border-radius: 99px; }
+.gl-bar s { position: absolute; top: -4px; width: 2px; height: 17px; border-radius: 2px; background: var(--p); text-decoration: none; }
+.gl-st { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.gl-st > span { display: inline-flex; align-items: center; gap: 5px; color: var(--s); }
+.gl-st > span.up { color: var(--green); }
+.gl-st > span.amb, .gl-name small.amb { color: #c27a12; }
+.gl-st b { font-weight: 600; white-space: nowrap; }
+.gl-note { margin: 10px 16px 0; }
+
+/* The dialog. */
+.gl-kind { align-self: flex-start; }
+.gl-opts { display: flex; flex-direction: column; gap: 6px; }
+.gl-opt { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface); font-size: 13px; cursor: pointer; }
+.gl-opt.on { background: color-mix(in srgb, var(--violet) 10%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--violet); }
+.gl-opt.off { opacity: 0.55; cursor: default; }
+.gl-opt input { width: 16px; height: 16px; margin: 0; accent-color: var(--violet); flex: none; }
+.gl-opt > span:first-of-type { flex: 1; min-width: 0; }
+.gl-opt small { display: block; font-size: 11.5px; color: var(--s); }
+.gl-opt .v { font-weight: 600; }
+.ev-icons.gl-icons { grid-template-columns: repeat(10, 1fr); }
+.gl-for { display: flex; align-items: center; font-weight: 600; }
+.big-input { height: 50px; font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+
+/* The pots of an account. */
+.gl-pots { padding: 0 0 12px; overflow: hidden; }
+.gl-pots .card-hd .btn { height: 32px; }
+.gl-split { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; margin: 0 20px 6px; background: var(--inset); }
+.gl-split i { display: block; height: 100%; }
+.gl-split i.free { background: color-mix(in srgb, var(--t) 45%, transparent); }
+.gl-pot { display: flex; align-items: center; gap: 10px; padding: 10px 20px 10px 0; border-top: 1px solid var(--line); }
+.gl-pot:first-of-type { border-top: 0; }
+.gl-pot-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 2px 0 2px 20px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.gl-pot-main > .ic { width: 36px; height: 36px; border-radius: 12px; flex: none; }
+.gl-pot .gl-bar { margin-top: 8px; }
+.gl-acts { display: flex; gap: 6px; flex: none; }
+.gl-acts .chip { background: var(--surface); }
+.gl-acts .chip.v { background: color-mix(in srgb, var(--violet) 12%, var(--surface)); color: color-mix(in srgb, var(--violet) 80%, var(--ink)); }
+.gl-acts .chip:disabled { opacity: 0.45; cursor: default; }
+.gl-free { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 16px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface); font-size: 13px; color: var(--s); }
+.gl-free b { color: var(--p); font-weight: 700; }
+.gl-free.neg { color: var(--red); }
+
+@media (max-width: 760px) {
+  /* On the phone a pot is two rows: name, amount and bar, then the
+     buttons under the name. */
+  .gl-pot { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px; }
+  .gl-pot-main { padding: 0; width: 100%; }
+  .gl-acts { padding-left: 48px; }
+  .gl-split { margin: 0 16px 6px; }
+  .ev-icons.gl-icons { grid-template-columns: repeat(5, 1fr); }
+}

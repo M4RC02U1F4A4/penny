@@ -28,6 +28,9 @@ import type {
   BudgetInput,
   BudgetStatus,
   BudgetEvent,
+  Goal,
+  GoalInput,
+  GoalMove,
   EventInput,
   OwedList,
   OwedShare,
@@ -277,6 +280,11 @@ export const useOwed = () => useQuery({ queryKey: ['owed'], queryFn: () => get<O
 export const useEvents = (archived = false) =>
   useQuery({ queryKey: ['events', archived], queryFn: () => get<{ items: BudgetEvent[] }>('/events' + qs({ archived })).then((r) => r.items) })
 
+/** Savings goals (issue #237): the archived ones too when asked, or the
+ * pots of one account. */
+export const useGoals = (f: { archived?: boolean; account?: string } = {}) =>
+  useQuery({ queryKey: ['goals', f], queryFn: () => get<{ items: Goal[] }>('/goals' + qs(f)).then((r) => r.items) })
+
 export const useEvent = (id: string | undefined) =>
   useQuery({ queryKey: ['events', 'one', id], enabled: !!id, queryFn: () => get<BudgetEvent>(`/events/${encodeURIComponent(id!)}`) })
 
@@ -340,6 +348,10 @@ export const writes = {
   updateEvent: ({ id, ...body }: WithId<EventInput>) => patch<BudgetEvent>(`/events/${id}`, body),
   deleteEvent: (id: string) => del(`/events/${id}`),
   addToEvent: ({ id, ids }: { id: string; ids: string[] }) => post<void>(`/events/${id}/transactions`, { ids }),
+  createGoal: (body: GoalInput) => post<Goal>('/goals', body),
+  updateGoal: ({ id, ...body }: WithId<GoalInput>) => patch<Goal>(`/goals/${id}`, body),
+  deleteGoal: (id: string) => del(`/goals/${id}`),
+  moveGoal: ({ id, ...body }: { id: string; date: string; amount: number }) => post<GoalMove>(`/goals/${id}/moves`, body),
   createToken: (body: { name: string; scope: Token['scope'] }) => post<Token & { token: string }>('/tokens', body),
   deleteToken: (id: string) => del(`/tokens/${id}`),
   createUser: (body: NewUser) => post<User>('/users', body),

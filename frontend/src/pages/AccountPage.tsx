@@ -22,6 +22,7 @@ import { ValuationDialog } from './ValuationDialog'
 import { Page, useTransactionPanel } from './panels'
 import { ChartRangePicker, axisLabels, chartChange, chartWindow, useChartRange } from '../components/ChartRange'
 import '../styles/account.css'
+import { PotsCard } from './goals/Goals'
 
 /** A movement of the account as one line. A transfer's fee paid by this
  * account is a line of its own, nested under the transfer when both are
@@ -396,31 +397,34 @@ export function AccountPage() {
       ) : checking ? (
         <SpotCheck account={account} accounts={accounts} categories={categories} onDone={() => setChecking(false)} />
       ) : (
-        <div className="card tx-list">
-          <div className="card-hd pad">
-            <h2>{ui.accountPage.list}</h2>
-            <Link to={`/movimenti?account=${account.id}`} className="link">
-              {ui.accountPage.openFiltered}
-            </Link>
+        <>
+          <PotsCard account={account} />
+          <div className="card tx-list">
+            <div className="card-hd pad">
+              <h2>{ui.accountPage.list}</h2>
+              <Link to={`/movimenti?account=${account.id}`} className="link">
+                {ui.accountPage.openFiltered}
+              </Link>
+            </div>
+            {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
+            {days.map((d) => (
+              <section key={d.date} className="tx-day">
+                <header>
+                  <span>{formatDayHeading(d.date)}</span>
+                  <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
+                </header>
+                {d.lines.map((l) => (
+                  <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest={false} onOpen={() => open(l.t)} />
+                ))}
+              </section>
+            ))}
+            {query.hasNextPage && (
+              <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()}>
+                {ui.actions.loadMore}
+              </button>
+            )}
           </div>
-          {query.isError ? <LoadError error={query.error} /> : days.length === 0 && !query.isLoading && <div className="empty">{ui.overview.nothingYet}</div>}
-          {days.map((d) => (
-            <section key={d.date} className="tx-day">
-              <header>
-                <span>{formatDayHeading(d.date)}</span>
-                <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
-              </header>
-              {d.lines.map((l) => (
-                <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest={false} onOpen={() => open(l.t)} />
-              ))}
-            </section>
-          ))}
-          {query.hasNextPage && (
-            <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()}>
-              {ui.actions.loadMore}
-            </button>
-          )}
-        </div>
+        </>
       )}
     </Page>
   )
