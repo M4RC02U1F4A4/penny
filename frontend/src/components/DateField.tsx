@@ -6,8 +6,10 @@ import { dayFirst, readDate, typeDate } from '../lib/dateField'
 /** A date field that reads and takes day / month / year in every language
  * (canvas frame 72, issue #206): a browser's own date field follows its
  * locale, month first in US English. The button opens the browser's
- * calendar. `value` and `onChange` speak YYYY-MM-DD; while what is typed is
- * not a date the value is empty, and leaving the field says so. */
+ * calendar; on a touch screen the native date input itself, transparent
+ * over the button, takes the tap (issue #238). `value` and `onChange`
+ * speak YYYY-MM-DD; while what is typed is not a date the value is empty,
+ * and leaving the field says so. */
 export function DateField({ id, value, onChange, min, required, className = '', 'aria-label': label }: {
   id?: string
   value: string
