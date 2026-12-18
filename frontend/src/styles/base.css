@@ -24,14 +24,19 @@ input, textarea, [contenteditable], .token-box code, .docs pre, .docs code {
   -webkit-touch-callout: default;
 }
 html, body { overscroll-behavior: none; }
+/* The ground: two faint glows of the accent colour on the surface
+   («Profondità», issue #184). Placed against the viewport (dvh, not %),
+   so the phone header, which paints it again over the same spot (issue
+   #239), lines up with the body under it. */
+html {
+  --ground:
+    radial-gradient(900px 520px at 85% -8dvh, color-mix(in srgb, var(--violet) 10%, transparent), transparent 60%),
+    radial-gradient(700px 500px at 30% 110dvh, color-mix(in srgb, var(--violet) 6%, transparent), transparent 60%),
+    var(--surface);
+}
 body {
   font-family: var(--font);
-  /* Two faint glows of the accent colour on the ground («Profondità»,
-     issue #184). */
-  background:
-    radial-gradient(900px 520px at 85% -8%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 60%),
-    radial-gradient(700px 500px at 30% 110%, color-mix(in srgb, var(--violet) 6%, transparent), transparent 60%),
-    var(--surface);
+  background: var(--ground);
   background-attachment: fixed;
   color: var(--p);
   font-size: 14px;

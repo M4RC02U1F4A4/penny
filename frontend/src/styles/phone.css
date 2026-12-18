@@ -10,7 +10,9 @@
    the top of the screen. That band reaches about as far again as the
    safe-area inset (#134 allowed 20px and the title row stayed smeared,
    issue #164), so content starts at twice the inset. With no inset
-   (browsers, Android, desktop) it is 0 as before. */
+   (browsers, Android, desktop, and iOS with the default status bar,
+   which lays the page out below it) it is 0; there the band is removed
+   by the sticky header instead (issue #239). */
 :root { --safe-top: calc(2 * env(safe-area-inset-top, 0px)); }
 /* How far the floating bottom bar sits from the screen's foot (issue
    #173): on an iPhone it goes down over the area of the home indicator,
@@ -250,7 +252,13 @@
 /* One header on every page (Doop T0–T4, issue #165): the title row with
    round buttons in a fixed order, then the period bar and the search. */
 @media (max-width: 760px) {
-  .top.mh-top { display: block; padding: calc(12px + var(--safe-top)) 16px 6px; min-height: 0; }
+  /* An installed iOS 26 app blurs a band about 105pt tall at the top of
+     the screen, over the title row, whatever the padding (issue #239).
+     WebKit paints a solid colour there instead when a sticky or fixed
+     box, as wide as the screen, sits at the top with a background
+     colour: the header, with the page's ground so it looks the same.
+     z-index keeps the period menu that opens from it above the page. */
+  .top.mh-top { display: block; padding: calc(12px + var(--safe-top)) 16px 6px; min-height: 0; position: sticky; top: 0; z-index: 20; background: var(--ground); }
   .mh-row { display: flex; align-items: center; gap: 10px; height: 44px; }
   .mh-title { flex: 1; min-width: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mh-acts { display: flex; gap: 8px; flex: none; }
