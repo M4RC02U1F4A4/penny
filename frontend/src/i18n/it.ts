@@ -21,7 +21,7 @@ export const it = {
     weekdays: ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'],
     weekdaysShort: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'],
     /** "sabato 29 novembre" */
-    dayHeading: (weekday: string, d: number, month: string) => `${weekday} ${d} ${month}`,
+    dayHeading: (weekday: string, d: number, month: string, y?: number) => `${weekday} ${d} ${month}${y ? ` ${y}` : ''}`,
     /** "lun 1 dic" */
     shortDay: (weekdayShort: string, d: number, monthShort: string) => `${weekdayShort} ${d} ${monthShort}`,
     /** "27 nov" */
@@ -143,6 +143,7 @@ export const it = {
     splitInto: (n: number) => `diviso in ${n} spese`,
     splitOf: (total: string) => `di ${total}`,
     period: 'Periodo',
+    allPeriods: 'Tutti i periodi',
     splitCategories: (n: number) => (n === 1 ? '1 categoria' : `${n} categorie`),
     splitPart: 'parte di una spesa divisa',
     account: 'Conto',

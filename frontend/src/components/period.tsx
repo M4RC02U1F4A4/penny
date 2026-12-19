@@ -116,8 +116,10 @@ export function usePeriod() {
 }
 
 /** The "Novembre 2026" button: months of this and last year, and every year
- * from the first account's on; monthsOnly or yearsOnly keep one column. */
-export function PeriodPicker({ value, onChange, monthsOnly, yearsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean }) {
+ * from the first account's on; monthsOnly or yearsOnly keep one column.
+ * With all, it reads «Tutti i periodi» and cannot be opened: the page is
+ * looking through the whole history (Movimenti's search, issue #240). */
+export function PeriodPicker({ value, onChange, monthsOnly, yearsOnly, all }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean; all?: boolean }) {
   const { open, setOpen, ref } = usePopover()
   const now = today()
   const y = Number(now.slice(0, 4))
@@ -130,12 +132,12 @@ export function PeriodPicker({ value, onChange, monthsOnly, yearsOnly }: { value
   }
   return (
     <div className="picker" ref={ref}>
-      <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="btn" aria-expanded={open && !all} disabled={all} onClick={() => setOpen(!open)}>
         <Calendar />
-        {periodLabel(value)}
-        <ChevronDown />
+        {all ? ui.tx.allPeriods : periodLabel(value)}
+        {!all && <ChevronDown />}
       </button>
-      {open && (
+      {open && !all && (
         <div className="picker-menu" role="menu">
           {!yearsOnly && <div className="picker-col">
             {months.map((p) => (
@@ -159,14 +161,14 @@ export function PeriodPicker({ value, onChange, monthsOnly, yearsOnly }: { value
 
 /** The period bar of a phone header (frame T1, issue #165): the arrows step
  * to the period before or after, the middle opens the period menu. */
-export function PeriodBar({ value, onChange, monthsOnly, yearsOnly }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean }) {
-  const step = canStep(value)
+export function PeriodBar({ value, onChange, monthsOnly, yearsOnly, all }: { value: PeriodValue; onChange: (p: PeriodValue) => void; monthsOnly?: boolean; yearsOnly?: boolean; all?: boolean }) {
+  const step = all ? { prev: false, next: false } : canStep(value)
   return (
     <div className="mh-period">
       <button type="button" className="mh-arr" aria-label={ui.actions.prevPeriod} disabled={!step.prev} onClick={() => onChange(previousPeriod(value))}>
         <ChevronLeft />
       </button>
-      <PeriodPicker value={value} onChange={onChange} monthsOnly={monthsOnly} yearsOnly={yearsOnly} />
+      <PeriodPicker value={value} onChange={onChange} monthsOnly={monthsOnly} yearsOnly={yearsOnly} all={all} />
       <button type="button" className="mh-arr" aria-label={ui.actions.nextPeriod} disabled={!step.next} onClick={() => onChange(nextPeriod(value))}>
         <ChevronRight />
       </button>

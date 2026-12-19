@@ -21,7 +21,7 @@ export const fr: Dict = {
     weekdays: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
     weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
     /** "samedi 29 novembre" */
-    dayHeading: (weekday: string, d: number, month: string) => `${weekday} ${nth(d)} ${month}`,
+    dayHeading: (weekday: string, d: number, month: string, y?: number) => `${weekday} ${nth(d)} ${month}${y ? ` ${y}` : ''}`,
     /** "lun. 1er déc." */
     shortDay: (weekdayShort: string, d: number, monthShort: string) => `${weekdayShort} ${nth(d)} ${monthShort}`,
     /** "27 nov." */
@@ -140,6 +140,7 @@ export const fr: Dict = {
     splitInto: (n: number) => `divisé en ${n} parts`,
     splitOf: (total: string) => `sur ${total}`,
     period: 'Période',
+    allPeriods: 'Toutes les périodes',
     splitCategories: (n: number) => (n <= 1 ? `${n} catégorie` : `${n} catégories`),
     splitPart: 'part d’un paiement divisé',
     account: 'Compte',

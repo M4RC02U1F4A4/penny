@@ -144,6 +144,20 @@ describe('numbers without cents follow the language (issue #220)', () => {
   })
 })
 
+describe('a day heading outside the current year carries it (issue #240)', () => {
+  test.each([
+    ['it', 'Venerdì 28 novembre 2025'],
+    ['en', 'Friday 28 November 2025'],
+    ['fr', 'Vendredi 28 novembre 2025'],
+    ['es', 'Viernes 28 de noviembre de 2025'],
+    ['de', 'Freitag, 28. November 2025'],
+  ] as const)('%s', (lang, heading) => {
+    setLanguage(lang)
+    expect(formatDayHeading('2025-11-28', 2026)).toBe(heading)
+    expect(formatDayHeading('2025-11-28', 2025)).toBe(heading.replace(/( de)? 2025$/, ''))
+  })
+})
+
 describe('errorText of any error', () => {
   test('an ApiError by its code, anything else by the general words', () => {
     expect(errorText(new ApiError(404, 'not_found', ''))).toBe(errorText('not_found'))

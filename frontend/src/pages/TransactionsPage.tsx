@@ -21,6 +21,7 @@ import { downloadFile } from '../lib/download'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
 import { openOwed } from '../lib/owed'
+import { useAutoLoad } from '../lib/useAutoLoad'
 import { useDebounced } from '../lib/useDebounced'
 import { usePhone } from '../lib/usePhone'
 import { usePopover } from '../lib/usePopover'
@@ -31,6 +32,7 @@ import { FilterSheet } from './movements/PhoneFilters'
 import { AnalysisView } from './movements/AnalysisView'
 import { CompareView } from './movements/CompareView'
 import { allMovements, movementsCSV } from './movements/exportCSV'
+import { listRange } from './movements/listRange'
 import '../styles/transactions.css'
 
 /** The account of a row, after a dot of its colour (D3, issue #171). */
@@ -318,10 +320,11 @@ export function TransactionsPage() {
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
   const ownRange = from && to ? { from, to } : null
-  // A merchant or account opened from its page shows its whole history.
-  const range = openedMerchant || opened ? {} : (ownRange ?? periodRange(period))
   // The list asks the server once the text has stopped changing.
   const search = useDebounced(q)
+  // A merchant or account opened from its page shows its whole history.
+  const whole = !!(openedMerchant || opened)
+  const range = listRange({ period, search, own: ownRange, whole })
   const amounts = { amount_min: amountCents(more.amountMin), amount_max: amountCents(more.amountMax) }
   const filter: TransactionFilter = {
     ...range, account, category, kind, q: search, merchant, needs_review: review || undefined, draft: more.state === 'draft' || undefined,
@@ -331,6 +334,11 @@ export function TransactionsPage() {
   // returns to it.
   const view = params.get('view') === 'analysis' ? 'analysis' : params.get('view') === 'compare' ? 'compare' : ''
   const query = useTransactions(filter, 50, view === '')
+  // A search looks through every period (issue #240): the period control
+  // says so and waits for the search to be emptied.
+  const allPeriods = view === '' && search.trim() !== '' && !ownRange && !whole
+  // The next 50 come by themselves at the end of the list (issue #240).
+  const endOfList = useAutoLoad<HTMLButtonElement>(!!query.hasNextPage && !query.isFetchingNextPage, () => void query.fetchNextPage())
   const analysisRange = ownRange ?? periodRange(period)
   const analysisFilter = { kind: kind === 'income' ? ('income' as const) : ('expenses' as const), account, category, merchant, event: more.event, ...amounts, origin: more.origin }
   const accounts = useAccounts(true).data ?? []
@@ -389,6 +397,8 @@ export function TransactionsPage() {
   }
 
   const now = today()
+  // A search or a whole history can reach other years: their days say so.
+  const thisYear = Number(now.slice(0, 4))
   /** Sets one parameter of the URL ('' removes it), keeping the others. */
   const setParam = (name: string, v: string, replace = true) => {
     const next = new URLSearchParams(params)
@@ -483,7 +493,7 @@ export function TransactionsPage() {
       title={ui.nav.transactions}
       bodyClass="tx-body"
       phone={{
-        period: <PeriodBar value={period} onChange={pickPeriod} />,
+        period: <PeriodBar value={period} onChange={pickPeriod} all={allPeriods} />,
         more: view === '' ? [{ label: ui.actions.exportCSV, onClick: exportCSV }] : undefined,
         // Analisi and Confronta have no search: their Filtri button ends
         // the row of the views instead (issue #203).
@@ -498,7 +508,7 @@ export function TransactionsPage() {
       actions={
         <>
           {view === '' && <SearchBox placeholder={ui.actions.searchTransactions} value={q} onChange={setQ} />}
-          <PeriodPicker value={period} onChange={pickPeriod} />
+          <PeriodPicker value={period} onChange={pickPeriod} all={allPeriods} />
           <button type="button" className="btn dark new-tx" title={`${ui.actions.newTransaction} (N)`} onClick={() => open(null)}>
             <Plus />
             {ui.actions.newTransaction}
@@ -562,7 +572,7 @@ export function TransactionsPage() {
         {days.map((d) => (
           <section key={d.date} className="tx-day">
             <header>
-              <span>{d.date === now ? `${ui.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date)}</span>
+              <span>{d.date === now ? `${ui.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date, thisYear)}</span>
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
             {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead, shown }) =>
@@ -618,7 +628,7 @@ export function TransactionsPage() {
           </section>
         ))}
         {query.hasNextPage && (
-          <button type="button" className="btn ghost more" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+          <button type="button" ref={endOfList} className="btn ghost more" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
             {ui.actions.loadMore}
           </button>
         )}

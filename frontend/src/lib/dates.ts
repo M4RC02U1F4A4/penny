@@ -96,10 +96,10 @@ export function today(now: Date = new Date()): string {
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** "Sabato 29 novembre" */
-export function formatDayHeading(date: string): string {
-  const { m, d } = parse(date)
-  return cap(ui.dates.dayHeading(weekdayName(weekday(date)), d, monthName(m)))
+/** "Sabato 29 novembre", or "Sabato 29 novembre 2025" outside the given year. */
+export function formatDayHeading(date: string, currentYear?: number): string {
+  const { y, m, d } = parse(date)
+  return cap(ui.dates.dayHeading(weekdayName(weekday(date)), d, monthName(m), currentYear !== undefined && y !== currentYear ? y : undefined))
 }
 
 /** "lun 1 dic" */
