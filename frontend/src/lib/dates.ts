@@ -2,7 +2,7 @@
 // them. Nothing here goes through new Date("YYYY-MM-DD"), which reads UTC
 // and shows the day before in western zones.
 
-import { ui } from '../i18n'
+import { language, ui } from '../i18n'
 
 // Names in the language of the interface (issue #154): read at each call,
 // so they follow a change of language.
@@ -95,6 +95,16 @@ export function today(now: Date = new Date()): string {
 }
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** A word of the interface inside a phrase: small, except in German, whose
+ * nouns keep their capital (issue #267). */
+export const inText = (s: string) => (language === 'de' ? s : s.toLowerCase())
+
+/** "sabato 29 novembre", as the language writes it inside a phrase. */
+export function dayInText(date: string): string {
+  const { m, d } = parse(date)
+  return ui.dates.dayHeading(weekdayName(weekday(date)), d, monthName(m), undefined)
+}
 
 /** "Sabato 29 novembre", or "Sabato 29 novembre 2025" outside the given year. */
 export function formatDayHeading(date: string, currentYear?: number): string {

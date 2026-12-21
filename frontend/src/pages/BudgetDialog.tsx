@@ -8,7 +8,7 @@ import { useConfirm } from '../components/Confirm'
 import { Modal } from '../components/Modal'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { nextPeriodStart, periodName, periodStartOf, withAmount, type Amount, type BudgetPeriod } from '../lib/budgets'
-import { today } from '../lib/dates'
+import { inText, today } from '../lib/dates'
 import { BudgetHistoryChart, BudgetSuggestionBox } from './BudgetInsights'
 import { formatCents, parseEuro } from '../lib/money'
 import { DateField } from '../components/DateField'
@@ -211,7 +211,7 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
         {budget ? (
           <div className="faint small">{ui.budget.fixedHint}</div>
         ) : (
-          <div className="note-box">{ui.budget.note(name || ui.budget.category.toLowerCase())}</div>
+          <div className="note-box">{ui.budget.note(name || inText(ui.budget.category))}</div>
         )}
       </Modal>
     </form>

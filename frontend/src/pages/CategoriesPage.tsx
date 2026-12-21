@@ -11,7 +11,7 @@ import { useConfirm } from '../components/Confirm'
 import { Panel, SearchBox } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
 import { budgetsDeletedWith } from '../lib/budgets'
-import { relativeDay, today } from '../lib/dates'
+import { inText, relativeDay, today } from '../lib/dates'
 import { formatCents } from '../lib/money'
 import { showError } from '../lib/notice'
 import { matches } from '../lib/search'
@@ -159,7 +159,7 @@ function CategoryPanel({ id, onClose, parentFor }: { id: string | null; onClose:
           <div className="field">
             <label htmlFor="c-move">{ui.categories.mergeOrDelete}</label>
             <select id="c-move" className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-              <option value="">{ui.categories.moveTo(count)} {ui.categories.moveToNone.toLowerCase()}</option>
+              <option value="">{ui.categories.moveTo(count)} {inText(ui.categories.moveToNone)}</option>
               {all
                 .filter((c) => c.id !== category.id && c.parent_id !== category.id && !c.system_key)
                 .map((c) => (

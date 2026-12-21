@@ -13,7 +13,7 @@ import { LineChart } from '../components/charts/LineChart'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { movementName } from '../lib/movements'
-import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, today } from '../lib/dates'
+import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, inText, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
@@ -248,7 +248,7 @@ export function AccountPage() {
           <span className="acc-title-t">
             {account.name}
             <small>
-              {ui.account.kinds[account.kind]} · {ui.account.subtypes[account.subtype]?.toLowerCase()}
+              {ui.account.kinds[account.kind]} · {inText(ui.account.subtypes[account.subtype] ?? '')}
               {account.archived && ` · ${ui.accountPage.archived}`}
             </small>
           </span>
@@ -257,7 +257,7 @@ export function AccountPage() {
       phone={{
         title: account.name,
         back: '/',
-        subtitle: `${ui.account.kinds[account.kind]} · ${ui.account.subtypes[account.subtype]?.toLowerCase()}${account.archived ? ` · ${ui.accountPage.archived}` : ''}`,
+        subtitle: `${ui.account.kinds[account.kind]} · ${inText(ui.account.subtypes[account.subtype] ?? '')}${account.archived ? ` · ${ui.accountPage.archived}` : ''}`,
         more: [
           ...(invest ? [] : [{ label: ui.accountPage.check, onClick: () => setChecking(!checking) }]),
           { label: ui.accountPage.edit, onClick: () => setDialog('edit') },
@@ -410,7 +410,7 @@ export function AccountPage() {
             {days.map((d) => (
               <section key={d.date} className="tx-day">
                 <header>
-                  <span>{formatDayHeading(d.date)}</span>
+                  <span>{formatDayHeading(d.date, Number(now.slice(0, 4)))}</span>
                   <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{formatCents(d.total, { sign: d.total > 0 })}</span>
                 </header>
                 {d.lines.map((l) => (

@@ -101,7 +101,7 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
         {days.map((d) => (
           <section key={d.date} className="tx-day">
             <header>
-              <span>{formatDayHeading(d.date)}</span>
+              <span>{formatDayHeading(d.date, Number(today().slice(0, 4)))}</span>
             </header>
             {d.items.map((r) => {
               const { title, sub } = rowText(r.tx, accounts, categories)

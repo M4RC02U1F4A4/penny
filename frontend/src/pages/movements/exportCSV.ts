@@ -5,6 +5,7 @@ import { get, qs } from '../../api/client'
 import type { TransactionFilter } from '../../api/queries'
 import type { Account, Category, Transaction, TransactionPage } from '../../api/types'
 import { ui } from '../../i18n'
+import { inText } from '../../lib/dates'
 import { accountName } from '../../lib/accounts'
 import { csvAmount, toCSV } from '../../lib/csv'
 
@@ -38,7 +39,7 @@ export function movementsCSV(items: Transaction[], accounts: Account[], categori
     const [top, sub] = !c ? ['', ''] : parent ? [parent.name, c.name] : [c.name, '']
     const tr = t.leg !== 'fee' ? t.transfer : undefined
     let type = t.leg === 'fee' ? ui.tx.fee : t.kind === 'transfer' ? ui.form.transfer : t.kind === 'income' ? ui.form.income : ui.form.expense
-    if (t.draft) type += ` (${ui.tx.draft.toLowerCase()})`
+    if (t.draft) type += ` (${inText(ui.tx.draft)})`
     return [
       t.date,
       type,

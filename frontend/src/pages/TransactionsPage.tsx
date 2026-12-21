@@ -13,7 +13,7 @@ import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { movementName } from '../lib/movements'
 import { foldLateCashbacks, lateCashback } from '../lib/cashback'
-import { formatDayHeading, formatDayMonth, today } from '../lib/dates'
+import { dayInText, formatDayHeading, formatDayMonth, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { canGoInEvent } from '../lib/events'
 import { csvBlob } from '../lib/csv'
@@ -572,7 +572,7 @@ export function TransactionsPage() {
         {days.map((d) => (
           <section key={d.date} className="tx-day">
             <header>
-              <span>{d.date === now ? `${ui.tx.today} · ${formatDayHeading(d.date).toLowerCase()}` : formatDayHeading(d.date, thisYear)}</span>
+              <span>{d.date === now ? `${ui.tx.today} · ${dayInText(d.date)}` : formatDayHeading(d.date, thisYear)}</span>
               <span className={`num ${d.total > 0 ? 'up' : d.total < 0 ? 'down' : ''}`}>{d.total !== 0 ? formatCents(d.total, { sign: d.total > 0 }) : ''}</span>
             </header>
             {withFeesUnderTransfers(d.items).map(({ t, nested, splitHead, shown }) =>
