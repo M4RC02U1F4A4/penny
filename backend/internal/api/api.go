@@ -170,9 +170,10 @@ func (a *api) handler() http.Handler {
 	h = bodyLimit(h)
 	h = noStore(h)
 	h = a.securityHeaders(h)
-	h = a.logRequests(h)
+	// Inside the log: it sees the request the routes fill the pattern of,
+	// and a panic still has its line (issue #261).
 	h = a.recovered(h)
-	return h
+	return a.logRequests(h)
 }
 
 func (a *api) today() civil.Date { return civil.Today(a.cfg.Location, a.now()) }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strings"
@@ -187,5 +188,40 @@ func TestCSRF(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatalf("form PATCH: %d", res.StatusCode)
+	}
+}
+
+// Issue #261: a panic is logged with its route, and the request still has
+// its own line.
+func TestPanicIsLoggedWithItsRoute(t *testing.T) {
+	ts := newTestServer(t)
+	ts.api.handle(http.MethodGet, "/boom/{id}", Public, func(http.ResponseWriter, *http.Request, *Caller) error { panic("broken") })
+	if r := ts.browser().do(http.MethodGet, "/boom/1", nil); r.status != http.StatusInternalServerError {
+		t.Fatalf("status %d", r.status)
+	}
+	var panics, requests int
+	for _, line := range strings.Split(strings.TrimSpace(ts.logs.String()), "\n") {
+		var l struct {
+			Msg, Route string
+			Status     int
+		}
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			t.Fatal(err)
+		}
+		if l.Route != "GET "+Prefix+"/boom/{id}" {
+			continue
+		}
+		switch l.Msg {
+		case "panic serving a request":
+			panics++
+		case "request":
+			requests++
+			if l.Status != http.StatusInternalServerError {
+				t.Errorf("logged status %d", l.Status)
+			}
+		}
+	}
+	if panics != 1 || requests != 1 {
+		t.Fatalf("%d panic lines and %d request lines: %s", panics, requests, ts.logs)
 	}
 }
