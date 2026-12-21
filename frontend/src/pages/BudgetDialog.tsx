@@ -30,7 +30,9 @@ export function BudgetDialog({ budget, status, onClose }: { budget?: Budget; sta
   const [from, setFrom] = useState(now)
   const [to, setTo] = useState('')
   const amounts: Amount[] = budget?.amounts ?? []
-  const next = budget ? (budget.period === 'custom' ? budget.start : nextPeriodStart(budget.period as BudgetPeriod, now)) : ''
+  // The next period, or the first one of a budget that starts later (issue #256).
+  const following = budget && budget.period !== 'custom' ? nextPeriodStart(budget.period as BudgetPeriod, now) : ''
+  const next = budget && following < budget.start ? budget.start : following
   const [amount, setAmount] = useState(budget ? formatCents(amountAt(amounts, next)) : '')
   const [carry, setCarry] = useState(budget?.carry ?? true)
   const [reset, setReset] = useState(false)
