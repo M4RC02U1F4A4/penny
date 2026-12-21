@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Route, Routes, useLocation } from 'react-router'
 import { dropUserData, useAuthConfig, useMe } from './api/queries'
@@ -105,8 +105,12 @@ export function App() {
   // /me draws them all again.
   const lang = resolveLanguage(signedOut ? null : me.data?.language)
   if (lang !== language) setLanguage(lang)
+  // Asked again while signed out (coming back to the window), the query
+  // starts over: the sign-in page stays, with what is typed (issue #258).
+  const wasOut = useRef(false)
+  if (!me.isLoading) wasOut.current = signedOut
+  if (wasOut.current) return <LoginPage />
   if (me.isLoading) return null
-  if (signedOut) return <LoginPage />
   return (
     <PeriodProvider>
       <PanelProvider>
