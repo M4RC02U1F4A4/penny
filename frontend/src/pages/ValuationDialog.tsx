@@ -12,7 +12,9 @@ import { DateField } from '../components/DateField'
 /** "Aggiorna valore" (frame 14): the value of an investment at the end of a
  * day, with what changed since the last valuation. */
 export function ValuationDialog({ account, onClose }: { account?: Account; onClose: () => void }) {
-  const investments = (useAccounts().data ?? []).filter((a) => a.kind === 'investment')
+  const open = (useAccounts().data ?? []).filter((a) => a.kind === 'investment')
+  // An archived one is there when the dialog is about it (issue #259).
+  const investments = account && !open.some((a) => a.id === account.id) ? [account, ...open] : open
   const [accountId, setAccountId] = useState(account?.id ?? investments[0]?.id ?? '')
   const current = investments.find((a) => a.id === accountId) ?? account
   const [date, setDate] = useState(today())
