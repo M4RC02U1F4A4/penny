@@ -98,7 +98,7 @@ export function CategoryInput({ id, value, onChange, categories, withFees, requi
         aria-autocomplete="list"
         onFocus={(e) => {
           setQuery('')
-          setActive(Math.max(0, categoryOptions(categories, '', withFees).findIndex((o) => (o.category?.id ?? '') === value)))
+          setActive(Math.max(0, categoryOptions(categories, '', withFees, required).findIndex((o) => (o.category?.id ?? '') === value)))
           e.target.select()
         }}
         onChange={(e) => {
