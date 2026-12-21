@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 /** A ref for the end of a list: while on, load runs whenever that end
- * comes near the screen (issue #240). Pass on as "has more and is not
- * loading": the watch starts again after each load, so an end still in
- * view loads the next page too. Without IntersectionObserver nothing
+ * comes near the screen (issue #240). Pass on as "has more, is not
+ * loading and the last load did not fail": the watch starts again after
+ * each load, so an end still in view loads the next page too, and would ask
+ * for a page that fails without end (issue #248). Without IntersectionObserver nothing
  * happens and the list's own button stays the way to load. */
 export function useAutoLoad<T extends Element>(on: boolean, load: () => void): (node: T | null) => void {
   const [node, setNode] = useState<T | null>(null)

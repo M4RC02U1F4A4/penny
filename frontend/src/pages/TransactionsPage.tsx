@@ -338,7 +338,7 @@ export function TransactionsPage() {
   // says so and waits for the search to be emptied.
   const allPeriods = view === '' && search.trim() !== '' && !ownRange && !whole
   // The next 50 come by themselves at the end of the list (issue #240).
-  const endOfList = useAutoLoad<HTMLButtonElement>(!!query.hasNextPage && !query.isFetchingNextPage, () => void query.fetchNextPage())
+  const endOfList = useAutoLoad<HTMLButtonElement>(!!query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError, () => void query.fetchNextPage())
   const analysisRange = ownRange ?? periodRange(period)
   const analysisFilter = { kind: kind === 'income' ? ('income' as const) : ('expenses' as const), account, category, merchant, event: more.event, ...amounts, origin: more.origin }
   const accounts = useAccounts(true).data ?? []

@@ -43,8 +43,8 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
   const query = useTransactions({ account: account.id, from: range.from, to: range.to }, 200, valid)
   // Every movement of the range, page after page: the sums cover them all.
   useEffect(() => {
-    if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage()
-  }, [query.hasNextPage, query.isFetchingNextPage, query])
+    if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage()
+  }, [query.hasNextPage, query.isFetchingNextPage, query.isFetchNextPageError, query])
   const rows = useMemo(() => checkRows(query.data?.pages.flatMap((p) => p.items) ?? []), [query.data])
   const sum = checkSummary(rows, ticked)
   const setRange = (r: { from: string; to: string }) => {

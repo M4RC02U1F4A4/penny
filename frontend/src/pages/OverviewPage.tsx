@@ -340,13 +340,13 @@ export function LatestCard() {
   // its rows or there is nothing more (issue #204).
   const latest = useTransactions({}, LATEST_ROWS * 3)
   const shown = foldLateCashbacks(latest.data?.pages.flatMap((p) => p.items) ?? [])
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = latest
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = latest
   const short = shown.length < LATEST_ROWS && hasNextPage
   // Once per page that arrives: a page can come and go between two renders.
   const pages = latest.data?.pages.length ?? 0
   useEffect(() => {
-    if (short && !isFetchingNextPage) void fetchNextPage()
-  }, [short, pages, isFetchingNextPage, fetchNextPage])
+    if (short && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
+  }, [short, pages, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
   const rows = shown.slice(0, LATEST_ROWS)
   const accounts = useAccounts(true).data ?? []
   const categories = useCategories().data ?? []

@@ -167,11 +167,12 @@ export const useTransactions = (f: TransactionFilter, limit = 50, enabled = true
  * so a gain is never shown from part of them. */
 export function useCapitalFlows(account: string, from: string | undefined, to: string | undefined, enabled: boolean): Transaction[] | null {
   const q = useTransactions({ account, from, to }, 200, enabled)
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q
   const pages = q.data?.pages.length ?? 0
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, pages])
+    // One that fails waits for the next refresh of the data (issue #248).
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, pages])
   if (!q.data || hasNextPage) return null
   return q.data.pages.flatMap((p) => p.items).filter((t) => t.transfer_id !== null || t.capital_flow)
 }
