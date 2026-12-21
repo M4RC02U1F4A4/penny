@@ -76,4 +76,24 @@ describe('DateField (issue #206)', () => {
     await userEvent.click(screen.getByRole('button', { name: ui.form.pickDate }))
     expect(picker.showPicker).toHaveBeenCalled()
   })
+
+  it('keeps its form from saving what is not a date as no date (issue #245)', async () => {
+    const save = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    render(
+      <form onSubmit={save} noValidate>
+        <Form start="2027-12-31" />
+        <button type="submit">Salva</button>
+      </form>,
+    )
+    await userEvent.clear(field())
+    await userEvent.type(field(), '31092027')
+    await userEvent.click(screen.getByText('Salva'))
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByText(ui.form.invalidDate)).toBeTruthy()
+    expect(document.activeElement).toBe(field())
+    // Emptied, it is no date on purpose.
+    await userEvent.clear(field())
+    await userEvent.click(screen.getByText('Salva'))
+    expect(save).toHaveBeenCalledOnce()
+  })
 })
