@@ -19,4 +19,17 @@ describe('categoryFromMerchant (issue #155)', () => {
     expect(categoryFromMerchant('Edicola', '', merchants, categories)).toBe('')
     expect(categoryFromMerchant('Rimborsi', '', merchants, categories)).toBe('')
   })
+  it('follows the name while it is typed, until a category is chosen (issue #246)', () => {
+    const shops = [{ name: 'Bar', last_category_id: 'spesa' }, { name: 'Bar Centrale', last_category_id: 'casa' }]
+    let held = ''
+    let filled = ''
+    for (const name of ['B', 'Ba', 'Bar', 'Bar ', 'Bar C', 'Bar Centrale']) {
+      held = categoryFromMerchant(name, held, shops, categories, filled)
+      filled = held
+    }
+    expect(held).toBe('casa')
+    expect(categoryFromMerchant('Bar C', 'spesa', shops, categories, 'spesa')).toBe('')
+    // Chosen by hand: it stays, whatever was filled in before.
+    expect(categoryFromMerchant('Bar Centrale', 'spesa', shops, categories, '')).toBe('spesa')
+  })
 })

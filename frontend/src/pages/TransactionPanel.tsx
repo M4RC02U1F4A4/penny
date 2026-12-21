@@ -112,9 +112,13 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
   const [note, setNote] = useState(tr?.note ?? sp?.note ?? tx?.note ?? '')
   // Naming a known merchant fills an empty category with its last one
   // (issue #155); a transfer or a split has no single category to fill.
+  const [filled, setFilled] = useState('')
   const pickMerchant = (name: string) => {
     setMerchant(name)
-    if (kind !== 'transfer' && !splitting) setCategory((c) => categoryFromMerchant(name, c, merchants, categories))
+    if (kind === 'transfer' || splitting) return
+    const next = categoryFromMerchant(name, category, merchants, categories, filled)
+    if (next !== category) setFilled(next)
+    setCategory(next)
   }
   const [capital, setCapital] = useState(tx?.capital_flow ?? false)
   const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
@@ -298,6 +302,7 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
     if (save.isPending) return
     another.current = e.shiftKey
     e.currentTarget.requestSubmit()
+    another.current = false // also when a date kept the form from submitting
   }
   const fieldErr = (name: string) => local[name] ?? (error?.fieldCode(name) ? fieldText(error.fieldCode(name)) : undefined)
 
@@ -515,6 +520,7 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
                   value={category}
                   onChange={(v) => {
                     setCategory(v)
+                    setFilled('')
                     if (!feeCost && investments[0]) setFeeCost(investments[0].id)
                   }}
                   categories={categories}
