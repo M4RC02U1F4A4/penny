@@ -300,12 +300,15 @@ export const useRegistration = (enabled: boolean) =>
 /** A mutation that refreshes the data afterwards, after a failure too: a
  * write in steps may have gone part of the way (issue #219). A call that
  * does not handle its error (no onError) gets it shown by the error
- * notice. */
-export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>) {
+ * notice. The onSuccess of a call comes after the refresh, and only if its
+ * component is still there; `done` comes before, whatever happens: for a
+ * deletion that leaves the page it empties (issue #257). */
+export function useWrite<TIn, TOut>(fn: (input: TIn) => Promise<TOut>, done?: () => void) {
   const qc = useQueryClient()
   const handled = useRef(false)
   const m = useMutation({
     mutationFn: fn,
+    onSuccess: () => done?.(),
     onSettled: () => qc.invalidateQueries({ predicate: (q) => !sessionQuery(q.queryKey) }),
     onError: (e) => {
       if (!handled.current) showError(e)

@@ -13,6 +13,7 @@ import { ApiError } from './api/client'
 import { applyPrivate, hideWhenAway, loadPrivate } from './lib/privacy'
 import { applyAccent, loadAccent } from './lib/accent'
 import { applyTheme, loadTheme } from './lib/theme'
+import { shouldRetry } from './lib/retry'
 import { registerUpdates } from './lib/updates'
 import { watchVeil } from './lib/veil'
 
@@ -32,7 +33,6 @@ const recheckSession = (e: unknown) => {
 // Without a connection a request fails at once and says so (issue #129):
 // the default networkMode, 'online', would pause it instead, leaving a blank
 // page, and would send a saved form later on its own. Nothing is queued.
-const offline = (e: unknown) => e instanceof ApiError && e.code === 'offline'
 // TanStack Query assumes it starts online: an app opened without a
 // connection would then see no change when it comes back, and ask nothing.
 onlineManager.setOnline(navigator.onLine)
@@ -46,9 +46,7 @@ const queryClient: QueryClient = new QueryClient({
       refetchOnReconnect: true,
       staleTime: 15_000,
       refetchOnWindowFocus: true,
-      // Asking again does not reopen a closed session, nor bring the
-      // connection back: the queries ask again when it is back.
-      retry: (n, e) => !(e instanceof ApiError && e.status === 401) && !offline(e) && n < 3,
+      retry: shouldRetry,
     },
     mutations: { networkMode: 'always' },
   },

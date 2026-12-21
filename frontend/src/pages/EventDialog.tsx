@@ -30,7 +30,7 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
   const [color, setColor] = useState(event?.color ?? '#3b82f6')
   const [error, setError] = useState<ApiError | null>(null)
   const save = useWrite((body: EventInput) => (event ? writes.updateEvent({ id: event.id, ...body }) : writes.createEvent(body)))
-  const remove = useWrite(() => writes.deleteEvent(event!.id))
+  const remove = useWrite(() => writes.deleteEvent(event!.id), onDeleted ?? onClose)
   const ask = useConfirm()
   const fail = (x: unknown) => setError(toApiError(x))
   const submit = (e: FormEvent) => {
@@ -55,7 +55,7 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: BudgetEvent
                 <button type="button" className="btn danger note-left"
                   onClick={async () =>
                     (await ask({ title: ui.events.confirmDelete(event.name), body: ui.events.confirmDeleteBody(event.transaction_count) })) &&
-                    remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })
+                    remove.mutate(undefined, { onError: fail })
                   }>
                   <Trash2 />
                   {ui.actions.delete}

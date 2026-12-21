@@ -36,7 +36,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
   const [balance, setBalance] = useState(account && account.opening_balance !== 0 ? formatCents(account.opening_balance) : '')
   const [error, setError] = useState<ApiError | null>(null)
   const save = useWrite((body: AccountInput) => (account ? writes.updateAccount({ id: account.id, ...body }) : writes.createAccount(body)))
-  const remove = useWrite(() => del(`/accounts/${account!.id}`))
+  const remove = useWrite(() => del(`/accounts/${account!.id}`), onDeleted ?? onClose)
   const ask = useConfirm()
   const fail = (x: unknown) => setError(toApiError(x))
   const submit = (e: FormEvent) => {
@@ -60,7 +60,7 @@ export function AccountDialog({ account, onClose, onDeleted }: { account?: Accou
               <button type="button" className="btn danger note-left"
                 onClick={async () =>
                   (await ask({ title: ui.confirm.account(account.name), body: ui.confirm.accountBody })) &&
-                  remove.mutate(undefined, { onSuccess: () => (onDeleted ?? onClose)(), onError: fail })
+                  remove.mutate(undefined, { onError: fail })
                 }>
                 <Trash2 />
                 {ui.actions.delete}
