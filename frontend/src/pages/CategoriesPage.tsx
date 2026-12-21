@@ -197,7 +197,7 @@ function SubAdd({ parent }: { parent: Category }) {
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
-            if (name.trim()) add.mutate({ name: name.trim(), parent_id: parent.id, icon: parent.icon, color: parent.color }, { onSuccess: () => { setName(''); setAdding(false) } })
+            if (name.trim() && !add.isPending) add.mutate({ name: name.trim(), parent_id: parent.id, icon: parent.icon, color: parent.color }, { onSuccess: () => { setName(''); setAdding(false) } })
           }
           if (e.key === 'Escape') setAdding(false)
         }}

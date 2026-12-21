@@ -5,6 +5,7 @@ import { useLocation } from 'react-router'
 import { TopBar, type PhoneHeader } from '../components/Shell'
 import type { Transaction } from '../api/types'
 import { get } from '../api/client'
+import { showError } from '../lib/notice'
 import { TransactionPanel, type Preset } from './TransactionPanel'
 
 // seq tells two openings apart, so a new movement opened right after one
@@ -35,7 +36,7 @@ export function useTransactionPanel() {
   const { set } = usePanelCtx()
   return (tx: Transaction | null, preset?: Preset) => {
     if (tx?.cashback_of) {
-      void get<Transaction>(`/transactions/${tx.cashback_of}`).then((e) => set({ kind: 'transaction', tx: e }))
+      void get<Transaction>(`/transactions/${tx.cashback_of}`).then((e) => set({ kind: 'transaction', tx: e })).catch(showError)
       return
     }
     set({ kind: 'transaction', tx, preset })
