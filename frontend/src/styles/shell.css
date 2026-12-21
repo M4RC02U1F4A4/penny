@@ -121,6 +121,9 @@
 .panel-form { display: flex; flex: none; min-height: 0; }
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1; padding: 6px; font-size: 13px; }
+/* Beside a field, as tall as one (issue #253). */
+.seg.as-input { height: 40px; border-radius: 12px; }
+.seg.as-input button { border-radius: 9px; padding: 0 6px; white-space: nowrap; }
 .swap { display: grid; place-items: center; margin: -8px 0; }
 .swap svg { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--surface); color: var(--s); }
 .scrim { position: fixed; inset: 0; z-index: 50; background: rgba(21, 21, 28, 0.42); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
@@ -176,6 +179,8 @@
 /* The amount of a movement: the big figure of the panel (D3). */
 .input.big-amount { height: 60px; font-family: var(--font-display); font-size: 32px; font-weight: 800; letter-spacing: -0.04em; border-radius: 16px; padding: 0 16px; }
 .panel-hint { font-size: 12px; color: var(--s); max-width: 200px; line-height: 1.4; }
+/* With icons the words set the widths, so the longest stays on one line. */
+.seg.wide:has(svg) button { flex: 1 1 auto; white-space: nowrap; }
 .seg.wide svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }
 .body > * { flex-shrink: 0; }
 

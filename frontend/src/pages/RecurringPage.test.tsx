@@ -70,4 +70,29 @@ describe('RecurringPage', () => {
     // The other one's movement was deleted: posted, without an amount.
     expect(within(past).getAllByText(new RegExp(ui.recurring.posted))).toHaveLength(2)
   })
+
+  it('takes the sign of a new series from its kind, an expense at first (issue #253)', async () => {
+    const sent = serve({ '/accounts': { items: [conto] } })
+    page()
+    await userEvent.click((await screen.findAllByRole('button', { name: ui.recurring.new }))[0]!)
+    await screen.findByRole('option', { name: 'Conto corrente' })
+    await userEvent.selectOptions(screen.getByLabelText(ui.form.account), 'cc')
+    expect(screen.getByRole('button', { name: ui.form.expense }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.type(screen.getByLabelText(ui.recurring.expectedAmount), '500')
+    await userEvent.click(screen.getByRole('button', { name: ui.actions.save }))
+    await waitFor(() => expect(sent[0]).toMatchObject({ path: '/recurring', body: { kind: 'transaction', amount: -50000 } }))
+  })
+
+  it.each([[-50000, 50000], [120000, -120000]])('opens a series of %i on its kind and turns it into %i (issue #253)', async (amount, other) => {
+    const sent = serve({ '/accounts': { items: [conto] }, '/recurring': { items: [{ ...rent, amount }] } })
+    page()
+    await userEvent.click(await screen.findByText('Affitto'))
+    const field = await screen.findByLabelText<HTMLInputElement>(ui.recurring.expectedAmount)
+    expect(field.value).not.toMatch(/[-+−]/)
+    const [now, next] = amount < 0 ? [ui.form.expense, ui.form.income] : [ui.form.income, ui.form.expense]
+    expect(screen.getByRole('button', { name: now }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(screen.getByRole('button', { name: next }))
+    await userEvent.click(screen.getByRole('button', { name: ui.actions.save }))
+    await waitFor(() => expect(sent[0]).toMatchObject({ path: '/recurring/s1', body: { kind: 'transaction', amount: other } }))
+  })
 })

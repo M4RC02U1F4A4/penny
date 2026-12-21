@@ -1,5 +1,5 @@
 import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeftRight, Check, History, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Check, History, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError, del, post, toApiError } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
@@ -148,7 +148,10 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
   const [kind, setKind] = useState<'transaction' | 'transfer'>(s?.kind === 'transfer' ? 'transfer' : 'transaction')
   const [account, setAccount] = useState(s?.account_id ?? '')
   const [to, setTo] = useState(s?.to_account_id ?? '')
-  const [amount, setAmount] = useState(s ? formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 }) : '')
+  // The amount has no sign: income or expense is a choice, because an
+  // iPhone's keypad has no minus (issue #253).
+  const [income, setIncome] = useState(s?.kind === 'transaction' && s.amount > 0)
+  const [amount, setAmount] = useState(s ? formatCents(Math.abs(s.amount)) : '')
   const [fee, setFee] = useState(s && s.fee > 0 ? formatCents(s.fee) : '')
   const [category, setCategory] = useState(s?.category_id ?? '')
   const [description, setDescription] = useState(s?.description ?? '')
@@ -185,7 +188,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
     const body =
       kind === 'transfer'
         ? { ...common, to_account_id: to || null, amount: Math.abs(cents!), fee: feeCents ?? 0 }
-        : { ...common, amount: cents!, description, category_id: category || null, ...(merchant === null ? {} : merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
+        : { ...common, amount: income ? Math.abs(cents!) : -Math.abs(cents!), description, category_id: category || null, ...(merchant === null ? {} : merchant.trim() ? { merchant: merchant.trim() } : { merchant_id: null }) }
     return s ? writes.updateSeries({ id: s.id, ...body }) : writes.createSeries(body)
   })
   const remove = useWrite(() => del(`/recurring/${s!.id}`))
@@ -240,11 +243,17 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
       >
         {general && <div className="form-error">{general}</div>}
         <div className="seg wide" role="group">
-          <button type="button" aria-pressed={kind === 'transaction'} onClick={() => setKind('transaction')}>
-            {ui.recurring.kindTx}
+          <button type="button" aria-pressed={kind === 'transaction' && !income} onClick={() => { setKind('transaction'); setIncome(false) }}>
+            <Minus />
+            {ui.form.expense}
+          </button>
+          <button type="button" aria-pressed={kind === 'transaction' && income} onClick={() => { setKind('transaction'); setIncome(true) }}>
+            <Plus />
+            {ui.form.income}
           </button>
           <button type="button" aria-pressed={kind === 'transfer'} onClick={() => setKind('transfer')}>
-            {ui.recurring.kindTransfer}
+            <ArrowLeftRight />
+            {ui.form.transfer}
           </button>
         </div>
         {kind === 'transfer' ? (
@@ -284,8 +293,8 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
               </div>
               <div className="field">
                 <label htmlFor="s-amount">{ui.recurring.expectedAmount}</label>
-                <input id="s-amount" className={`input num ${(parseEuro(amount) ?? 0) > 0 ? 'up' : ''}`} inputMode="decimal" value={amount}
-                  onChange={(e) => setAmount(e.target.value)} placeholder="−0,00" />
+                <input id="s-amount" className={`input num ${income ? 'up' : ''}`} inputMode="decimal" value={amount}
+                  onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
                 {err('amount') && <span className="field-error">{err('amount')}</span>}
               </div>
             </div>
