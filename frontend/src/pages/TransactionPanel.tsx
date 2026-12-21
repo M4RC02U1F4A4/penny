@@ -176,7 +176,9 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
     if (!account && !asDraft) bad.account = fieldText('required')
     if (kind === 'transfer' && !to) bad.to = fieldText('required')
     const feesCat = categories.find((c) => c.system_key === 'investment_fees')
-    const splitNow = kind === 'expense' && splitting && !asDraft
+    // What is not on screen is not saved (issue #255): a split or shares
+    // turned on before the account or the category that rule them out.
+    const splitNow = splitting && (!!sp || canSplit)
     if (kind !== 'transfer' && !splitNow && feesCat && category === feesCat.id && !feeCost) bad.feeCost = fieldText('required')
     const withCashback = kind === 'expense' && !splitNow && !asDraft && allAccounts.find((a) => a.id === account)?.kind === 'cash' && cashbackOn
     const bp = parsePercent(cashbackPct)
@@ -184,7 +186,7 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
     if (withCashback && !cashbackTo) bad.cashbackTo = fieldText('required')
     if (withCashback && cashbackDate && date && cashbackDate < date) bad.cashbackDate = fieldText('cashback_before_expense')
     if (!date) bad.date = fieldText('required')
-    const oweNow = kind === 'expense' && !splitNow && !asDraft && owing
+    const oweNow = owing && canOwe
     const owedParsed = oweNow ? owedRows(owedDrafts) : null
     setOwedBad(owedParsed && !owedParsed.ok ? owedParsed.bad : [])
     if (owedParsed && !owedParsed.ok) bad.owed = fieldText('invalid')
