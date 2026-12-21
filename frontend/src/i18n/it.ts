@@ -669,6 +669,7 @@ export const it = {
     automatic: 'automatica',
     manual: 'da confermare',
     paused: 'in pausa',
+    accountArchived: 'conto archiviato',
     transfer: 'trasferimento',
     fee: 'commissione',
     kindTx: 'Movimento',

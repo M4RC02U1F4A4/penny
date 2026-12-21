@@ -357,7 +357,7 @@ func (a *api) recurringCosts(w http.ResponseWriter, r *http.Request, c *Caller) 
 	}
 	items := []seriesCost{}
 	for _, s := range srs {
-		if !s.Active {
+		if !s.Running() {
 			continue
 		}
 		n := len(schedule.DueDates(s.Schedule(), today, to))

@@ -69,7 +69,15 @@ type Series struct {
 	NextDue    *civil.Date  `json:"next_due"`
 	Pending    []Occurrence `json:"pending"`
 	lastStored *civil.Date
+	// onArchived: it touches an archived account (its own, a transfer's
+	// destination or the fee's), so nothing comes due until that account is
+	// opened again (issue #244).
+	onArchived bool
 }
+
+// Running reports whether the series' due dates post as they come: it is
+// active and touches no archived account.
+func (s Series) Running() bool { return s.Active && !s.onArchived }
 
 // Schedule returns the series' schedule.
 func (s Series) Schedule() schedule.Schedule {
@@ -130,14 +138,16 @@ type Override struct {
 
 const seriesColumns = `id, kind, account_id, to_account_id, amount, fee, fee_account_id, fee_cost_account_id, description, category_id,
 	merchant_id, note, every_n, unit, anchor_date, start_date, end_date, active, auto_post, created_on, created_at, updated_at,
-	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id), posts_from, weekend_shift`
+	(SELECT MAX(due_date) FROM occurrences o WHERE o.series_id = series.id), posts_from, weekend_shift,
+	EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = series.user_id AND a.archived = 1
+		AND a.id IN (series.account_id, series.to_account_id, series.fee_account_id, series.fee_cost_account_id))`
 
 func scanSeries(row interface{ Scan(...any) error }) (Series, error) {
 	var s Series
 	var to, feeAcc, feeCost, cat, mer, end, last, postsFrom sql.NullString
 	var active, auto int
 	err := row.Scan(&s.ID, &s.Kind, &s.AccountID, &to, &s.Amount, &s.Fee, &feeAcc, &feeCost, &s.Description, &cat,
-		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last, &postsFrom, &s.WeekendShift)
+		&mer, &s.Note, &s.EveryN, &s.Unit, &s.AnchorDate, &s.StartDate, &end, &active, &auto, &s.CreatedOn, &s.CreatedAt, &s.UpdatedAt, &last, &postsFrom, &s.WeekendShift, &s.onArchived)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Series{}, ErrNotFound
 	}
@@ -186,7 +196,7 @@ func (s Series) dated(o Occurrence) Occurrence {
 // of the last stored one, so the walk starts two days earlier and skips
 // what is stored.
 func decorate(ctx context.Context, q querier, userID string, s *Series, today civil.Date) error {
-	if s.Active {
+	if s.Running() {
 		sch := s.Schedule()
 		after := today.AddDays(-1)
 		if s.lastStored != nil {
@@ -363,10 +373,11 @@ func (s *Store) UpdateSeries(ctx context.Context, userID, id string, merge func(
 		// handled stays handled, and one not handled yet posts on its new
 		// day (issue #231).
 		// A series whose end had passed was over: a later end resumes it
-		// (issue #243).
+		// (issue #243), and so does moving one off an archived account
+		// (issue #244).
 		over := cur.EndDate != nil && *cur.EndDate < today && (in.EndDate == nil || *in.EndDate > *cur.EndDate)
 		postsFrom := cur.PostsFrom
-		if over || (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
+		if over || cur.onArchived || (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
 			postsFrom = &today
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE series SET kind = $1, account_id = $2, to_account_id = $3, amount = $4, fee = $5, fee_account_id = $6,
@@ -470,10 +481,11 @@ const maxCatchUpDays = 400
 // runSeries stores the due dates of one series that post from the later of
 // its creation and its last resume or reschedule up to today, and whose
 // nominal date is after its last stored one (the schedule bounds nominal
-// dates by start and end itself).
+// dates by start and end itself). A series that is paused or touches an
+// archived account stores nothing.
 func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, today civil.Date) (posted, pending int, err error) {
 	sr, err := getSeries(ctx, tx, userID, id)
-	if err != nil || !sr.Active {
+	if err != nil || !sr.Running() {
 		return 0, 0, err
 	}
 	from := max(sr.CreatedOn, today.AddDays(-maxCatchUpDays))

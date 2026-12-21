@@ -9,7 +9,7 @@ import { Money } from '../components/Money'
 import { Panel } from '../components/Shell'
 import { errorText, fieldText, formErrorText, ui } from '../i18n'
 import { accountName } from '../lib/accounts'
-import { seriesTitle } from '../lib/series'
+import { onArchivedAccount, seriesTitle } from '../lib/series'
 import { formatShortDay, today } from '../lib/dates'
 import { formatCents, parseEuro } from '../lib/money'
 import { describeSchedule, scheduleDay } from '../lib/schedule'
@@ -375,11 +375,13 @@ export function RecurringPage() {
     panel.open(<SeriesPanel key={s?.id ?? 'new'} id={s?.id ?? null} onClose={() => { setOpenId(null); panel.close() }} />)
   }
   const pending = series.flatMap((s) => s.pending.map((o) => ({ o, s }))).sort((a, b) => (a.o.date < b.o.date ? -1 : 1))
+  // The server posts nothing while an account of it is archived (issue #244).
+  const running = (s: Series) => s.active && !onArchivedAccount(s, accounts)
   const sorted = [...series].sort((a, b) => {
-    if (a.active !== b.active) return a.active ? -1 : 1
+    if (running(a) !== running(b)) return running(a) ? -1 : 1
     return (a.next_due ?? '9999') < (b.next_due ?? '9999') ? -1 : 1
   })
-  const autoCount = series.filter((s) => s.active && s.auto_post).length
+  const autoCount = series.filter((s) => running(s) && s.auto_post).length
   return (
     <Page
       title={ui.recurring.title}
@@ -427,7 +429,7 @@ export function RecurringPage() {
               </thead>
               <tbody>
                 {sorted.map((s) => (
-                  <tr key={s.id} className={`${openId === s.id ? 'selected' : ''} ${s.active ? '' : 'paused'}`} onClick={() => open(s)}>
+                  <tr key={s.id} className={`${openId === s.id ? 'selected' : ''} ${running(s) ? '' : 'paused'}`} onClick={() => open(s)}>
                     <td>
                       <SeriesIcon s={s} accounts={accounts} categories={categories} />
                     </td>
@@ -442,6 +444,8 @@ export function RecurringPage() {
                     <td>
                       {!s.active ? (
                         <span className="tag">{ui.recurring.paused}</span>
+                      ) : !running(s) ? (
+                        <span className="tag">{ui.recurring.accountArchived}</span>
                       ) : s.auto_post ? (
                         <span className="tag auto">{ui.recurring.automatic}</span>
                       ) : (

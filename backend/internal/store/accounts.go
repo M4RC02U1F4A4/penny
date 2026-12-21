@@ -220,7 +220,7 @@ func (s *Store) CreateAccount(ctx context.Context, userID string, in AccountInpu
 // UpdateAccount replaces the editable fields of an account with what merge
 // makes of the current ones, read in the same write transaction so that a
 // concurrent edit is not lost. The kind never changes once the account
-// holds anything.
+// holds anything. on is the installation's day.
 func (s *Store) UpdateAccount(ctx context.Context, userID, id string, merge func(cur Account) (AccountInput, error), on civil.Date) (Account, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		cur, err := getAccount(ctx, tx, userID, id)
@@ -251,6 +251,13 @@ func (s *Store) UpdateAccount(ctx context.Context, userID, id string, merge func
 		if isUnique(err, "accounts.name") {
 			return conflict("name_taken", "an account with this name exists")
 		}
+		if err != nil || !cur.Archived || in.Archived {
+			return err
+		}
+		// Opened again: its series carry on from today, without the due
+		// dates that went by (issue #244).
+		_, err = tx.ExecContext(ctx, `UPDATE series SET posts_from = $1 WHERE user_id = $2
+			AND (account_id = $3 OR to_account_id = $3 OR fee_account_id = $3 OR fee_cost_account_id = $3)`, on, userID, id)
 		return err
 	})
 	if err != nil {

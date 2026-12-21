@@ -606,3 +606,74 @@ func TestLaterEndDateDoesNotBackfill(t *testing.T) {
 		t.Fatalf("a running series lost a date: %d items", len(p.Items))
 	}
 }
+
+// Issue #244: a series that touches an archived account is stopped, and
+// carries on from the day the account is opened again.
+func TestArchivedAccountStopsItsSeries(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	conto := alice.account("Conto corrente", "cash", "current", 0)
+	risparmio := alice.account("Conto risparmio", "cash", "savings", 0)
+	spesa := alice.series(map[string]any{"kind": "transaction", "account_id": conto.ID, "amount": -1000, "start_date": "2026-12-10"})
+	giro := alice.series(map[string]any{"kind": "transfer", "account_id": conto.ID, "to_account_id": risparmio.ID, "amount": 5000, "start_date": "2026-12-12"})
+	alice = alice.tokenClient("read-write") // the session would expire meanwhile
+	next := func(id string) string {
+		var s store.Series
+		alice.must(http.MethodGet, "/recurring/"+id, nil, http.StatusOK, &s)
+		if s.NextDue == nil {
+			return ""
+		}
+		return s.NextDue.String()
+	}
+	costs := func() int {
+		var out struct{ Items []seriesCost }
+		alice.must(http.MethodGet, "/recurring/costs", nil, http.StatusOK, &out)
+		return len(out.Items)
+	}
+	archive := func(id string, on bool) {
+		alice.must(http.MethodPatch, "/accounts/"+id, map[string]any{"archived": on}, http.StatusOK, nil)
+	}
+
+	// The destination alone stops the transfer.
+	archive(risparmio.ID, true)
+	if next(giro.ID) != "" || next(spesa.ID) != "2026-12-10" || costs() != 1 {
+		t.Fatalf("next %q and %q, %d costs", next(giro.ID), next(spesa.ID), costs())
+	}
+	archive(conto.ID, true)
+	ts.clock.Advance(92 * 24 * time.Hour) // 2027-03-02
+	if posted, pending := ts.runner().RunOnce(context.Background()); posted != 0 || pending != 0 {
+		t.Fatalf("posted %d, pending %d on archived accounts", posted, pending)
+	}
+	// Changing the series meanwhile posts nothing either.
+	alice.must(http.MethodPatch, "/recurring/"+spesa.ID, map[string]any{"amount": -1200}, http.StatusOK, nil)
+
+	archive(conto.ID, false)
+	if next(spesa.ID) != "2027-03-10" || next(giro.ID) != "" {
+		t.Fatalf("next %q and %q", next(spesa.ID), next(giro.ID))
+	}
+	ts.clock.Advance(8 * 24 * time.Hour) // 2027-03-10
+	if posted, _ := ts.runner().RunOnce(context.Background()); posted != 1 {
+		t.Fatalf("posted %d after opening the account again", posted)
+	}
+	if p := alice.list(""); len(p.Items) != 1 || p.Items[0].Date.String() != "2027-03-10" {
+		t.Fatalf("movements %+v", p.Items)
+	}
+}
+
+// Moving a series from an archived account to an open one resumes it from
+// that day.
+func TestSeriesMovedOffAnArchivedAccount(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	vecchio := alice.account("Conto vecchio", "cash", "current", 0)
+	conto := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": vecchio.ID, "amount": -1000, "start_date": "2026-12-10"})
+	alice = alice.tokenClient("read-write")
+	alice.must(http.MethodPatch, "/accounts/"+vecchio.ID, map[string]any{"archived": true}, http.StatusOK, nil)
+	ts.clock.Advance(92 * 24 * time.Hour) // 2027-03-02
+	var out store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"account_id": conto.ID}, http.StatusOK, &out)
+	if p := alice.list(""); len(p.Items) != 0 || out.NextDue == nil || out.NextDue.String() != "2027-03-10" {
+		t.Fatalf("%d movements, next %v", len(p.Items), out.NextDue)
+	}
+}

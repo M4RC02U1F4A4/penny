@@ -321,7 +321,7 @@ func (s *Store) LoadBudgets(ctx context.Context, userID string, today civil.Date
 			for _, d := range schedule.Dues(sr.Schedule(), from, to) {
 				st, ok := state[d.Nominal]
 				waiting := ok && st == OccurrencePending
-				upcoming := !ok && d.Date >= today && d.Date >= sr.CreatedOn
+				upcoming := !ok && sr.Running() && d.Date >= today && d.Date >= sr.CreatedOn
 				if waiting || upcoming {
 					due = append(due, report.Due{SeriesID: sr.ID, CategoryID: *sr.CategoryID, Description: sr.Description, Date: d.Date, Amount: sr.Amount})
 				}

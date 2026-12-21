@@ -2703,10 +2703,10 @@ components:
         active: { type: boolean }
         auto_post: { type: boolean, description: "false leaves each due date pending until confirmed" }
         created_on: { type: string, format: date, description: "due dates before it are only posted by hand" }
-        posts_from: { type: [string, "null"], format: date, description: "the day the series was last resumed or rescheduled: due dates before it are only posted by hand" }
+        posts_from: { type: [string, "null"], format: date, description: "the day the series was last resumed or rescheduled, or an archived account of it was opened again: due dates before it are only posted by hand" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-        next_due: { type: [string, "null"], format: date, description: "the day the next due date not stored yet posts on, after the weekend shift" }
+        next_due: { type: [string, "null"], format: date, description: "the day the next due date not stored yet posts on, after the weekend shift; null when the series is paused, over, or touches an archived account, which stops it until the account is opened again" }
         pending: { type: array, items: { $ref: "#/components/schemas/Occurrence" } }
     SeriesInput:
       type: object

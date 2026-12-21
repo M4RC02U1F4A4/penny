@@ -334,6 +334,9 @@ can only point at its owner's account, category and merchant.
   ones; deleting it keeps everything it already posted. Resuming it, or
   moving the end of one that was over (issue #243), posts nothing for the
   time in between.
+- A series that touches an archived account (its own, a transfer's
+  destination or the fee's) is stopped the same way, and carries on from
+  the day the account is opened again (issue #244).
 
 ## Reports
 

@@ -25,3 +25,8 @@ export function seriesTitle(s: Series, accounts: Account[], plain = false): Reac
   if (plain) return s.description
   return s.description || ui.tx.uncategorised
 }
+
+/** Whether the series touches an archived account, which stops it until
+ * the account is opened again (issue #244). */
+export const onArchivedAccount = (s: Pick<Series, 'account_id' | 'to_account_id' | 'fee_account_id' | 'fee_cost_account_id'>, accounts: Account[]) =>
+  accounts.some((a) => a.archived && [s.account_id, s.to_account_id, s.fee_account_id, s.fee_cost_account_id].includes(a.id))

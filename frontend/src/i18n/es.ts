@@ -661,6 +661,7 @@ export const es: Dict = {
     automatic: 'automático',
     manual: 'por confirmar',
     paused: 'en pausa',
+    accountArchived: 'cuenta archivada',
     transfer: 'transferencia',
     fee: 'comisión',
     kindTx: 'Movimiento',

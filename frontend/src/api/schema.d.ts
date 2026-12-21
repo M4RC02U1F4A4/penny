@@ -4789,7 +4789,7 @@ export interface components {
             created_on: string;
             /**
              * Format: date
-             * @description the day the series was last resumed or rescheduled: due dates before it are only posted by hand
+             * @description the day the series was last resumed or rescheduled, or an archived account of it was opened again: due dates before it are only posted by hand
              */
             posts_from: string | null;
             /** Format: date-time */
@@ -4798,7 +4798,7 @@ export interface components {
             updated_at: string;
             /**
              * Format: date
-             * @description the day the next due date not stored yet posts on, after the weekend shift
+             * @description the day the next due date not stored yet posts on, after the weekend shift; null when the series is paused, over, or touches an archived account, which stops it until the account is opened again
              */
             next_due: string | null;
             pending: components["schemas"]["Occurrence"][];

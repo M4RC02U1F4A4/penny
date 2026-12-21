@@ -285,3 +285,22 @@ func TestRecurringTransferFeeIsRecurring(t *testing.T) {
 		t.Fatalf("manual %+v", r)
 	}
 }
+
+// Issue #244: what a series on an archived account would post is not
+// expected in a budget either.
+func TestBudgetUpcomingLeavesOutArchivedAccounts(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	casa := alice.category("Casa", "")
+	alice.budget(monthlyBody(casa.ID, "2026-12-01", 50000))
+	alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -8000, "category_id": casa.ID, "start_date": "2026-12-20"})
+	ts.clock.Advance(24 * time.Hour) // 2026-12-01
+	if r := alice.budgetReport("2026-12"); len(r) != 1 || r[0].Upcoming != 8000 {
+		t.Fatalf("report %+v", r)
+	}
+	alice.must(http.MethodPatch, "/accounts/"+acc.ID, map[string]any{"archived": true}, http.StatusOK, nil)
+	if r := alice.budgetReport("2026-12"); len(r) != 1 || r[0].Upcoming != 0 {
+		t.Fatalf("report %+v", r)
+	}
+}
