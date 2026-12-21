@@ -5349,9 +5349,13 @@ export interface components {
                 state: "pending" | "posted" | "skipped";
                 transaction_key?: string | null;
                 transfer_key?: string | null;
+                /** @description instead of transaction_key, the split the posted payment was turned into; left out when null */
+                split_key?: string | null;
             }[];
             /** @description left out when there are none; their parts are not in transactions */
             splits?: {
+                /** @description what an occurrence's split_key points at; missing in older documents */
+                key?: string;
                 account_key: string;
                 /** Format: date */
                 date: string;

@@ -196,3 +196,51 @@ func TestSplitDeleteDetachesItsOccurrence(t *testing.T) {
 		t.Fatalf("occurrence not kept posted and detached")
 	}
 }
+
+// Issue #260: a recurring payment split into parts is still recurring
+// after an export and an import.
+func TestSplitOfASeriesRoundTrip(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -3000, "start_date": "2026-11-30"})
+	alice.must(http.MethodPost, "/splits", map[string]any{"account_id": acc.ID, "date": "2026-11-30", "replaces": alice.list("").Items[0].ID,
+		"parts": []map[string]any{{"amount": -1000}, {"amount": -2000}}}, http.StatusCreated, nil)
+	want := len(alice.list("origin=recurring").Items)
+	occ := alice.occurrences(s.ID, "from=2026-11-30&to=2026-11-30")
+	if want == 0 || occ[0].TransactionID == nil {
+		t.Fatalf("not recurring before: %d, %+v", want, occ)
+	}
+	doc := exportOf(t, alice)
+	bob := ts.register("bob")
+	bob.must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+	if got := len(bob.list("origin=recurring").Items); got != want {
+		t.Fatalf("%d recurring, want %d", got, want)
+	}
+	again := exportOf(t, bob)
+	if x, y := mustJSON(t, doc.Splits), mustJSON(t, again.Splits); x != y {
+		t.Fatalf("splits differ:\n%s\n%s", x, y)
+	}
+	if x, y := mustJSON(t, doc.Occurrences), mustJSON(t, again.Occurrences); x != y {
+		t.Fatalf("occurrences differ:\n%s\n%s", x, y)
+	}
+	// A document from before splits had a key still comes in.
+	for i := range doc.Splits {
+		doc.Splits[i].Key = ""
+	}
+	doc.Occurrences[0].SplitKey = nil
+	ts.register("carla").must(http.MethodPost, "/import", doc, http.StatusOK, nil)
+	// An unknown key is refused.
+	wrong := "split-9"
+	doc.Occurrences[0].SplitKey = &wrong
+	ts.register("dora").must(http.MethodPost, "/import", doc, http.StatusUnprocessableEntity, nil)
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

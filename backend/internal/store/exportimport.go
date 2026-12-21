@@ -172,15 +172,6 @@ func (s *Store) Export(ctx context.Context, userID string, today civil.Date) (ex
 				CreatedOn: sr.CreatedOn, PostsFrom: sr.PostsFrom})
 		}
 
-		occs, err := queryAll(ctx, tx, scanOccurrence, `SELECT `+occurrenceColumns+` FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
-		if err != nil {
-			return err
-		}
-		for _, o := range occs {
-			doc.Occurrences = append(doc.Occurrences, exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
-				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)})
-		}
-
 		sps, err := queryAll(ctx, tx, scanSplit, splitSelect+` WHERE s.user_id = $1 ORDER BY s.date, s.created_at, s.id`, userID)
 		if err != nil {
 			return err
@@ -188,13 +179,33 @@ func (s *Store) Export(ctx context.Context, userID string, today civil.Date) (ex
 		if err := withParts(ctx, tx, userID, sps); err != nil {
 			return err
 		}
-		for _, sp := range sps {
+		splitOf := map[string]string{} // part → split
+		for i, sp := range sps {
+			k := fmt.Sprintf("split-%d", i+1)
+			for _, part := range sp.PartIDs {
+				splitOf[part] = k
+			}
 			parts := make([]exportdoc.SplitPart, 0, len(sp.Parts))
 			for _, p := range sp.Parts {
 				parts = append(parts, exportdoc.SplitPart{CategoryKey: categories.of(p.CategoryID), Amount: p.Amount})
 			}
-			doc.Splits = append(doc.Splits, exportdoc.Split{AccountKey: accounts.must(sp.AccountID), Date: sp.Date, Description: sp.Description,
+			doc.Splits = append(doc.Splits, exportdoc.Split{Key: k, AccountKey: accounts.must(sp.AccountID), Date: sp.Date, Description: sp.Description,
 				MerchantKey: merchants.of(sp.MerchantID), Note: sp.Note, EventKey: events.of(sp.EventID), Parts: parts, ExternalID: sp.ExternalID})
+		}
+
+		occs, err := queryAll(ctx, tx, scanOccurrence, `SELECT `+occurrenceColumns+` FROM occurrences WHERE user_id = $1 ORDER BY due_date, id`, userID)
+		if err != nil {
+			return err
+		}
+		for _, o := range occs {
+			eo := exportdoc.Occurrence{SeriesKey: series.must(o.SeriesID), DueDate: o.DueDate, State: o.State,
+				TransactionKey: transactions.of(o.TransactionID), TransferKey: transfers.of(o.TransferID)}
+			if o.TransactionID != nil {
+				if k, ok := splitOf[*o.TransactionID]; ok {
+					eo.SplitKey = &k
+				}
+			}
+			doc.Occurrences = append(doc.Occurrences, eo)
 		}
 
 		bs, err := listBudgets(ctx, tx, userID, true)
@@ -459,13 +470,6 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 				return &ImportError{Path: l.table, Err: conflict("limit_reached", fmt.Sprintf("a user has at most %d rows of %s", l.max, l.table))}
 			}
 		}
-		for i, o := range doc.Occurrences {
-			_, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state, transaction_id, transfer_id)
-				VALUES ($1, $2, $3, $4, $5, $6, $7)`, NewID(), userID, get("s", o.SeriesKey), o.DueDate, o.State, opt("t", o.TransactionKey), opt("x", o.TransferKey))
-			if err := wrap("occurrences", i, err); err != nil {
-				return err
-			}
-		}
 		for i, sp := range doc.Splits {
 			// The checks of POST /splits.
 			in := SplitInput{AccountID: get("a", sp.AccountKey), Date: sp.Date, Description: sp.Description, MerchantID: opt("m", sp.MerchantKey),
@@ -473,8 +477,29 @@ func (s *Store) Import(ctx context.Context, userID string, doc exportdoc.Documen
 			for _, p := range sp.Parts {
 				in.Parts = append(in.Parts, SplitPart{CategoryID: opt("c", p.CategoryKey), Amount: p.Amount})
 			}
-			if err := s.writeSplit(ctx, tx, userID, NewID(), in, true); err != nil {
+			id := NewID()
+			if err := s.writeSplit(ctx, tx, userID, id, in, true); err != nil {
 				return wrap("splits", i, err)
+			}
+			if sp.Key != "" {
+				set("sp", sp.Key, id)
+			}
+		}
+		for i, o := range doc.Occurrences {
+			posted := opt("t", o.TransactionKey)
+			if o.SplitKey != nil {
+				// As when the payment was split: its first part.
+				var part string
+				if err := tx.QueryRowContext(ctx, `SELECT id FROM transactions WHERE user_id = $1 AND split_id = $2 ORDER BY split_position LIMIT 1`,
+					userID, get("sp", *o.SplitKey)).Scan(&part); err != nil {
+					return wrap("occurrences", i, err)
+				}
+				posted = &part
+			}
+			_, err := tx.ExecContext(ctx, `INSERT INTO occurrences (id, user_id, series_id, due_date, state, transaction_id, transfer_id)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)`, NewID(), userID, get("s", o.SeriesKey), o.DueDate, o.State, posted, opt("x", o.TransferKey))
+			if err := wrap("occurrences", i, err); err != nil {
+				return err
 			}
 		}
 		for i, b := range doc.Budgets {

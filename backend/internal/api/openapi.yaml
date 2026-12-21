@@ -3200,6 +3200,7 @@ components:
               state: { type: string, enum: [pending, posted, skipped] }
               transaction_key: { type: [string, "null"] }
               transfer_key: { type: [string, "null"] }
+              split_key: { type: [string, "null"], description: "instead of transaction_key, the split the posted payment was turned into; left out when null" }
         splits:
           type: array
           description: "left out when there are none; their parts are not in transactions"
@@ -3207,6 +3208,7 @@ components:
             type: object
             required: [account_key, date, description, merchant_key, note, event_key, parts]
             properties:
+              key: { type: string, description: "what an occurrence's split_key points at; missing in older documents" }
               account_key: { type: string }
               date: { type: string, format: date }
               description: { type: string }

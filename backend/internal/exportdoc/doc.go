@@ -157,6 +157,9 @@ type Transaction struct {
 
 // Split is a payment split into several expenses, with its parts.
 type Split struct {
+	// Key is what an occurrence points at with split_key; left out in a
+	// document written before it did (issue #260).
+	Key         string      `json:"key,omitempty"`
 	AccountKey  string      `json:"account_key"`
 	Date        civil.Date  `json:"date"`
 	Description string      `json:"description"`
@@ -231,6 +234,9 @@ type Occurrence struct {
 	State          string     `json:"state"`
 	TransactionKey *string    `json:"transaction_key"`
 	TransferKey    *string    `json:"transfer_key"`
+	// SplitKey, instead of TransactionKey, is the split the posted
+	// transaction became; left out when null.
+	SplitKey *string `json:"split_key,omitempty"`
 }
 
 // Budget is a category budget and the history of its amount.
@@ -332,6 +338,17 @@ func Validate(d Document) []Problem {
 	transactions := keys("transactions", len(d.Transactions), func(i int) string { return d.Transactions[i].Key })
 	transfers := keys("transfers", len(d.Transfers), func(i int) string { return d.Transfers[i].Key })
 	series := keys("series", len(d.Series), func(i int) string { return d.Series[i].Key })
+	// A split's key is newer than splits: one without it is fine, but
+	// nothing can point at it (issue #260).
+	splits := map[string]bool{}
+	for i, sp := range d.Splits {
+		if splits[sp.Key] {
+			bad("splits[%d].key", "invalid", i)
+		}
+		if sp.Key != "" {
+			splits[sp.Key] = true
+		}
+	}
 	events := keys("events", len(d.Events), func(i int) string { return d.Events[i].Key })
 
 	ref := func(set map[string]bool, k *string, path string, args ...any) {
@@ -629,6 +646,10 @@ func Validate(d Document) []Problem {
 		ref(series, &k, "occurrences[%d].series_key", i)
 		ref(transactions, o.TransactionKey, "occurrences[%d].transaction_key", i)
 		ref(transfers, o.TransferKey, "occurrences[%d].transfer_key", i)
+		ref(splits, o.SplitKey, "occurrences[%d].split_key", i)
+		if o.SplitKey != nil && (o.TransactionKey != nil || o.TransferKey != nil) {
+			bad("occurrences[%d].split_key", "invalid", i)
+		}
 		if o.State != schedule.OccurrencePending && o.State != schedule.OccurrencePosted && o.State != schedule.OccurrenceSkipped {
 			bad("occurrences[%d].state", "invalid", i)
 		}
