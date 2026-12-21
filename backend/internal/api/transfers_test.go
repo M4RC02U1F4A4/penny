@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/store"
 )
@@ -339,4 +340,45 @@ func TestTransferExternalIDAndFeeCategory(t *testing.T) {
 		"amount": 40000, "fee": 295, "fee_category_id": banca.ID}, http.StatusUnprocessableEntity, "category_not_assignable")
 	alice.wantProblem(http.MethodPatch, "/transfers/"+second.ID, map[string]any{"to_account_id": broker.ID, "fee": 295, "fee_category_id": banca.ID},
 		http.StatusUnprocessableEntity, "category_not_assignable")
+}
+
+// Issue #262: an edit keeps the ids and the creation time of the legs that
+// stay; a fee that comes or goes brings or takes only its own leg.
+func TestTransferEditKeepsItsLegs(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	conto := alice.account("Conto corrente", "cash", "current", 0)
+	contanti := alice.account("Contanti", "cash", "cash", 0)
+	risparmio := alice.account("Conto risparmio", "cash", "savings", 0)
+	tr := alice.transfer(map[string]any{"from_account_id": conto.ID, "to_account_id": contanti.ID, "date": "2026-11-27", "amount": 40000, "fee": 295})
+	legs := func() map[string][2]string {
+		rows, err := ts.store.DB().Query(`SELECT leg, id, created_at FROM transactions WHERE transfer_id = $1`, tr.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		out := map[string][2]string{}
+		for rows.Next() {
+			var leg, id, created string
+			if err := rows.Scan(&leg, &id, &created); err != nil {
+				t.Fatal(err)
+			}
+			out[leg] = [2]string{id, created}
+		}
+		return out
+	}
+	before := legs()
+	ts.clock.Advance(time.Hour)
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"note": "Prelievo", "to_account_id": risparmio.ID, "amount": 50000, "fee": 0}, http.StatusOK, nil)
+	after := legs()
+	if len(after) != 2 || after["out"] != before["out"] || after["in"] != before["in"] {
+		t.Fatalf("legs %v, were %v", after, before)
+	}
+	if l := ts.legs(tr.ID); l[0].amount != -50000 || l[1].amount != 50000 || l[1].account != risparmio.ID {
+		t.Fatalf("legs %+v", l)
+	}
+	alice.must(http.MethodPatch, "/transfers/"+tr.ID, map[string]any{"fee": 100}, http.StatusOK, nil)
+	if again := legs(); len(again) != 3 || again["out"] != before["out"] || again["fee"][0] == before["fee"][0] {
+		t.Fatalf("with a fee again: %v", again)
+	}
 }

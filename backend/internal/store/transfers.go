@@ -178,7 +178,8 @@ func feeSides(ctx context.Context, q querier, userID string, from, to Account, f
 }
 
 // writeTransfer checks a transfer against the user and the fee rules and
-// stores it under id with fresh legs (replacing any it had).
+// stores it under id with its legs; on an edit the legs that stay keep
+// their id and creation time (issue #262).
 func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string, in TransferInput, create bool) error {
 	if in.FromAccountID == in.ToAccountID {
 		return invalid("to_account_id", "transfer_same_account", "a transfer needs two different accounts")
@@ -242,14 +243,24 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 	}
 
 	now := s.stamp()
+	kept := map[string]string{} // leg → id
 	if create {
 		_, err = tx.ExecContext(ctx, `INSERT INTO transfers (id, user_id, from_account_id, to_account_id, date, amount, fee, fee_account_id,
 			fee_cost_account_id, fee_category_id, note, external_id, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)`,
 			id, userID, from.ID, to.ID, in.Date, in.Amount, in.Fee, feeAccount, feeCost, feeCategory, in.Note, in.ExternalID, now)
 	} else {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND transfer_id = $2`, userID, id); err != nil {
-			return err
+		type leg struct{ id, kind string }
+		old, legErr := queryAll(ctx, tx, func(row scanner) (leg, error) {
+			var l leg
+			err := row.Scan(&l.id, &l.kind)
+			return l, err
+		}, `SELECT id, leg FROM transactions WHERE user_id = $1 AND transfer_id = $2`, userID, id)
+		if legErr != nil {
+			return legErr
+		}
+		for _, l := range old {
+			kept[l.kind] = l.id
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE transfers SET from_account_id = $1, to_account_id = $2, date = $3, amount = $4, fee = $5,
 			fee_account_id = $6, fee_cost_account_id = $7, fee_category_id = $8, note = $9, external_id = $10, updated_at = $11
@@ -264,9 +275,22 @@ func (s *Store) writeTransfer(ctx context.Context, tx *sql.Tx, userID, id string
 		if leg.Kind == "fee" {
 			category = feeCategory
 		}
+		if old, ok := kept[leg.Kind]; ok {
+			delete(kept, leg.Kind)
+			if _, err := tx.ExecContext(ctx, `UPDATE transactions SET account_id = $1, date = $2, amount = $3, category_id = $4, updated_at = $5
+				WHERE id = $6 AND user_id = $7`, *accountOf(leg.Side), in.Date, leg.Amount, category, now, old, userID); err != nil {
+				return err
+			}
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO transactions (id, user_id, account_id, date, amount, category_id, transfer_id, leg, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
 			NewID(), userID, *accountOf(leg.Side), in.Date, leg.Amount, category, id, leg.Kind, now); err != nil {
+			return err
+		}
+	}
+	for _, gone := range kept { // the leg of a fee taken off
+		if _, err := tx.ExecContext(ctx, `DELETE FROM transactions WHERE user_id = $1 AND id = $2`, userID, gone); err != nil {
 			return err
 		}
 	}
@@ -295,8 +319,7 @@ func (s *Store) GetTransfer(ctx context.Context, userID, id string) (Transfer, e
 }
 
 // UpdateTransfer replaces a transfer as a whole with what merge makes of
-// the current one, read in the same write transaction: its legs are
-// rebuilt.
+// the current one, read in the same write transaction, its legs with it.
 func (s *Store) UpdateTransfer(ctx context.Context, userID, id string, merge func(cur Transfer) (TransferInput, error)) (Transfer, error) {
 	var t Transfer
 	err := s.write(ctx, func(tx *sql.Tx) error {
