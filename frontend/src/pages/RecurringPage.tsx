@@ -445,7 +445,7 @@ export function RecurringPage() {
                       <SeriesIcon s={s} accounts={accounts} categories={categories} />
                     </td>
                     <td className="rc-name">
-                      <b>{seriesTitle(s, accounts)}</b>
+                      <b><button type="button" className="row-open">{seriesTitle(s, accounts)}</button></b>
                       <small>{scheduleLine(s, accounts)}</small>
                     </td>
                     <td>{s.next_due ? formatShortDay(s.next_due) : '—'}</td>

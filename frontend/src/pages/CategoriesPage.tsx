@@ -311,7 +311,7 @@ export function CategoriesPage() {
           <span className="cat-name">
             {child && <span className="elbow" />}
             <Tinted color={categoryColor(c, categories)} icon={c.icon} className={child ? 'small-ic' : ''} />
-            <b>{c.name}</b>
+            <b><button type="button" className="row-open">{c.name}</button></b>
             {kids.length > 0 && <span className="faint">{ui.categories.subcount(kids.length)}</span>}
             {c.system_key && (
               <span className="tag system">

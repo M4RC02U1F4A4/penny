@@ -174,7 +174,7 @@ export function MerchantsPage() {
                   <td>
                     <span className="letter">{m.name.charAt(0).toUpperCase()}</span>
                   </td>
-                  <td className="mer-name">{m.name}</td>
+                  <td className="mer-name"><button type="button" className="row-open">{m.name}</button></td>
                   <td className="right num">{m.transaction_count}</td>
                   <td className="right muted">{m.last_used ? relativeDay(m.last_used, now) : '—'}</td>
                   <td className="chev">

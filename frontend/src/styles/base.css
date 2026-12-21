@@ -47,6 +47,12 @@ body {
 h1, h2, h3, .display { font-family: var(--font-display); }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
+/* The name in a table's row, a button so the keyboard can open the row
+   (issue #266). It looks like the text it is; the mouse goes through it to
+   the row, which also keeps the row's drag, and the row shows the focus. */
+.row-open { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; text-align: inherit; white-space: inherit; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.row-open:focus-visible { outline: none; }
+tr:has(.row-open:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
 /* Amounts in Inter with tabular figures, so columns line up; the big
    figures of the cards in Bricolage Grotesque, like the titles. */
 .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
