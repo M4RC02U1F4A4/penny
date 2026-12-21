@@ -73,3 +73,23 @@ func ptrD(s string) *civil.Date {
 	v := d(s)
 	return &v
 }
+
+// Issue #251: a goal that counts from a day has nothing before it, in its
+// pace too.
+func TestGoalPaceStartsAtSince(t *testing.T) {
+	b := goalBookData() // 500 € on 10 October and on 10 November
+	due := d("2027-08-31")
+	g := func(since string) GoalFigures {
+		return Goals(b.Data, []GoalDef{{ID: "g", Kind: GoalAccounts, Accounts: []string{"risparmio"}, Since: ptrD(since), Target: 400000, Due: &due, CreatedOn: d(since)}}, d("2026-12-17"))[0]
+	}
+	if f := g("2026-12-01"); f.Saved != 0 || f.Pace != 0 || f.Status != GoalBehind {
+		t.Errorf("from December: %+v", f)
+	}
+	if f := g("2026-11-01"); f.Saved != 50000 || f.Pace != 16667 {
+		t.Errorf("from November: %+v", f)
+	}
+	// Older than three months: the last three count, as before.
+	if f := g("2026-01-01"); f.Pace != 33333 {
+		t.Errorf("from January: %+v", f)
+	}
+}

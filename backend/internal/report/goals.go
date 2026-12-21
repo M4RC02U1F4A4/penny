@@ -160,7 +160,13 @@ func Goals(d Data, goals []GoalDef, today civil.Date) []GoalFigures {
 	for i, g := range goals {
 		f := GoalFigures{Saved: b.saved(g, today)}
 		f.Missing = max(0, g.Target-f.Saved)
-		f.Pace = divRound(f.Saved-b.saved(g, before), 3)
+		// What came before since is not the goal's (issue #251): its accounts
+		// start from nothing that day.
+		from := before
+		if g.Since != nil {
+			from = max(from, g.Since.AddDays(-1))
+		}
+		f.Pace = divRound(f.Saved-b.saved(g, from), 3)
 		switch {
 		case f.Saved >= g.Target:
 			f.Status = GoalReached

@@ -73,7 +73,8 @@ Pure functions in `report` over the report data plus the goals.
   - pot: its moves up to today;
   - accounts: the sum of free over its accounts today, minus the same
     sum at the end of the day before `since` when there is one.
-- **Pace**: what saved grew in the last three months, divided by 3.
+- **Pace**: what saved grew in the last three months, divided by 3;
+  nothing from before `since` counts (issue #251).
 - With `due` and saved below the target:
   - **needed**: what is missing, divided by the months left (at least 1);
   - **expected**: the share of the time gone from the start to the due
