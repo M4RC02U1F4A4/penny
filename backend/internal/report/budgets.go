@@ -107,6 +107,11 @@ func BudgetPeriod(def BudgetDef, month civil.Date) (Period, bool) {
 		if def.End == nil || def.Start > civil.EndOfMonth(month) || *def.End < month {
 			return Period{}, false
 		}
+		// Its one period: archived before it was over, there is none left
+		// (issue #249).
+		if def.ArchivedOn != nil && *def.ArchivedOn <= *def.End {
+			return Period{}, false
+		}
 		return Period{def.Start, *def.End}, true
 	}
 	p := periodOf(def.Period, month)
@@ -302,6 +307,7 @@ func BudgetSuggestion(d Data, categoryID, period string, today civil.Date) *Sugg
 // last n of them, oldest first (issue #138).
 func BudgetHistory(d Data, def BudgetDef, due []Due, today civil.Date, n int) []BudgetStatus {
 	if def.Period == BudgetCustom {
+		def.ArchivedOn = nil // its own history shows it all the same
 		return Budgets(d, []BudgetDef{def}, due, civil.StartOfMonth(def.Start), today)
 	}
 	var starts []civil.Date

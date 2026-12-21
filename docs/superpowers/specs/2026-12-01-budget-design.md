@@ -117,7 +117,9 @@ one of those without losing its history. Fields:
   create a new one.
 - `carry` — boolean, carry-over on or off. Meaningless for `custom`.
 - `archived_at` — optional; an archived budget stops at the period before
-  it was archived and keeps its history for past months.
+  it was archived and keeps its history for past months. A `custom` one
+  has a single period: archived before its end, it leaves the figures and
+  only its own history shows it (issue #249).
 
 ### Spent
 

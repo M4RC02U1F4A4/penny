@@ -313,3 +313,23 @@ func TestBudgetPaceDoesNotOverflow(t *testing.T) {
 		t.Fatalf("got %+v", s)
 	}
 }
+
+// Issue #249: a budget over chosen dates has one period; archived before
+// its end it has none left, archived after it stays in past months.
+func TestBudgetCustomArchived(t *testing.T) {
+	b := newBook()
+	b.tx("corrente", "2026-11-20", -10000, "cibo")
+	end := d("2026-12-10")
+	c := BudgetDef{ID: "c", CategoryID: "cibo", Period: BudgetCustom, Start: d("2026-11-15"), End: &end, Amounts: []BudgetAmount{{From: d("2026-11-15"), Amount: 5000}}}
+	for on, want := range map[string]int{"2026-11-30": 0, "2026-12-10": 0, "2026-12-11": 1} {
+		c.ArchivedOn = ptrD(on)
+		if got := Budgets(b.Data, []BudgetDef{c}, nil, d("2026-11-01"), d("2026-12-18")); len(got) != want {
+			t.Errorf("archived on %s: %+v", on, got)
+		}
+	}
+	// Its own history still shows it.
+	c.ArchivedOn = ptrD("2026-11-30")
+	if got := BudgetHistory(b.Data, c, nil, d("2026-12-18"), 12); len(got) != 1 || got[0].Spent != 10000 {
+		t.Errorf("history: %+v", got)
+	}
+}
