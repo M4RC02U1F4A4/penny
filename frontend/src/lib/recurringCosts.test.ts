@@ -41,3 +41,15 @@ describe('recurringSummary with transfer fees (issue #152)', () => {
     expect(r.count).toBe(1)
   })
 })
+
+describe('recurringSummary, money invested (issue #264)', () => {
+  it('is what goes from cash to investments minus what comes back', () => {
+    const t = (id: string, from: string, to: string) => ({ id, kind: 'transfer', amount: 100, account_id: from, category_id: null, to_account_id: to })
+    const series = [t('piano', 'corrente', 'fondo'), t('giro', 'fondo', 'etf'), t('rendita', 'etf', 'corrente')]
+    const costs = [{ series_id: 'piano', occurrences: 12, total: 120000, fees: 0 }, { series_id: 'giro', occurrences: 12, total: 60000, fees: 0 },
+      { series_id: 'rendita', occurrences: 4, total: 20000, fees: -400 }]
+    const r = recurringSummary(series, costs, (id) => id, (id) => id === 'fondo' || id === 'etf')
+    expect(r.invested).toBe(120000 - 20000 + 400)
+    expect(r.expenses).toBe(0)
+  })
+})

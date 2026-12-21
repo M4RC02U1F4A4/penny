@@ -18,8 +18,9 @@ interface SeriesLike {
   to_account_id: string | null
 }
 
-/** Expenses as positive amounts; income, and transfers into investments,
- * beside them; expenses by top category and the five dearest series, both
+/** Expenses as positive amounts; income, and what goes from cash to
+ * investments minus what comes back (issue #264), beside them; expenses by
+ * top category and the five dearest series, both
  * biggest first. monthly is the year's twelfth. A transfer's fee is an
  * expense without category, or, on a transfer with an investment, a
  * management cost that goes with the money invested, as in the reports. */
@@ -41,8 +42,11 @@ export function recurringSummary(
     if (!s) continue
     let yearly = -c.total
     if (s.kind === 'transfer') {
-      const withInvestment = isInvestment(s.account_id) || isInvestment(s.to_account_id)
-      if (isInvestment(s.to_account_id)) invested += c.total
+      const from = isInvestment(s.account_id)
+      const to = isInvestment(s.to_account_id)
+      const withInvestment = from || to
+      if (to && !from) invested += c.total
+      if (from && !to) invested -= c.total
       if (withInvestment) invested -= c.fees
       if (withInvestment || c.fees === 0) continue
       yearly = -c.fees
