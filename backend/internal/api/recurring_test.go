@@ -578,3 +578,31 @@ func TestRecurringCostsIncludeTransferFees(t *testing.T) {
 		}
 	}
 }
+
+// Issue #243: moving the end of a series that had finished posts nothing
+// for the time it was over; moving the end of one still running loses
+// nothing.
+func TestLaterEndDateDoesNotBackfill(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -1000, "start_date": "2026-11-30", "end_date": "2026-12-15"})
+	alice = alice.tokenClient("read-write") // the session would expire meanwhile
+	ts.clock.Advance(152 * 24 * time.Hour)  // 2027-05-01
+	var out store.Series
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"end_date": nil}, http.StatusOK, &out)
+	if p := alice.list("account=" + acc.ID); len(p.Items) != 1 {
+		t.Fatalf("the new end posted the months gone by: %d items", len(p.Items))
+	}
+	if out.NextDue == nil || out.NextDue.String() != "2027-05-30" {
+		t.Fatalf("next due %v", out.NextDue)
+	}
+	// Not over yet: the server was off since April's date, an edit of the
+	// end still posts it.
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"end_date": "2027-12-31"}, http.StatusOK, nil)
+	ts.clock.Advance(31 * 24 * time.Hour) // 2027-06-01
+	alice.must(http.MethodPatch, "/recurring/"+s.ID, map[string]any{"end_date": nil}, http.StatusOK, nil)
+	if p := alice.list("account=" + acc.ID); len(p.Items) != 2 {
+		t.Fatalf("a running series lost a date: %d items", len(p.Items))
+	}
+}

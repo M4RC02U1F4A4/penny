@@ -362,8 +362,11 @@ func (s *Store) UpdateSeries(ctx context.Context, userID, id string, merge func(
 		// occurrences are identified by their nominal date, so one already
 		// handled stays handled, and one not handled yet posts on its new
 		// day (issue #231).
+		// A series whose end had passed was over: a later end resumes it
+		// (issue #243).
+		over := cur.EndDate != nil && *cur.EndDate < today && (in.EndDate == nil || *in.EndDate > *cur.EndDate)
 		postsFrom := cur.PostsFrom
-		if (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
+		if over || (!cur.Active && in.Active) || in.EveryN != cur.EveryN || in.Unit != cur.Unit || in.AnchorDate != cur.AnchorDate || in.StartDate != cur.StartDate {
 			postsFrom = &today
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE series SET kind = $1, account_id = $2, to_account_id = $3, amount = $4, fee = $5, fee_account_id = $6,

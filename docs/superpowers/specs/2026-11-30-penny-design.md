@@ -331,7 +331,9 @@ can only point at its owner's account, category and merchant.
 - Due dates before the series was created are never posted automatically;
   they can be posted by hand from the series page.
 - Pausing a series stops new occurrences; editing it changes only future
-  ones; deleting it keeps everything it already posted.
+  ones; deleting it keeps everything it already posted. Resuming it, or
+  moving the end of one that was over (issue #243), posts nothing for the
+  time in between.
 
 ## Reports
 
