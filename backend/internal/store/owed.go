@@ -277,8 +277,8 @@ func openOwed(ctx context.Context, q querier, userID, id string) (OwedShare, err
 }
 
 // ReceiveOwed records that the shares ids came back on the cash account
-// accountID on date: one refund each, in its expense's category, named
-// after the person. amount, with a single share, is what came back of it.
+// accountID on date: one refund each, in its expense's category and
+// event, named after the person. amount, with a single share, is what came back of it.
 func (s *Store) ReceiveOwed(ctx context.Context, userID string, ids []string, accountID string, date civil.Date, amount *int64) ([]Transaction, error) {
 	var out []Transaction
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -308,7 +308,7 @@ func (s *Store) ReceiveOwed(ctx context.Context, userID string, ids []string, ac
 			}
 			review := exp.CategoryID == nil
 			rid, err := s.insertTransaction(ctx, tx, userID, TransactionInput{AccountID: a.ID, Date: date, Amount: got, Description: sh.Person,
-				CategoryID: exp.CategoryID, NeedsReview: &review})
+				CategoryID: exp.CategoryID, NeedsReview: &review, EventID: exp.EventID})
 			if err != nil {
 				return err
 			}
@@ -327,7 +327,8 @@ func (s *Store) ReceiveOwed(ctx context.Context, userID string, ids []string, ac
 }
 
 // LinkOwed makes the income txID, typed by hand, the refund of the share
-// id: it moves into the expense's category.
+// id: it moves into the expense's category, and into its event unless it
+// already is in one (issue #250).
 func (s *Store) LinkOwed(ctx context.Context, userID, id, txID string) (Transaction, error) {
 	var t Transaction
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -359,8 +360,8 @@ func (s *Store) LinkOwed(ctx context.Context, userID, id, txID string) (Transact
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE transactions SET category_id = $1, needs_review = $2, updated_at = $3 WHERE id = $4 AND user_id = $5`,
-			exp.CategoryID, b2i(exp.CategoryID == nil), s.stamp(), in.ID, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE transactions SET category_id = $1, needs_review = $2, event_id = COALESCE(event_id, $3), updated_at = $4
+			WHERE id = $5 AND user_id = $6`, exp.CategoryID, b2i(exp.CategoryID == nil), exp.EventID, s.stamp(), in.ID, userID); err != nil {
 			return err
 		}
 		if err := s.closeOwed(ctx, tx, userID, sh, in.ID, in.Amount); err != nil {

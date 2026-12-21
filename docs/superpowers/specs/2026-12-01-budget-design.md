@@ -183,7 +183,9 @@ transactions), `icon`, `color`, `archived_at`.
 Only transactions that `counter()` counts as income or expense can have
 one: not transfer legs, not transactions of investment accounts, not
 management costs. Income is allowed on purpose: a friend paying back
-their share of the holiday lowers the event's spent. An event's
+their share of the holiday lowers the event's spent. A share owed back
+(issue #200) does it by itself: its refund goes in the expense's event and
+follows it (issue #250). An event's
 `spent` is minus the sum of its transactions' amounts, refunds included
 (a refund added to the event lowers it). Breakdown by top category, net,
 sorted by size. Event state for display: `upcoming` (start after today),

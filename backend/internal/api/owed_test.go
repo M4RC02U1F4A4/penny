@@ -251,3 +251,49 @@ func TestOwedExportedAndImported(t *testing.T) {
 	carla := ts.register("carla")
 	carla.wantProblem(http.MethodPost, "/import", bad, http.StatusUnprocessableEntity, codeValidationFailed)
 }
+
+// Issue #250: what comes back lowers the event of the expense too, and
+// follows the expense when it changes event.
+func TestOwedRefundGoesInTheEvent(t *testing.T) {
+	_, alice, conto, _, cena := owedWorld(t)
+	vacanza := alice.event(map[string]any{"name": "Vacanza", "amount": 50000})
+	compleanno := alice.event(map[string]any{"name": "Compleanno", "amount": 20000})
+	add := func(event string, ids ...string) {
+		alice.must(http.MethodPost, "/events/"+event+"/transactions", map[string]any{"ids": ids}, http.StatusNoContent, nil)
+	}
+	add(vacanza.ID, cena.ID)
+	alice.receive(map[string]any{"ids": []string{cena.Owed[0].ID}, "account_id": conto.ID, "date": "2026-11-25"})
+	mano := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-26", "amount": 4000, "description": "Luca"})
+	alice.must(http.MethodPost, "/owed/"+cena.Owed[1].ID+"/link", map[string]any{"transaction_id": mano.ID}, http.StatusOK, nil)
+	if e := alice.getEvent(vacanza.ID); e.Spent != 4000 {
+		t.Fatalf("spent %d", e.Spent)
+	}
+	add(compleanno.ID, cena.ID)
+	if a, b := alice.getEvent(vacanza.ID).Spent, alice.getEvent(compleanno.ID).Spent; a != 0 || b != 4000 {
+		t.Fatalf("after moving: %d and %d", a, b)
+	}
+	alice.must(http.MethodPatch, "/transactions/"+cena.ID, map[string]any{"event_id": vacanza.ID}, http.StatusOK, nil)
+	if a, b := alice.getEvent(vacanza.ID).Spent, alice.getEvent(compleanno.ID).Spent; a != 4000 || b != 0 {
+		t.Fatalf("after the edit: %d and %d", a, b)
+	}
+	// A refund put in an event of its own by hand stays there.
+	add(compleanno.ID, mano.ID)
+	alice.must(http.MethodPatch, "/transactions/"+cena.ID, map[string]any{"event_id": nil}, http.StatusOK, nil)
+	if a, b := alice.getEvent(vacanza.ID).Spent, alice.getEvent(compleanno.ID).Spent; a != 0 || b != -4000 {
+		t.Fatalf("after leaving: %d and %d", a, b)
+	}
+}
+
+// An income already in an event keeps it when it is linked.
+func TestOwedLinkKeepsTheIncomesEvent(t *testing.T) {
+	_, alice, conto, _, cena := owedWorld(t)
+	vacanza := alice.event(map[string]any{"name": "Vacanza", "amount": 50000})
+	altro := alice.event(map[string]any{"name": "Compleanno", "amount": 20000})
+	alice.must(http.MethodPost, "/events/"+vacanza.ID+"/transactions", map[string]any{"ids": []string{cena.ID}}, http.StatusNoContent, nil)
+	mano := alice.transaction(map[string]any{"account_id": conto.ID, "date": "2026-11-26", "amount": 4000, "event_id": altro.ID})
+	var got store.Transaction
+	alice.must(http.MethodPost, "/owed/"+cena.Owed[1].ID+"/link", map[string]any{"transaction_id": mano.ID}, http.StatusOK, &got)
+	if got.EventID == nil || *got.EventID != altro.ID {
+		t.Fatalf("event %v", got.EventID)
+	}
+}

@@ -546,7 +546,7 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 				return errOwedRefundReadOnly()
 			}
 		}
-		oldCategory := cur.CategoryID
+		oldCategory, oldEvent := cur.CategoryID, cur.EventID
 		if p.AccountSet {
 			if p.AccountID != nil {
 				if _, err := getAccount(ctx, tx, userID, *p.AccountID); err != nil {
@@ -689,6 +689,9 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id string, p Tran
 				cur.CategoryID, b2i(cur.CategoryID == nil), s.stamp(), userID, id); err != nil {
 				return err
 			}
+		}
+		if err := s.moveRefunds(ctx, tx, userID, id, oldEvent, cur.EventID); err != nil {
+			return err
 		}
 		t, err = withOwed(ctx, tx, userID, id)
 		return err

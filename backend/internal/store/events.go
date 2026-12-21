@@ -290,7 +290,23 @@ func (s *Store) AddToEvent(ctx context.Context, userID, eventID string, ids []st
 				eventID, s.stamp(), id, userID); err != nil {
 				return err
 			}
+			if err := s.moveRefunds(ctx, tx, userID, id, t.EventID, &eventID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
+}
+
+// moveRefunds takes the refunds of an expense's shares along when it goes
+// from one event (or none) to another; one that was elsewhere stays there
+// (issue #250).
+func (s *Store) moveRefunds(ctx context.Context, tx *sql.Tx, userID, expenseID string, from, to *string) error {
+	if sameID(from, to) {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE transactions SET event_id = $1, updated_at = $2 WHERE user_id = $3 AND COALESCE(event_id, '') = COALESCE($4, '')
+		AND id IN (SELECT refund_id FROM owed_shares WHERE user_id = $3 AND expense_id = $5 AND refund_id IS NOT NULL)`,
+		to, s.stamp(), userID, from, expenseID)
+	return err
 }
