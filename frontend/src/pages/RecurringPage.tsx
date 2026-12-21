@@ -56,14 +56,19 @@ function scheduleLine(s: Series, accounts: Account[]): ReactNode {
 }
 
 function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; accounts: Account[]; categories: Category[] }) {
-  const [amount, setAmount] = useState(formatCents(s.amount, { currency: true }))
+  // What the series says now, until it is typed over (issue #254).
+  const [typed, setTyped] = useState<string | null>(null)
+  const amount = typed ?? formatCents(s.amount, { currency: true })
   // The day it posts, after the weekend shift (issue #231).
-  const [date, setDate] = useState(o.date)
+  const [picked, setDate] = useState<string | null>(null)
+  const date = picked ?? o.date
   const [error, setError] = useState<string | null>(null)
   const confirm = useWrite(async () => {
     const cents = parseEuro(amount)
     if (cents === null || cents === 0) throw new ApiError(422, 'validation_failed', '')
-    return post(`/occurrences/${o.id}/confirm`, { amount: s.kind === 'transfer' ? Math.abs(cents) : cents, date })
+    // An expense stays one also when typed without its minus, which an
+    // iPhone's keypad does not have (issue #253).
+    return post(`/occurrences/${o.id}/confirm`, { amount: s.amount < 0 ? -Math.abs(cents) : Math.abs(cents), date })
   })
   const skip = useWrite(() => post(`/occurrences/${o.id}/skip`))
   const fail = (e: unknown) => setError(errorText(e))
@@ -77,7 +82,7 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
         </small>
         {error && <small className="down">{error}</small>}
       </div>
-      <input className="input num rc-amount" aria-label={ui.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input className="input num rc-amount" aria-label={ui.form.amount} value={amount} onChange={(e) => setTyped(e.target.value)} />
       <DateField className="rc-date" aria-label={ui.form.date} value={date} onChange={setDate} />
       <button type="button" className="btn" disabled={skip.isPending} onClick={() => skip.mutate(undefined, { onError: fail })}>
         {ui.recurring.skip}
@@ -113,7 +118,13 @@ function PastList({ s }: { s: Series }) {
               )}
               {o.state === 'posted' && (
                 <span className="up small-text">
-                  {ui.recurring.posted} · <span className="num">{formatCents(s.amount, { sign: s.kind !== 'transfer' && s.amount > 0 })}</span>
+                  {ui.recurring.posted}
+                  {o.amount !== null && (
+                    <>
+                      {' · '}
+                      <span className="num">{formatCents(o.amount, { sign: s.kind !== 'transfer' && o.amount > 0 })}</span>
+                    </>
+                  )}
                 </span>
               )}
               {o.state === 'skipped' && <span className="faint small-text">{ui.recurring.skipped}</span>}

@@ -1,49 +1,26 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { QueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ConfirmProvider } from '../components/Confirm'
 import { ui } from '../i18n'
-import { PanelProvider } from './panels'
+import { Around, conto, serve } from '../test/app'
 import { RecurringPage } from './RecurringPage'
 
-const conto = { id: 'cc', name: 'Conto corrente', kind: 'cash', subtype: 'current', color: '#2563eb', icon: 'landmark', archived: false }
-const vecchio = { ...conto, id: 'cv', name: 'Conto vecchio', archived: true }
 const rent = {
   id: 's1', kind: 'transaction', account_id: 'cc', to_account_id: null, amount: -50000, fee: 0, fee_account_id: null, fee_cost_account_id: null,
   description: 'Affitto', category_id: null, merchant_id: null, note: '', every_n: 1, unit: 'month', anchor_date: '2026-11-30',
-  start_date: '2026-11-30', end_date: null, weekend_shift: 'none', active: true, auto_post: true, next_due: '2026-12-30', pending: [],
+  start_date: '2026-11-30', end_date: null, weekend_shift: 'none', active: true, auto_post: true, next_due: '2026-12-30', pending: [] as unknown[],
 }
+const waiting = { id: 'o1', series_id: 's1', due_date: '2026-11-30', date: '2026-11-30', state: 'pending', transaction_id: null, transfer_id: null, amount: null }
 
-/** The API with these answers by path; the bodies it was sent are kept. */
-function serve(answers: Record<string, unknown>) {
-  const sent: { method: string; path: string; body: unknown }[] = []
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    const path = new URL(url, 'http://x').pathname.replace('/api/v1', '')
-    if (init?.method && init.method !== 'GET') sent.push({ method: init.method, path, body: init.body ? JSON.parse(String(init.body)) : null })
-    return new Response(JSON.stringify(answers[path] ?? { items: [] }), { status: 200 })
-  })
-  return sent
-}
-
-const page = () =>
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <PanelProvider>
-          <ConfirmProvider>
-            <RecurringPage />
-          </ConfirmProvider>
-        </PanelProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+const page = (client?: QueryClient) => render(<Around client={client}><RecurringPage /></Around>)
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('RecurringPage', () => {
   it('says a series is stopped by its archived account (issue #244)', async () => {
-    serve({ '/accounts': { items: [conto, vecchio] }, '/recurring': { items: [rent, { ...rent, id: 's2', description: 'Palestra', account_id: 'cv', next_due: null }] } })
+    serve({ '/accounts': { items: [conto, { ...conto, id: 'cv', name: 'Conto vecchio', archived: true }] },
+      '/recurring': { items: [rent, { ...rent, id: 's2', description: 'Palestra', account_id: 'cv', next_due: null }] } })
     page()
     const row = (await screen.findByText('Palestra')).closest('tr')!
     expect(await screen.findByText(ui.recurring.accountArchived)).toBeTruthy()
@@ -52,5 +29,45 @@ describe('RecurringPage', () => {
     expect(screen.getByText('Affitto').closest('tr')!.textContent).toContain(ui.recurring.automatic)
     // One of the two still posts by itself.
     expect(screen.getByText(ui.recurring.counts(2, 1))).toBeTruthy()
+  })
+
+  it('confirms the amount the series has now, until it is typed over (issue #254)', async () => {
+    let amount = -50000
+    const sent = serve({ '/accounts': { items: [conto] }, '/recurring': () => ({ items: [{ ...rent, amount, pending: [waiting] }] }) })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    page(client)
+    const field = await screen.findByLabelText<HTMLInputElement>(ui.form.amount)
+    amount = -52000
+    await act(() => client.invalidateQueries({ queryKey: ['recurring'] }))
+    await waitFor(() => expect(field.value).toContain('520'))
+    await userEvent.click(screen.getByRole('button', { name: ui.recurring.confirm }))
+    await waitFor(() => expect(sent[0]).toMatchObject({ path: '/occurrences/o1/confirm', body: { amount: -52000, date: '2026-11-30' } }))
+    await userEvent.clear(field)
+    await userEvent.type(field, '-510')
+    amount = -53000
+    await act(() => client.invalidateQueries({ queryKey: ['recurring'] }))
+    expect(field.value).toBe('-510')
+  })
+
+  it('keeps the sign of the series on a confirmed amount (issue #253)', async () => {
+    const sent = serve({ '/accounts': { items: [conto] }, '/recurring': { items: [{ ...rent, pending: [waiting] }] } })
+    page()
+    const field = await screen.findByLabelText<HTMLInputElement>(ui.form.amount)
+    await userEvent.clear(field)
+    await userEvent.type(field, '510')
+    await userEvent.click(screen.getByRole('button', { name: ui.recurring.confirm }))
+    await waitFor(() => expect(sent[0]).toMatchObject({ body: { amount: -51000 } }))
+  })
+
+  it('lists what each past date posted, not the amount of today (issue #254)', async () => {
+    serve({ '/accounts': { items: [conto] }, '/recurring': { items: [rent] },
+      '/recurring/s1/occurrences': { items: [{ ...waiting, state: 'posted', transaction_id: 't1', amount: -45000 }, { ...waiting, id: 'o2', due_date: '2026-10-30', date: '2026-10-30', state: 'posted' }] } })
+    page()
+    await userEvent.click(await screen.findByText('Affitto'))
+    const past = (await screen.findByText(ui.recurring.past)).closest<HTMLElement>('.field')!
+    await waitFor(() => expect(past.textContent).toContain('450,00'))
+    expect(past.textContent).not.toContain('500,00')
+    // The other one's movement was deleted: posted, without an amount.
+    expect(within(past).getAllByText(new RegExp(ui.recurring.posted))).toHaveLength(2)
   })
 })

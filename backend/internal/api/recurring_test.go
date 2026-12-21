@@ -677,3 +677,40 @@ func TestSeriesMovedOffAnArchivedAccount(t *testing.T) {
 		t.Fatalf("%d movements, next %v", len(p.Items), out.NextDue)
 	}
 }
+
+// Issue #254: an occurrence says what it posted, whatever the series'
+// amount is now; a split counts whole, a deleted movement nothing.
+func TestOccurrenceAmountIsWhatItPosted(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	conto := alice.account("Conto corrente", "cash", "current", 0)
+	risparmio := alice.account("Conto risparmio", "cash", "savings", 0)
+	spesa := alice.series(map[string]any{"kind": "transaction", "account_id": conto.ID, "amount": -3000, "start_date": "2026-11-30"})
+	giro := alice.series(map[string]any{"kind": "transfer", "account_id": conto.ID, "to_account_id": risparmio.ID, "amount": 5000, "start_date": "2026-11-30"})
+	attesa := alice.series(map[string]any{"kind": "transaction", "account_id": conto.ID, "amount": -700, "start_date": "2026-11-30", "auto_post": false})
+	amount := func(id string) *int64 {
+		t.Helper()
+		return alice.occurrences(id, "from=2026-11-30&to=2026-11-30")[0].Amount
+	}
+	alice.must(http.MethodPatch, "/recurring/"+spesa.ID, map[string]any{"amount": -9900}, http.StatusOK, nil)
+	if a := amount(spesa.ID); a == nil || *a != -3000 {
+		t.Fatalf("posted %v", a)
+	}
+	if a := amount(giro.ID); a == nil || *a != 5000 {
+		t.Fatalf("transfer %v", a)
+	}
+	if a := amount(attesa.ID); a != nil {
+		t.Fatalf("pending %d", *a)
+	}
+	id := *alice.occurrences(spesa.ID, "from=2026-11-30&to=2026-11-30")[0].TransactionID
+	var sp store.Split
+	alice.must(http.MethodPost, "/splits", map[string]any{"account_id": conto.ID, "date": "2026-11-30", "replaces": id,
+		"parts": []map[string]any{{"amount": -1000}, {"amount": -2000}}}, http.StatusCreated, &sp)
+	if a := amount(spesa.ID); a == nil || *a != -3000 {
+		t.Fatalf("split %v", a)
+	}
+	alice.must(http.MethodDelete, "/splits/"+sp.ID, nil, http.StatusNoContent, nil)
+	if a := amount(spesa.ID); a != nil {
+		t.Fatalf("deleted %d", *a)
+	}
+}

@@ -119,15 +119,21 @@ type Occurrence struct {
 	State         string     `json:"state"`
 	TransactionID *string    `json:"transaction_id"`
 	TransferID    *string    `json:"transfer_id"`
+	// Amount is what a posted occurrence recorded: its movement's amount,
+	// or its transfer's; nil when not posted, or its movement was deleted.
+	Amount *int64 `json:"amount"`
 	// postedOn is the date of the movement a posted occurrence created.
 	postedOn *civil.Date
 }
 
-// occurrenceColumns are what scanOccurrence reads, the date of the posted
-// movement last.
+// occurrenceColumns are what scanOccurrence reads, the date and the amount
+// of the posted movement last (the whole payment, for one split since).
 const occurrenceColumns = `id, series_id, due_date, state, transaction_id, transfer_id,
 	COALESCE((SELECT t.date FROM transactions t WHERE t.id = occurrences.transaction_id),
-		(SELECT f.date FROM transfers f WHERE f.id = occurrences.transfer_id))`
+		(SELECT f.date FROM transfers f WHERE f.id = occurrences.transfer_id)),
+	COALESCE((SELECT CASE WHEN t.split_id IS NULL THEN t.amount ELSE (SELECT SUM(p.amount) FROM transactions p WHERE p.split_id = t.split_id) END
+			FROM transactions t WHERE t.id = occurrences.transaction_id),
+		(SELECT f.amount FROM transfers f WHERE f.id = occurrences.transfer_id))`
 
 // Override changes what a confirmed or hand-posted occurrence records.
 type Override struct {
@@ -230,7 +236,7 @@ func scanOccurrence(row interface{ Scan(...any) error }) (Occurrence, error) {
 	var o Occurrence
 	var id string
 	var tr, tf, postedOn sql.NullString
-	err := row.Scan(&id, &o.SeriesID, &o.DueDate, &o.State, &tr, &tf, &postedOn)
+	err := row.Scan(&id, &o.SeriesID, &o.DueDate, &o.State, &tr, &tf, &postedOn, &o.Amount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Occurrence{}, ErrNotFound
 	}

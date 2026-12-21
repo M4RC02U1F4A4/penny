@@ -4856,6 +4856,8 @@ export interface components {
             state: "pending" | "posted" | "skipped" | "upcoming" | "none";
             transaction_id: string | null;
             transfer_id: string | null;
+            /** @description what a posted occurrence recorded (the whole payment, for one split since); null when not posted, or its movement was deleted */
+            amount: number | null;
         };
         BudgetAmount: {
             /**
@@ -5847,7 +5849,8 @@ export interface components {
                  *       "date": "2026-11-27",
                  *       "state": "posted",
                  *       "transaction_id": "0193a8e2-7c00-7000-8000-000000000061",
-                 *       "transfer_id": null
+                 *       "transfer_id": null,
+                 *       "amount": -7920
                  *     }
                  */
                 "application/json": components["schemas"]["Occurrence"];

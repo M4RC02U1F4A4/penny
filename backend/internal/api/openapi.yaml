@@ -2244,7 +2244,7 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Occurrence" }
-          example: { id: 0193a8e2-7c00-7000-8000-000000000060, series_id: 0193a8e2-7c00-7000-8000-000000000050, due_date: "2026-11-27", date: "2026-11-27", state: posted, transaction_id: 0193a8e2-7c00-7000-8000-000000000061, transfer_id: null }
+          example: { id: 0193a8e2-7c00-7000-8000-000000000060, series_id: 0193a8e2-7c00-7000-8000-000000000050, due_date: "2026-11-27", date: "2026-11-27", state: posted, transaction_id: 0193a8e2-7c00-7000-8000-000000000061, transfer_id: null, amount: -7920 }
   schemas:
     Problem:
       type: object
@@ -2734,7 +2734,7 @@ components:
         auto_post: { type: boolean }
     Occurrence:
       type: object
-      required: [id, series_id, due_date, date, state, transaction_id, transfer_id]
+      required: [id, series_id, due_date, date, state, transaction_id, transfer_id, amount]
       properties:
         id: { type: [string, "null"], description: "null for computed dates (upcoming, none)" }
         series_id: { type: string }
@@ -2746,6 +2746,7 @@ components:
           description: "upcoming: a due date from today on not stored yet; none: a due date before today, or before the series existed, never stored (only a person can post it)"
         transaction_id: { type: [string, "null"] }
         transfer_id: { type: [string, "null"] }
+        amount: { type: [integer, "null"], description: "what a posted occurrence recorded (the whole payment, for one split since); null when not posted, or its movement was deleted" }
     BudgetAmount:
       type: object
       required: [from, amount]
