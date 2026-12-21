@@ -4,8 +4,9 @@ const IDLE_MS = 2 * 60_000
 const FRESH_LOAD_MS = 30_000
 
 /** Something on screen may hold what the user is typing: a dialog, a sheet,
- * or the side panel with its form. */
-const BUSY = '[role="dialog"], [role="alertdialog"], .panel'
+ * or the side panel with its form; or a page says it holds something not
+ * saved (the ticks of a statement check, issue #263). */
+const BUSY = '[role="dialog"], [role="alertdialog"], .panel, [data-unsaved]'
 
 export interface Gate {
   /** Runs `action` (an update or a reload) as soon as nothing can be lost. */

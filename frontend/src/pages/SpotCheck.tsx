@@ -65,7 +65,7 @@ export function SpotCheck({ account, accounts, categories, onDone }: { account: 
   const loading = query.isLoading || query.hasNextPage
 
   return (
-    <div className="spot">
+    <div className="spot" data-unsaved={ticked.size > 0 || undefined}>
       <div className="card spot-bar">
         <span className="spot-range">
           <label htmlFor="spot-from" className="muted">{ui.accountPage.checkFrom}</label>

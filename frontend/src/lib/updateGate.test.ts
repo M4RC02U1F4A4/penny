@@ -46,8 +46,9 @@ describe('update gate', () => {
     expect(run).toHaveBeenCalledOnce()
   })
 
-  it('never runs while a dialog or the side panel is open', () => {
-    for (const html of ['<div role="dialog"></div>', '<div role="alertdialog"></div>', '<section class="panel"></section>']) {
+  // The last one: a statement check with ticks (issue #263).
+  it('never runs while a dialog or the side panel is open, or a page holds something not saved', () => {
+    for (const html of ['<div role="dialog"></div>', '<div role="alertdialog"></div>', '<section class="panel"></section>', '<div class="spot" data-unsaved></div>']) {
       const { gate, run } = setup()
       document.body.innerHTML = html
       hidden = true
