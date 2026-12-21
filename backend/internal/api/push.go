@@ -12,7 +12,7 @@ import (
 // movesBudgets says whether a write to a route can move a budget: the
 // notifier checks the user's budgets after it (issue #156).
 func movesBudgets(pattern string) bool {
-	for _, p := range []string{"/transactions", "/transfers", "/splits", "/budgets", "/events", "/recurring", "/import"} {
+	for _, p := range []string{"/transactions", "/transfers", "/splits", "/budgets", "/events", "/recurring", "/occurrences", "/owed", "/categories", "/import"} {
 		if pattern == p || strings.HasPrefix(pattern, p+"/") {
 			return true
 		}

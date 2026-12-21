@@ -154,3 +154,40 @@ func TestPushBudgetOver(t *testing.T) {
 		t.Fatalf("messages %+v", got)
 	}
 }
+
+// Issue #252: every route that changes what was spent checks the budgets.
+func TestPushBudgetOverAfterConfirmAndMove(t *testing.T) {
+	_, alice, f, _ := pushWorld(t)
+	alice.must(http.MethodPost, "/push/subscriptions", device("https://fcm.googleapis.com/fcm/send/abc"), http.StatusCreated, nil)
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	told := func(what string) {
+		t.Helper()
+		select {
+		case <-f.sent:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("no message after %s", what)
+		}
+	}
+	bollette := alice.category("Bollette", "")
+	alice.budget(monthlyBody(bollette.ID, "2026-11-01", 5000))
+	s := alice.series(map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -6000, "category_id": bollette.ID, "start_date": "2026-11-30", "auto_post": false})
+	time.Sleep(200 * time.Millisecond) // the checks of the writes above
+	alice.must(http.MethodPost, "/occurrences/"+*alice.occurrences(s.ID, "from=2026-11-30&to=2026-11-30")[0].ID+"/confirm", map[string]any{}, http.StatusOK, nil)
+	told("a confirmed payment")
+
+	svago, giochi := alice.category("Svago", ""), alice.category("Giochi", "")
+	alice.budget(monthlyBody(svago.ID, "2026-11-01", 5000))
+	alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-29", "amount": -6000, "category_id": giochi.ID})
+	time.Sleep(200 * time.Millisecond)
+	alice.must(http.MethodPost, "/categories/"+giochi.ID+"/delete", map[string]any{"move_to": svago.ID}, http.StatusNoContent, nil)
+	told("moving a category's expenses")
+}
+
+func TestMovesBudgets(t *testing.T) {
+	for pattern, want := range map[string]bool{"/transactions": true, "/occurrences/{id}/confirm": true, "/owed/{id}/link": true, "/categories/{id}/delete": true,
+		"/me": false, "/goals": false, "/push/subscriptions": false} {
+		if movesBudgets(pattern) != want {
+			t.Errorf("%s: %v", pattern, !want)
+		}
+	}
+}
