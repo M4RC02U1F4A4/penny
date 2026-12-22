@@ -2050,6 +2050,25 @@ paths:
               schema: { $ref: "#/components/schemas/YearReview" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Problem" }
+  /reports/years:
+    get:
+      tags: [reports]
+      summary: Whole years side by side
+      description: |
+        The years from `from` to `to`, the current one up to today
+        (partial). Every figure of a year is the one /reports/year gives
+        for it; summary is the sum of the years'. At most 50 years.
+      parameters:
+        - { name: from, in: query, schema: { type: integer, minimum: 1900 }, description: "the first year, four before to by default" }
+        - { name: to, in: query, schema: { type: integer, minimum: 1900 }, description: "the last year, the current one by default; a later one is invalid" }
+      responses:
+        "200":
+          description: The years
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YearsReview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Problem" }
   /export:
     get:
       tags: [data]
@@ -2953,6 +2972,64 @@ components:
         left_over: { type: integer }
         put_aside_bp: { type: [integer, "null"] }
         left_over_bp: { type: [integer, "null"] }
+    YearsReview:
+      type: object
+      required: [from, to, partial, compare, summary, years, net_worth, categories]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        partial: { type: boolean, description: "the last year is the current one, up to today" }
+        compare:
+          type: [object, "null"]
+          description: "the first and the last whole years, those to compare: over, and with the first account open on their 1 January; null when there are not two"
+          required: [from, to]
+          properties:
+            from: { type: integer }
+            to: { type: integer }
+        summary: { $ref: "#/components/schemas/Summary" }
+        years:
+          type: array
+          description: oldest first
+          items:
+            type: object
+            required: [year, from, to, partial, summary, net_worth, investments]
+            properties:
+              year: { type: integer }
+              from: { type: string, format: date }
+              to: { type: string, format: date }
+              partial: { type: boolean }
+              summary: { $ref: "#/components/schemas/Summary" }
+              net_worth: { type: integer, description: at the end of to }
+              investments:
+                type: [object, "null"]
+                description: "all the investment accounts together; null when none has the year"
+                required: [gain, return_bp]
+                properties:
+                  gain: { type: integer }
+                  return_bp: { type: [integer, "null"] }
+        net_worth:
+          type: object
+          description: "where the net worth comes from: end = start + summary.put_aside + opening + gain − fees"
+          required: [start, end, opening, gain, fees]
+          properties:
+            start: { type: integer, description: at the end of the day before from }
+            end: { type: integer }
+            opening: { type: integer, description: the opening balances of the accounts opened in the window }
+            gain: { type: integer, description: what the investments gained }
+            fees: { type: integer, description: "the investments' management costs, which are not expenses" }
+        categories:
+          type: array
+          description: "top-level categories that were an expense in some year, largest total first; category_id null is the uncategorised"
+          items:
+            type: object
+            required: [category_id, spent, total]
+            properties:
+              category_id: { type: [string, "null"] }
+              spent:
+                type: array
+                description: "one per year, in the order of years: what it took, net of refunds, positive; 0 when it was not an expense"
+                items: { type: integer }
+              total: { type: integer }
     YearReview:
       type: object
       required: [year, from, to, partial, previous, summary, previous_summary, months, net_worth, categories, investments, recurring, movements, budgets, cashback]

@@ -22,6 +22,7 @@ import type {
   Occurrence,
   MonthSummary,
   YearReview,
+  YearsReview,
   Point,
   AccountValue,
   Budget,
@@ -237,6 +238,10 @@ export const useNetWorth = (p: Period, account?: string, enabled = true) =>
 /** The year in review (issue #235): year is "2026". */
 export const useYearReview = (year: string) =>
   useQuery({ queryKey: ['reports', 'year', year], queryFn: () => get<YearReview>('/reports/year' + qs({ year })) })
+
+/** The years from–to side by side (issue #272). */
+export const useYearsReview = ({ from, to }: { from: number; to: number }, enabled = true) =>
+  useQuery({ queryKey: ['reports', 'years', from, to], queryFn: () => get<YearsReview>('/reports/years' + qs({ from: String(from), to: String(to) })), enabled })
 
 export const useInvestments = () =>
   useQuery({

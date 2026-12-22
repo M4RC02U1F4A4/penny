@@ -4262,6 +4262,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whole years side by side
+         * @description The years from `from` to `to`, the current one up to today
+         *     (partial). Every figure of a year is the one /reports/year gives
+         *     for it; summary is the sum of the years'. At most 50 years.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description the first year, four before to by default */
+                    from?: number;
+                    /** @description the last year, the current one by default; a later one is invalid */
+                    to?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The years */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YearsReview"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/export": {
         parameters: {
             query?: never;
@@ -5136,6 +5184,56 @@ export interface components {
             left_over: number;
             put_aside_bp: number | null;
             left_over_bp: number | null;
+        };
+        YearsReview: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description the last year is the current one, up to today */
+            partial: boolean;
+            /** @description the first and the last whole years, those to compare: over, and with the first account open on their 1 January; null when there are not two */
+            compare: {
+                from: number;
+                to: number;
+            } | null;
+            summary: components["schemas"]["Summary"];
+            /** @description oldest first */
+            years: {
+                year: number;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                partial: boolean;
+                summary: components["schemas"]["Summary"];
+                /** @description at the end of to */
+                net_worth: number;
+                /** @description all the investment accounts together; null when none has the year */
+                investments: {
+                    gain: number;
+                    return_bp: number | null;
+                } | null;
+            }[];
+            /** @description where the net worth comes from: end = start + summary.put_aside + opening + gain − fees */
+            net_worth: {
+                /** @description at the end of the day before from */
+                start: number;
+                end: number;
+                /** @description the opening balances of the accounts opened in the window */
+                opening: number;
+                /** @description what the investments gained */
+                gain: number;
+                /** @description the investments' management costs, which are not expenses */
+                fees: number;
+            };
+            /** @description top-level categories that were an expense in some year, largest total first; category_id null is the uncategorised */
+            categories: {
+                category_id: string | null;
+                /** @description one per year, in the order of years: what it took, net of refunds, positive; 0 when it was not an expense */
+                spent: number[];
+                total: number;
+            }[];
         };
         YearReview: {
             year: number;

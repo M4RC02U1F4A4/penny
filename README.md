@@ -33,8 +33,8 @@ can do it too.
 - **Savings goals** that follow the balance of accounts, or pots inside
   an account filled by hand.
 - **Reports**: income and expenses by category, a cash flow diagram, net
-  worth over time, investment return per year, and a whole year at a
-  glance against the year before.
+  worth over time, investment return per year, a whole year at a glance
+  against the year before, and the last years side by side.
 - **On the phone**: installable as an app, with push notifications that
   never show an amount.
 - **Your way**: Italian, English, French, Spanish or German; light or dark

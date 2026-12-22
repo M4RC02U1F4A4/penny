@@ -78,8 +78,10 @@ their code.
 - **Reports**: income and expenses by category per month and year, a cash
   flow Sankey diagram (income → total → categories → subcategories, with
   money invested and money left over as their own nodes), net worth over
-  time, investment returns, and the year in review (`GET /reports/year`:
-  the year against the same days of the one before).
+  time, investment returns, the year in review (`GET /reports/year`:
+  the year against the same days of the one before), and the last years
+  side by side (`GET /reports/years`).
+  Design: `docs/superpowers/specs/2026-12-22-years-review-design.md`.
 - **Budgets**: per category (monthly, quarterly, yearly or over chosen
   dates) with carry-over, and per event (expenses of any category added by
   hand). Design: `docs/superpowers/specs/2026-12-01-budget-design.md`.

@@ -237,3 +237,50 @@ func movementParams(r *http.Request, fs *[]FieldError) movementQuery {
 	}
 	return m
 }
+
+// maxReportYears bounds the years side by side, as maxReportDays does a
+// report's days.
+const maxReportYears = 50
+
+// reportYears puts the years from–to side by side (issue #272): up to the
+// current one by default, and from four years before to.
+func (a *api) reportYears(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	today := a.today()
+	var fs []FieldError
+	year := func(name string) *int {
+		v := r.URL.Query().Get(name)
+		if v == "" {
+			return nil
+		}
+		y, err := strconv.Atoi(v)
+		if err != nil || y < 1900 || y > today.Year() {
+			fs = append(fs, field(name, "invalid"))
+			return nil
+		}
+		return &y
+	}
+	fromQ, toQ := year("from"), year("to")
+	if len(fs) > 0 {
+		return invalid(fs...)
+	}
+	to := today.Year()
+	if toQ != nil {
+		to = *toQ
+	}
+	from := max(to-4, 1900)
+	if fromQ != nil {
+		from = *fromQ
+	}
+	if to < from {
+		return invalid(field("to", "before_from"))
+	}
+	if to-from >= maxReportYears {
+		return invalid(field("to", "range_too_long"))
+	}
+	d, err := a.reportData(r, c, today)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, report.Years(d, from, to, today))
+	return nil
+}

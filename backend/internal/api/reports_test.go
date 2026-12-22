@@ -211,3 +211,44 @@ func TestReportYear(t *testing.T) {
 		}
 	}
 }
+
+func TestReportYears(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	conto := alice.account("Conto corrente", "cash", "current", 100000)
+	for _, x := range []struct {
+		date   string
+		amount int
+	}{{"2024-05-10", -4000}, {"2025-05-10", -6000}, {"2026-05-10", 20000}} {
+		alice.must(http.MethodPost, "/transactions", map[string]any{"account_id": conto.ID, "date": x.date, "amount": x.amount, "description": "Prova"}, http.StatusCreated, nil)
+	}
+	var y report.YearsReview
+	alice.must(http.MethodGet, "/reports/years", nil, http.StatusOK, &y)
+	if len(y.Years) != 5 || y.Years[0].Year != 2022 || !y.Partial || y.To.String() != "2026-11-30" || y.Summary.Expenses != 10000 || y.Summary.Income != 20000 {
+		t.Fatalf("%+v", y)
+	}
+	if n := y.NetWorth; n.Start != 0 || n.Opening != 100000 || n.End != 110000 {
+		t.Fatalf("net worth %+v", n)
+	}
+	alice.must(http.MethodGet, "/reports/years?from=2024&to=2025", nil, http.StatusOK, &y)
+	if len(y.Years) != 2 || y.Partial || len(y.Categories) != 1 || y.Categories[0].Total != 10000 {
+		t.Fatalf("%+v", y)
+	}
+	for _, c := range []struct{ query, field, code string }{
+		{"to=2027", "to", "invalid"},
+		{"from=abc", "from", "invalid"},
+		{"from=1899", "from", "invalid"},
+		{"from=2025&to=2024", "to", "before_from"},
+		{"from=1950", "to", "range_too_long"},
+	} {
+		p := alice.wantProblem(http.MethodGet, "/reports/years?"+c.query, nil, http.StatusUnprocessableEntity, "validation_failed")
+		if len(p.Errors) != 1 || p.Errors[0].Field != c.field || p.Errors[0].Code != c.code {
+			t.Fatalf("%s: %+v", c.query, p.Errors)
+		}
+	}
+	bob := ts.register("bob")
+	bob.must(http.MethodGet, "/reports/years", nil, http.StatusOK, &y)
+	if y.Summary.Income != 0 || len(y.Categories) != 0 || y.NetWorth.End != 0 {
+		t.Fatalf("bob sees %+v", y)
+	}
+}

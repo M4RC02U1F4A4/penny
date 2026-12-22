@@ -125,6 +125,7 @@ func (a *api) registerRoutes() {
 	a.handle(get, "/reports/net-worth", Data, a.reportNetWorth)
 	a.handle(get, "/reports/investments", Data, a.reportInvestments)
 	a.handle(get, "/reports/year", Data, a.reportYear)
+	a.handle(get, "/reports/years", Data, a.reportYears)
 	a.handle(get, "/reports/budgets", Data, a.reportBudgets)
 	a.handle(get, "/reports/budgets/suggestion", Data, a.reportBudgetSuggestion)
 

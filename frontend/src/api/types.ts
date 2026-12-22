@@ -54,6 +54,7 @@ export type AccountValue = Elem<Ok<'/reports/net-worth'>['accounts']>
 export type MonthSummary = Elem<Ok<'/reports/summary'>['months']>
 /** GET /reports/year (issue #235). */
 export type YearReview = S['YearReview']
+export type YearsReview = S['YearsReview']
 
 export interface Page<T> {
   items: T[]

@@ -22,7 +22,7 @@ const eur = (v: number) => formatCents(v, { currency: true, cents: 'none' })
 const list = (items: string[]) => new Intl.ListFormat(ui.format.locale, { type: 'conjunction' }).format(items)
 
 /** A change on the year before, coloured by whether it is good news. */
-function Change({ bp, goodWhenUp }: { bp: number | null; goodWhenUp: boolean }) {
+export function Change({ bp, goodWhenUp }: { bp: number | null; goodWhenUp: boolean }) {
   if (bp === null) return <span className="muted">—</span>
   // Under 0,05% the rounded text would read «−0%»: the same, then.
   if (Math.abs(bp) < 5) return <span className="muted">=</span>

@@ -18,9 +18,11 @@ import { MonthlyTab } from './reports/MonthlyTab'
 import { NetWorthTab } from './reports/NetWorthTab'
 import { SummaryCards } from './reports/SummaryCards'
 import { YearTab } from './reports/YearTab'
+import { YearsPicker, YearsTab } from './reports/YearsTab'
+import { loadYearsChoice, saveYearsChoice, type YearsChoice } from './reports/years'
 import '../styles/reports.css'
 
-type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth' | 'year'
+type Tab = 'cashflow' | 'categories' | 'monthly' | 'networth' | 'year' | 'years'
 
 /** The name and colour of a node of the cash flow. */
 export function describeNode(n: SankeyNode, categories: Category[]): { label: string; color: string } {
@@ -159,6 +161,17 @@ export function ReportsPage() {
   const label = periodLabel(period)
   // Anno shows the year of the period picked, and picks only years.
   const year: PeriodValue = { kind: 'year', value: period.value.slice(0, 4) }
+  // Anni picks how many years instead (issue #272); one of them opens Anno.
+  const [years, setYears] = useState<YearsChoice>(loadYearsChoice)
+  const pickYears = (v: YearsChoice) => {
+    setYears(v)
+    saveYearsChoice(v)
+  }
+  const openYear = (y: number) => {
+    setPeriod({ kind: 'year', value: String(y) })
+    setTab('year')
+    window.scrollTo(0, 0)
+  }
   const exportCSV = () => {
     const text = tab === 'cashflow' ? (data ? cashflowCSV(data, categories) : null) : csv?.text()
     if (text) downloadFile(csvName(tab, (tab !== 'cashflow' && csv?.window) || range), csvBlob(text))
@@ -169,7 +182,7 @@ export function ReportsPage() {
       phone={{
         more: [{ label: ui.actions.exportCSV, onClick: exportCSV }],
         // Patrimonio has the chart's own range instead (issue #174).
-        period: tab === 'networth' ? undefined : tab === 'year' ? <PeriodBar value={year} onChange={setPeriod} yearsOnly /> : <PeriodBar value={period} onChange={setPeriod} />,
+        period: tab === 'networth' ? undefined : tab === 'years' ? <YearsPicker value={years} onChange={pickYears} className="wide" /> : tab === 'year' ? <PeriodBar value={year} onChange={setPeriod} yearsOnly /> : <PeriodBar value={period} onChange={setPeriod} />,
       }}
       actions={
         <>
@@ -177,7 +190,7 @@ export function ReportsPage() {
             <Download />
             {ui.actions.exportCSV}
           </button>
-          {tab === 'year' ? <PeriodPicker value={year} onChange={setPeriod} yearsOnly /> : tab !== 'networth' && <PeriodPicker value={period} onChange={setPeriod} />}
+          {tab === 'years' ? <YearsPicker value={years} onChange={pickYears} /> : tab === 'year' ? <PeriodPicker value={year} onChange={setPeriod} yearsOnly /> : tab !== 'networth' && <PeriodPicker value={period} onChange={setPeriod} />}
         </>
       }
     >
@@ -197,6 +210,7 @@ export function ReportsPage() {
       {tab === 'monthly' && <MonthlyTab period={range} onCSV={onCSV} />}
       {tab === 'networth' && <NetWorthTab onCSV={onCSV} />}
       {tab === 'year' && <YearTab year={year.value} onCSV={onCSV} />}
+      {tab === 'years' && <YearsTab choice={years} onYear={openYear} onCSV={onCSV} />}
     </Page>
   )
 }
