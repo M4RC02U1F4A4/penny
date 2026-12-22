@@ -127,8 +127,8 @@ export const en: Dict = {
     col6Months: '6 months',
   },
   chartRange: {
-    labels: { d30: 'Last 30 days', m6: 'Last 6 months', m12: 'Last 12 months', all: 'All time' } as Record<string, string>,
-    short: { d30: '30 days', m6: '6 months', m12: '12 months' } as Record<string, string>,
+    labels: { d30: 'Last 30 days', m6: 'Last 6 months', m12: 'Last 12 months', m36: 'Last 3 years', all: 'All time' } as Record<string, string>,
+    short: { d30: '30 days', m6: '6 months', m12: '12 months', m36: '3 years' } as Record<string, string>,
     year: (y: string) => `Year ${y}`,
     rolling: 'Last',
     wholeYear: 'Whole year',

@@ -15,6 +15,11 @@ describe('chartWindow', () => {
     expect(chartWindow('m12', now).from).toBe('2025-12-01')
     expect(chartWindow('all', now, '2024-03-15').from).toBe('2024-03-15')
   })
+  it('holds 36 months in the last 3 years, or the whole of a shorter history (issue #271)', () => {
+    expect(chartWindow('m36', now, '2020-03-15')).toEqual({ from: '2023-12-01', to: now, axisTo: now })
+    expect(chartWindow('m36', now).from).toBe('2023-12-01')
+    expect(chartWindow('m36', now, '2025-03-15').from).toBe('2025-03-15')
+  })
 })
 
 describe('axisLabels', () => {
@@ -27,6 +32,9 @@ describe('axisLabels', () => {
     expect(axisLabels('2026-01-01', '2026-12-31')[3]).toBe('ott')
     // twelve months from December: quarters fall on 1 Mar, 31 May, 30 Aug
     expect(axisLabels('2025-12-01', '2026-11-30')).toEqual(['dic 2025', 'mar', 'giu', 'set', 'nov 2026'])
+  })
+  it('tells the year of every label when the axis is longer than one (issue #271)', () => {
+    expect(axisLabels('2023-12-01', '2026-11-30')).toEqual(['dic 2023', 'set 2024', 'giu 2025', 'mar 2026', 'nov 2026'])
   })
 })
 
@@ -43,11 +51,13 @@ describe('chartChange', () => {
     expect(chartChange('d30', now, first)).toMatchObject({ at: now, past: false, base: '2026-10-31', label: 'rispetto a 30 giorni fa' })
     expect(chartChange('m6', now, first)).toMatchObject({ base: '2026-05-29', label: 'rispetto a 6 mesi fa' })
     expect(chartChange('m12', now, first)).toMatchObject({ base: '2025-11-30', label: 'rispetto a fine novembre 2025' })
+    expect(chartChange('m36', now, '2020-03-15')).toMatchObject({ base: '2023-11-30', label: 'rispetto a fine novembre 2023' })
   })
   it('shows no change when the window starts before the first opening', () => {
     expect(chartChange('y2024', now, first).base).toBeNull()
     expect(chartChange('m12', now, '2026-01-01').base).toBeNull()
     expect(chartChange('all', now, first).base).toBeNull()
+    expect(chartChange('m36', now, first).base).toBeNull()
   })
 })
 

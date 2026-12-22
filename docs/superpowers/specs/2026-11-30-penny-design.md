@@ -399,7 +399,9 @@ filtered.
   change is that value minus the value on the day before the window
   starts, labelled by that day: "rispetto a fine 2025" for a year,
   "rispetto a 30 giorni fa", "6 mesi fa", "fine novembre 2025" for the
-  last 12 months. When the window starts before the first opening (the
+  last 12 months, and in the same way for the last 3 years (issue #271:
+  36 whole months, or from the first opening when the history is
+  shorter). When the window starts before the first opening (the
   first account's on Panoramica, the account's own on its page), and
   always for "Tutto", there is nothing to compare with and no change is
   shown. An investment account's page keeps, for the current period, the

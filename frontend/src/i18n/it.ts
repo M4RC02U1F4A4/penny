@@ -129,8 +129,8 @@ export const it = {
     col6Months: '6 mesi',
   },
   chartRange: {
-    labels: { d30: 'Ultimi 30 giorni', m6: 'Ultimi 6 mesi', m12: 'Ultimi 12 mesi', all: 'Tutto' } as Record<string, string>,
-    short: { d30: '30 giorni', m6: '6 mesi', m12: '12 mesi' } as Record<string, string>,
+    labels: { d30: 'Ultimi 30 giorni', m6: 'Ultimi 6 mesi', m12: 'Ultimi 12 mesi', m36: 'Ultimi 3 anni', all: 'Tutto' } as Record<string, string>,
+    short: { d30: '30 giorni', m6: '6 mesi', m12: '12 mesi', m36: '3 anni' } as Record<string, string>,
     year: (y: string) => `Anno ${y}`,
     rolling: 'Ultimi',
     wholeYear: 'Anno intero',

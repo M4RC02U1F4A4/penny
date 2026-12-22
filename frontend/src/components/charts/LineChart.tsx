@@ -110,7 +110,9 @@ export function LineChart({ points, height = 150, labels, color = 'var(--green)'
           </div>
         )}
       </div>
-      <div className="linechart-x">
+      {/* Labels that all tell their year are too wide for a phone, which
+          keeps the first, the middle and the last (issue #271). */}
+      <div className={`linechart-x ${/\d{4}$/.test(labels[1] ?? '') ? 'years' : ''}`}>
         {labels.map((l, i) => (
           <span key={i}>{l}</span>
         ))}

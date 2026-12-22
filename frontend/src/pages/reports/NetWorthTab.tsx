@@ -148,7 +148,8 @@ export function NetWorthTab({ onCSV }: { onCSV: (csv: (() => string) | null, win
   const [range, setRange] = useChartRange(now, 'reports')
   const win = chartWindow(range, now, first)
   const period: Period = { from: win.from, to: win.to }
-  const whole = range === 'all'
+  // Three years of a shorter history are all of it (issue #271).
+  const whole = range === 'all' || (range === 'm36' && win.from === first)
   const to = period.to < now ? period.to : now
   const q = useNetWorthFull({ from: period.from, to })
   const data = q.data
