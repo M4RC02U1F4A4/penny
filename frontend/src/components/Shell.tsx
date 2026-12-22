@@ -252,9 +252,11 @@ export function SearchBox({ placeholder = ui.actions.search, value, onChange }: 
   )
 }
 
-export function Panel({ title, icon, onClose, children, footer }: {
+export function Panel({ title, icon, action, onClose, children, footer }: {
   title: ReactNode
   icon?: ReactNode
+  /** A button of the header, before the close one. */
+  action?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -271,6 +273,7 @@ export function Panel({ title, icon, onClose, children, footer }: {
       <div className="panel-hd">
         {icon}
         <h2>{title}</h2>
+        {action}
         <button type="button" className="icon-btn" aria-label={ui.actions.close} onClick={onClose}>
           <X />
         </button>

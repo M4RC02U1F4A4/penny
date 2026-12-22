@@ -53,6 +53,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const panel: [string[], string][] = [
     [[modKey, '↵'], s.save],
     [[modKey, '⇧', '↵'], s.saveAndNew],
+    [[modKey, 'D'], s.duplicate],
     [['Esc'], s.close],
   ]
   const list = (items: [string[], string][]) => (

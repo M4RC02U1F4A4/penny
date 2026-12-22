@@ -86,6 +86,7 @@ export const es: Dict = {
     loadMore: 'Mostrar más',
     copy: 'Copiar',
     copied: 'Copiado',
+    duplicate: 'Duplicar',
     reload: 'Recargar la página',
   },
   overview: {
@@ -1075,6 +1076,7 @@ export const es: Dict = {
     inPanel: 'En el panel de un movimiento',
     save: 'Guardar',
     saveAndNew: 'Guardar y abrir otro en la misma cuenta y el mismo día',
+    duplicate: 'Duplicar el movimiento abierto',
     close: 'Cerrar el panel',
   },
   phone: {

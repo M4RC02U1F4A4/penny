@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeftRight, Minus, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, CopyPlus, Minus, Plus, Trash2, X } from 'lucide-react'
 import { ApiError, toApiError } from '../api/client'
 import { useAccounts, useCategories, useEvents, useMerchants, useOwed, useTransactions, useWrite, writes } from '../api/queries'
 import type { Account, Transaction } from '../api/types'
@@ -7,6 +7,7 @@ import { Tinted, categoryColor } from '../components/CategoryPill'
 import { CategoryInput } from '../components/CategoryInput'
 import { useConfirm } from '../components/Confirm'
 import { MerchantInput } from '../components/MerchantInput'
+import { modKey } from '../components/Shortcuts'
 import { categoryFromMerchant } from '../lib/merchants'
 import { Panel } from '../components/Shell'
 import { fieldText, formErrorText, ui } from '../i18n'
@@ -27,6 +28,8 @@ export interface Preset {
   account?: string
   to?: string
   date?: string
+  /** The movement a new one starts as a copy of (issue #268). */
+  copy?: Transaction
 }
 
 /** "1,5" (per cent) as basis points, 1 to 10000; null when it is not one. */
@@ -86,8 +89,15 @@ function Field({ label, htmlFor, error, children }: { label: string; htmlFor: st
 }
 
 /** The movement panel. onAnother opens a new one after saving, for
- * Ctrl+Shift+Enter (issue #234). */
-export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Transaction | null; preset?: Preset; onClose: () => void; onAnother?: (p: Preset) => void }) {
+ * Ctrl+Shift+Enter (issue #234); onDuplicate opens a new one filled in as
+ * the movement on screen (issue #268). */
+export function TransactionPanel({ tx, preset, onClose, onAnother, onDuplicate }: {
+  tx: Transaction | null
+  preset?: Preset
+  onClose: () => void
+  onAnother?: (p: Preset) => void
+  onDuplicate?: () => void
+}) {
   const accounts = useAccounts().data ?? []
   const allAccounts = useAccounts(true).data ?? accounts
   const categories = useCategories().data ?? []
@@ -97,19 +107,28 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
   // A part opens its whole split (issue #140).
   const sp = tx?.split ?? null
   const editing = tx !== null
-  const initialKind: Kind = tr ? 'transfer' : tx ? (tx.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
+  // What the fields start from: the movement on screen, or the one a new
+  // movement copies (issue #268). A copy leaves out what belongs to that
+  // one day: its date, its event, the cashback's date and the shares owed.
+  const copy = tx ? undefined : preset?.copy
+  const src = tx ?? copy
+  const srcTr = src?.transfer
+  const srcSp = src?.split
+  // A copy does not go on an archived account: it is left to be chosen.
+  const open = (id: string | null | undefined) => (id && !(copy && allAccounts.find((a) => a.id === id)?.archived) ? id : '')
+  const initialKind: Kind = srcTr ? 'transfer' : src ? (src.amount < 0 ? 'expense' : 'income') : preset?.kind ?? 'expense'
 
   const [kind, setKind] = useState<Kind>(initialKind)
   // A draft (issue #166): only an income or an expense, not a split.
-  const [draft, setDraft] = useState(tx?.draft ?? false)
-  const [account, setAccount] = useState(tr?.from_account_id ?? tx?.account_id ?? preset?.account ?? '')
-  const [to, setTo] = useState(tr?.to_account_id ?? preset?.to ?? '')
-  const [amount, setAmount] = useState(tr ? amountText(tr.amount) : sp ? amountText(sp.amount) : tx ? amountText(tx.amount) : '')
+  const [draft, setDraft] = useState(src?.draft ?? false)
+  const [account, setAccount] = useState(open(srcTr?.from_account_id ?? src?.account_id ?? preset?.account))
+  const [to, setTo] = useState(open(srcTr?.to_account_id ?? preset?.to))
+  const [amount, setAmount] = useState(srcTr ? amountText(srcTr.amount) : srcSp ? amountText(srcSp.amount) : src ? amountText(src.amount) : '')
   const [date, setDate] = useState(tr?.date ?? tx?.date ?? preset?.date ?? today())
-  const [description, setDescription] = useState(sp ? sp.description : tx && !tr ? tx.description : '')
-  const [category, setCategory] = useState(tx?.category_id ?? '')
-  const [merchant, setMerchant] = useState(sp ? sp.merchant_name ?? '' : tx?.merchant_name ?? '')
-  const [note, setNote] = useState(tr?.note ?? sp?.note ?? tx?.note ?? '')
+  const [description, setDescription] = useState(srcSp ? srcSp.description : src && !srcTr ? src.description : '')
+  const [category, setCategory] = useState(src?.category_id ?? '')
+  const [merchant, setMerchant] = useState(srcSp ? srcSp.merchant_name ?? '' : src?.merchant_name ?? '')
+  const [note, setNote] = useState(srcTr?.note ?? srcSp?.note ?? src?.note ?? '')
   // Naming a known merchant fills an empty category with its last one
   // (issue #155); a transfer or a split has no single category to fill.
   const [filled, setFilled] = useState('')
@@ -120,21 +139,21 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
     if (next !== category) setFilled(next)
     setCategory(next)
   }
-  const [capital, setCapital] = useState(tx?.capital_flow ?? false)
-  const [feeCost, setFeeCost] = useState(tx?.fee_cost_account_id ?? '')
-  const [cashbackOn, setCashbackOn] = useState(tx?.cashback_bp != null)
-  const [cashbackPct, setCashbackPct] = useState(tx?.cashback_bp != null ? percentText(tx.cashback_bp) : '')
-  const [cashbackTo, setCashbackTo] = useState(tx?.cashback_account_id ?? '')
+  const [capital, setCapital] = useState(src?.capital_flow ?? false)
+  const [feeCost, setFeeCost] = useState(open(src?.fee_cost_account_id))
+  const [cashbackOn, setCashbackOn] = useState(src?.cashback_bp != null)
+  const [cashbackPct, setCashbackPct] = useState(src?.cashback_bp != null ? percentText(src.cashback_bp) : '')
+  const [cashbackTo, setCashbackTo] = useState(open(src?.cashback_account_id))
   // The day the cashback comes in, empty for the expense's own (issue #186).
   const [cashbackDate, setCashbackDate] = useState(tx?.cashback_date ?? '')
   const [event, setEvent] = useState(sp ? sp.event_id ?? '' : tx?.event_id ?? '')
-  const [splitting, setSplitting] = useState(!!sp)
+  const [splitting, setSplitting] = useState(!!srcSp)
   const [parts, setParts] = useState<PartDraft[]>(
-    sp ? sp.parts.map((p) => ({ category: p.category_id ?? '', amount: amountText(p.amount) })) : [{ category: tx?.category_id ?? '', amount: '' }, { category: '', amount: '' }],
+    srcSp ? srcSp.parts.map((p) => ({ category: p.category_id ?? '', amount: amountText(p.amount) })) : [{ category: src?.category_id ?? '', amount: '' }, { category: '', amount: '' }],
   )
-  const [fee, setFee] = useState(tr && tr.fee > 0 ? amountText(tr.fee) : '')
-  const [payer, setPayer] = useState<'from' | 'to'>(tr && tr.fee_account_id === tr.to_account_id ? 'to' : 'from')
-  const [costOf, setCostOf] = useState<'from' | 'to'>(tr && tr.fee_cost_account_id === tr.from_account_id ? 'from' : 'to')
+  const [fee, setFee] = useState(srcTr && srcTr.fee > 0 ? amountText(srcTr.fee) : '')
+  const [payer, setPayer] = useState<'from' | 'to'>(srcTr && srcTr.fee_account_id === srcTr.to_account_id ? 'to' : 'from')
+  const [costOf, setCostOf] = useState<'from' | 'to'>(srcTr && srcTr.fee_cost_account_id === srcTr.from_account_id ? 'from' : 'to')
   // Who owes back a part of the expense (issue #200): the open shares are
   // typed again, the received or let go ones stay as they are.
   const openShares = tx?.owed?.filter((s) => s.status === 'open') ?? []
@@ -158,8 +177,8 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
   const [local, setLocal] = useState<Record<string, string>>({})
   // A new movement starts on the first account once the list arrives.
   // Only once: a draft may then be left without one (issue #166), and a
-  // draft saved without one opens without.
-  const [autoAccount, setAutoAccount] = useState(!tx?.draft)
+  // draft saved without one opens without; so does a copy.
+  const [autoAccount, setAutoAccount] = useState(!tx?.draft && !copy)
   useEffect(() => {
     if (!autoAccount || !accounts[0]) return
     if (!account) setAccount(accounts[0].id)
@@ -306,6 +325,30 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
     e.currentTarget.requestSubmit()
     another.current = false // also when a date kept the form from submitting
   }
+  // Ctrl+D (⌘D on a Mac, where Ctrl+D deletes a letter) duplicates the
+  // movement on screen (issue #268), wherever the focus is: opening a
+  // movement leaves it on its row.
+  const dup = useRef(onDuplicate)
+  useEffect(() => {
+    dup.current = onDuplicate
+  })
+  useEffect(() => {
+    if (!editing) return
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'd' || !(modKey === '⌘' ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return
+      if (!dup.current || document.querySelector('.scrim')) return
+      e.preventDefault()
+      dup.current()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [editing])
+  // A copy starts with its amount selected: typing replaces it.
+  const amountInput = useRef<HTMLInputElement>(null)
+  const copying = !!copy
+  useEffect(() => {
+    if (copying) amountInput.current?.select()
+  }, [copying])
   const fieldErr = (name: string) => local[name] ?? (error?.fieldCode(name) ? fieldText(error.fieldCode(name)) : undefined)
 
   const fromAcc = allAccounts.find((a) => a.id === account)
@@ -366,6 +409,13 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
       <Panel
         title={title}
         icon={icon}
+        action={
+          editing && onDuplicate ? (
+            <button type="button" className="icon-btn" aria-label={ui.actions.duplicate} title={`${ui.actions.duplicate} (${modKey === '⌘' ? '⌘D' : 'Ctrl+D'})`} onClick={onDuplicate}>
+              <CopyPlus />
+            </button>
+          ) : undefined
+        }
         onClose={onClose}
         footer={
           <>
@@ -423,7 +473,7 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
             </Field>
             <div className="row2">
               <Field label={ui.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
-                <input id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00"
+                <input ref={amountInput} id="tp-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00"
                   autoFocus={!editing} />
               </Field>
               <Field label={ui.form.date} htmlFor="tp-date" error={fieldErr('date')}>
@@ -457,7 +507,7 @@ export function TransactionPanel({ tx, preset, onClose, onAnother }: { tx: Trans
         ) : (
           <>
             <Field label={ui.form.amount} htmlFor="tp-amount" error={fieldErr('amount')}>
-              <input id="tp-amount" className="input num big-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
+              <input ref={amountInput} id="tp-amount" className="input num big-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
                 placeholder="0,00 €" autoFocus={!editing} />
             </Field>
             <div className="row2">

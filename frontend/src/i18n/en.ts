@@ -92,6 +92,7 @@ export const en: Dict = {
     loadMore: 'Show more',
     copy: 'Copy',
     copied: 'Copied',
+    duplicate: 'Duplicate',
     reload: 'Reload the page',
   },
   overview: {
@@ -1077,6 +1078,7 @@ export const en: Dict = {
     inPanel: 'In a movement’s panel',
     save: 'Save',
     saveAndNew: 'Save and open another on the same account and day',
+    duplicate: 'Duplicate the open movement',
     close: 'Close the panel',
   },
   phone: {

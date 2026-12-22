@@ -86,6 +86,7 @@ export const de: Dict = {
     loadMore: 'Mehr anzeigen',
     copy: 'Kopieren',
     copied: 'Kopiert',
+    duplicate: 'Duplizieren',
     reload: 'Seite neu laden',
   },
   overview: {
@@ -1075,6 +1076,7 @@ export const de: Dict = {
     inPanel: 'Im Bereich einer Buchung',
     save: 'Speichern',
     saveAndNew: 'Speichern und eine weitere auf demselben Konto und Tag öffnen',
+    duplicate: 'Die geöffnete Buchung duplizieren',
     close: 'Bereich schließen',
   },
   phone: {

@@ -94,6 +94,7 @@ export const it = {
     loadMore: 'Mostra altri',
     copy: 'Copia',
     copied: 'Copiato',
+    duplicate: 'Duplica',
     reload: 'Ricarica la pagina',
   },
   overview: {
@@ -1077,6 +1078,7 @@ export const it = {
     inPanel: 'Nel pannello di un movimento',
     save: 'Salva',
     saveAndNew: 'Salva e aprine un altro sullo stesso conto e giorno',
+    duplicate: 'Duplica il movimento aperto',
     close: 'Chiudi il pannello',
   },
   phone: {

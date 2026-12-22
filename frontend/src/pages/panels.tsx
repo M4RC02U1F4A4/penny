@@ -64,6 +64,7 @@ export function CurrentPanel() {
       preset={state.preset}
       onClose={() => set(null)}
       onAnother={(preset) => set({ kind: 'transaction', tx: null, preset, seq: ++seq })}
+      onDuplicate={() => state.tx && set({ kind: 'transaction', tx: null, preset: { copy: state.tx }, seq: ++seq })}
     />
   )
 }
