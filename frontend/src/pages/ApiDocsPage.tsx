@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
@@ -76,6 +77,34 @@ async function readDoc(): Promise<Doc> {
   return doc
 }
 
+/** The document's `code` and **bold**. */
+function inline(text: string): ReactNode[] {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) =>
+    part.startsWith('`') && part.length > 1 ? <code key={i}>{part.slice(1, -1)}</code> : part.startsWith('**') && part.length > 4 ? <b key={i}>{part.slice(2, -2)}</b> : part,
+  )
+}
+
+/** The little Markdown the document uses: paragraphs and lists, their lines
+ * joined again as the source wraps them. */
+export function Markdown({ text }: { text: string }) {
+  const blocks: { item: boolean; text: string }[] = []
+  let open = false
+  for (const line of text.split('\n')) {
+    const item = /^\s*- /.test(line)
+    if (!line.trim()) open = false
+    else if (open && !item) blocks[blocks.length - 1]!.text += ` ${line.trim()}`
+    else {
+      blocks.push({ item, text: line.trim().replace(/^- /, '') })
+      open = true
+    }
+  }
+  return blocks.map((b, i) => (
+    <p key={i} className={b.item ? 'docs-li' : undefined}>
+      {inline(b.text)}
+    </p>
+  ))
+}
+
 export function ApiDocsPage() {
   const query = useQuery({ queryKey: ['openapi'], queryFn: readDoc, staleTime: Infinity })
   const doc = query.data
@@ -106,9 +135,7 @@ export function ApiDocsPage() {
           {query.isError && <LoadError error={query.error} className="card" />}
           {doc?.info.description && (
             <div className="card docs-intro">
-              {doc.info.description.split('\n').filter(Boolean).map((l, i) => (
-                <p key={i}>{l.replace(/^- /, '• ')}</p>
-              ))}
+              <Markdown text={doc.info.description} />
               <p className="muted">{ui.apiDocs.base(API)}</p>
             </div>
           )}
@@ -123,8 +150,8 @@ export function ApiDocsPage() {
                       <span className={`method ${e.method}`}>{e.method.toUpperCase()}</span>
                       <code>{e.path}</code>
                     </header>
-                    {e.op.summary && <p>{e.op.summary}</p>}
-                    {e.op.description && <p className="muted pre">{e.op.description}</p>}
+                    {e.op.summary && <p>{inline(e.op.summary)}</p>}
+                    {e.op.description && <div className="muted"><Markdown text={e.op.description} /></div>}
                     {e.params.length > 0 && (
                       <table className="docs-params">
                         <tbody>
@@ -136,7 +163,7 @@ export function ApiDocsPage() {
                               </td>
                               <td className="faint">{p.in}</td>
                               <td className="faint">{typeOf(p)}</td>
-                              <td className="muted">{p.description}</td>
+                              <td className="muted">{p.description && inline(p.description)}</td>
                             </tr>
                           ))}
                         </tbody>

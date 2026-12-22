@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { useYearReview } from '../../api/queries'
@@ -30,6 +30,9 @@ function Change({ bp, goodWhenUp }: { bp: number | null; goodWhenUp: boolean }) 
   return <span className={good ? 'up' : 'down'}>{formatBP(bp, { sign: true, whole: true })}</span>
 }
 
+/** The height of the months' chart, in px. */
+const CHART_H = 180
+
 function Hero({ y, hidden, onStory }: { y: YearReview; hidden: boolean; onStory?: () => void }) {
   const s = y.summary
   const p = y.previous_summary
@@ -38,7 +41,11 @@ function Hero({ y, hidden, onStory }: { y: YearReview; hidden: boolean; onStory?
   const diff = s.put_aside - p.put_aside
   const bars = monthBars(y.months, y.year)
   const reached = bars.filter((b) => b.put_aside !== null)
-  const scale = Math.max(1, ...reached.map((b) => Math.abs(b.put_aside!)))
+  // One scale above and below the line, which sits where the largest month
+  // of each side leaves it (issue #269).
+  const top = Math.max(0, ...reached.map((b) => b.put_aside!))
+  const low = Math.max(0, ...reached.map((b) => -b.put_aside!))
+  const up = low === 0 ? CHART_H : Math.round((top / (top + low)) * CHART_H)
   const best = reached.reduce<(typeof reached)[number] | null>((m, b) => (b.put_aside! > 0 && (!m || b.put_aside! > m.put_aside!) ? b : m), null)
   const negative = reached.filter((b) => b.put_aside! < 0)
   const average = reached.length > 0 ? Math.round(s.put_aside / reached.length) : 0
@@ -98,11 +105,11 @@ function Hero({ y, hidden, onStory }: { y: YearReview; hidden: boolean; onStory?
           <span>{ui.reports.year.chartTitle}</span>
           <span>{ui.reports.year.average(masked(eur(average)))}</span>
         </div>
-        <div className="yr-cols" role="img" aria-label={ui.reports.year.chartTitle}>
+        <div className="yr-cols" role="img" aria-label={ui.reports.year.chartTitle} style={{ '--up': `${up}px`, '--down': `${CHART_H - up}px` } as CSSProperties}>
           {bars.map((b) => (
             <div key={b.start} className="yr-col">
-              <div className="pos">{b.put_aside !== null && b.put_aside > 0 && <i style={{ height: `${(b.put_aside / scale) * 100}%` }} />}</div>
-              <div className="neg">{b.put_aside !== null && b.put_aside < 0 && <i style={{ height: `${(-b.put_aside / scale) * 100}%` }} />}</div>
+              <div className="pos">{b.put_aside !== null && b.put_aside > 0 && <i style={{ height: `${(b.put_aside / top) * 100}%` }} />}</div>
+              <div className="neg">{b.put_aside !== null && b.put_aside < 0 && <i style={{ height: `${(-b.put_aside / low) * 100}%` }} />}</div>
               <span className="m">{monthName(Number(b.start.slice(5, 7))).charAt(0).toUpperCase()}</span>
             </div>
           ))}

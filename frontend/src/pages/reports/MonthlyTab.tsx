@@ -7,7 +7,8 @@ import { csvAmount, toCSV } from '../../lib/csv'
 import { shortMonth, today } from '../../lib/dates'
 import { formatCents } from '../../lib/money'
 import { usePrivate } from '../../lib/privacy'
-import { stepTicks } from '../../components/charts/ticks'
+import { usePhone } from '../../lib/usePhone'
+import { axisK, axisRoom, stepTicks } from '../../components/charts/ticks'
 import { monthShown } from '../../lib/reports'
 import { SummaryCards } from './SummaryCards'
 
@@ -18,12 +19,14 @@ const COLORS = { income: 'var(--green)', expenses: 'var(--p)', invested: '#0d948
 const intoInvestments = (m: MonthSummary) => m.summary.invested + m.summary.investment_fees
 
 /** Grouped bars per month (income, expenses, investments) and a line of what
- * was left on the accounts (frame 16). */
+ * was left on the accounts (frame 16). A phone gets a drawing of its own
+ * width, or the text would be scaled down with it (issue #269): thousands
+ * on the axis, and a letter per month when they are many. */
 export function MonthlyChart({ months }: { months: MonthSummary[] }) {
   const hidden = usePrivate()
-  const W = 1000
+  const phone = usePhone()
+  const W = phone ? 330 : 1000
   const H = 220
-  const left = 44
   const top = 10
   const bottom = 24
   const values = months.flatMap((m) => [m.summary.income, m.summary.expenses, Math.abs(intoInvestments(m)), m.summary.left_over])
@@ -31,9 +34,12 @@ export function MonthlyChart({ months }: { months: MonthSummary[] }) {
   const lo = Math.min(0, ...months.map((m) => m.summary.left_over))
   const step = Math.pow(10, Math.floor(Math.log10(hi))) * (hi / Math.pow(10, Math.floor(Math.log10(hi))) > 5 ? 2 : 1)
   const { min, max, ticks } = stepTicks(lo, hi, step)
+  const tick = (v: number) => (phone ? axisK(v) : formatCents(v, { cents: 'ifAny' }))
+  const left = axisRoom(ticks.map(tick))
   const y = (v: number) => top + ((max - v) / (max - min)) * (H - top - bottom)
   const slot = (W - left) / Math.max(1, months.length)
   const bw = Math.min(18, slot / 5)
+  const gap = Math.min(3, slot / 14)
   const linePts = months.map((m, i) => `${left + slot * i + slot / 2},${y(m.summary.left_over)}`)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="monthly-chart" role="img">
@@ -41,7 +47,7 @@ export function MonthlyChart({ months }: { months: MonthSummary[] }) {
         <g key={t}>
           <line x1={left} x2={W} y1={y(t)} y2={y(t)} stroke="var(--inset)" />
           <text x={left - 8} y={y(t) + 4} textAnchor="end" className="axis">
-            {formatCents(t, { cents: 'ifAny' })}
+            {tick(t)}
           </text>
         </g>
       ))}
@@ -55,19 +61,19 @@ export function MonthlyChart({ months }: { months: MonthSummary[] }) {
         return (
           <g key={m.start}>
             {bars.map(([v, c], j) => (
-              <rect key={j} x={cx - 1.5 * bw - 3 + j * (bw + 3)} y={y(v)} width={bw} height={Math.max(0, y(0) - y(v))} fill={c} rx={2}>
+              <rect key={j} x={cx - 1.5 * bw - gap + j * (bw + gap)} y={y(v)} width={bw} height={Math.max(0, y(0) - y(v))} fill={c} rx={2}>
                 {!hidden && <title>{formatCents(v)}</title>}
               </rect>
             ))}
-            <text x={cx} y={H - 6} textAnchor="middle" className="axis">
-              {shortMonth(m.start)}
+            <text x={cx} y={H - 6} textAnchor="middle" className="axis-x">
+              {phone && months.length > 7 ? shortMonth(m.start).charAt(0).toUpperCase() : shortMonth(m.start)}
             </text>
           </g>
         )
       })}
       <polyline points={linePts.join(' ')} fill="none" stroke={COLORS.left} strokeWidth={1.5} />
       {months.map((m, i) => (
-        <circle key={m.start} cx={left + slot * i + slot / 2} cy={y(m.summary.left_over)} r={3.5} fill={COLORS.left} stroke="var(--container)" strokeWidth={1.5} />
+        <circle key={m.start} cx={left + slot * i + slot / 2} cy={y(m.summary.left_over)} r={phone ? 3 : 3.5} fill={COLORS.left} stroke="var(--container)" strokeWidth={1.5} />
       ))}
     </svg>
   )

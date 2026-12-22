@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nodePadding, visibleLabels } from './Sankey'
+import { cut, nodePadding, visibleLabels } from './Sankey'
 
 describe('nodePadding', () => {
   it('keeps the preferred gap when there is room', () => {
@@ -31,4 +31,10 @@ describe('nodePath', () => {
     expect(nodePath(0, 0, 16, 100, false, true, 8)).toBe('M0,0H8Q16,0 16,8V92Q16,100 8,100H0V0Z')
     expect(nodePath(0, 0, 16, 4, true, true, 8)).toBe('M2,0H14Q16,0 16,2V2Q16,4 14,4H2Q0,4 0,2V2Q0,0 2,0Z')
   })
+})
+
+it('cuts a name that would run over the next column, never to a stump (issue #269)', () => {
+  expect(cut('Casa', 10)).toBe('Casa')
+  expect(cut('Manutenzione straordinaria', 14)).toBe('Manutenzione…')
+  expect(cut('Manutenzione', -3)).toBe('Manuten…')
 })

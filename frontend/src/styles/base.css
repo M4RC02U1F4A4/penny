@@ -109,6 +109,7 @@ tr:has(.row-open:focus-visible) { outline: 2px solid var(--blue); outline-offset
   font-size: 12px; font-weight: 700; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   background: var(--surface); color: var(--p);
 }
+.pill-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; display: block; flex: none; background: var(--c); }
 .pill .dot svg { display: none; }
 .pill.plain { padding: 2px 9px; background: var(--inset); color: var(--s); }
@@ -161,7 +162,7 @@ tr:has(.row-open:focus-visible) { outline: 2px solid var(--blue); outline-offset
    and panels. */
 .input {
   height: 40px; border-radius: 12px; border: 0; box-shadow: none; background: var(--surface);
-  padding: 0 12px; width: 100%; min-width: 0; font-weight: 500;
+  padding: 0 12px; width: 100%; min-width: 0; font-weight: 500; text-overflow: ellipsis;
 }
 .input:focus { outline: 2px solid color-mix(in srgb, var(--violet) 55%, transparent); outline-offset: 0; }
 textarea.input { height: auto; min-height: 40px; padding: 10px 12px; resize: vertical; }
@@ -175,7 +176,7 @@ select.input {
 }
 input.input[type='date'] { display: flex; align-items: center; text-align: left; min-height: 40px; }
 input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin: 0; }
-.input::placeholder { color: var(--t); }
+.input::placeholder { color: var(--t); text-overflow: ellipsis; }
 /* A date field, day first in every language (issue #206): the calendar
    button inside it on the right; under it the browser's own date field,
    invisible, only so its calendar opens there. */
@@ -198,12 +199,13 @@ input.input[type='date']::-webkit-date-and-time-value { text-align: left; margin
 .field-error { font-size: 12px; color: var(--red); }
 .field-help { font-size: 12px; line-height: 1.4; }
 .cashback-box { border-radius: var(--r-block); padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
-.cashback-box .input { background: var(--container); }
+/* The colour alone: the shorthand would wipe a select's chevron. */
+.cashback-box .input { background-color: var(--container); }
 .pct-input { display: flex; align-items: center; gap: 8px; }
 .pct-input .input { flex: 1; min-width: 0; }
 /* The day the cashback comes in, with a × to empty it (issue #186). */
 .cashback-date { display: flex; align-items: center; gap: 6px; }
-.cashback-date .input, .cashback-box input.input[type='date'] { flex: 1; min-width: 0; background: var(--container); }
+.cashback-date .input, .cashback-box input.input[type='date'] { flex: 1; min-width: 0; background-color: var(--container); }
 .cashback-result { font-size: 12px; color: var(--s); line-height: 1.8; }
 .cashback-result .tag { margin-left: 6px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -231,7 +233,7 @@ html.private svg text.axis {
 
 /* A payment split into several expenses (frame 45), issue #140. */
 .split-box { border-radius: var(--r-block); background: var(--surface); overflow: hidden; flex-shrink: 0; }
-.split-box .input { background: var(--container); }
+.split-box .input { background-color: var(--container); }
 .split-part { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
 .split-part:first-child { border-top: 0; }
 .split-part .input.num { text-align: right; }

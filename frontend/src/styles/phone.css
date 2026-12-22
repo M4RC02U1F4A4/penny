@@ -48,9 +48,10 @@
   }
   .pn-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; color: var(--s); font-weight: 600; border: 0; background: transparent; cursor: pointer; }
   .pn-tab.active { color: var(--blue); }
+  .pn-tab { min-width: 0; letter-spacing: -0.01em; }
   .pn-icon { position: relative; }
   .pn-icon svg { width: 21px; height: 21px; }
-  .pn-badge { position: absolute; top: -6px; right: -11px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
+  .pn-badge { position: absolute; top: -6px; right: -11px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--red); color: var(--on-violet); font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
   .pn-plus { justify-self: center; width: 46px; height: 42px; border-radius: 14px; border: 0; background: color-mix(in srgb, var(--violet) 18%, transparent); color: var(--blue); display: grid; place-items: center; cursor: pointer; }
   .pn-plus svg { width: 22px; height: 22px; }
 
@@ -58,7 +59,7 @@
   /* On the bottom edge, its top never under the status bar (issue #163). */
   .sheet { width: 100%; max-height: min(92dvh, calc(100dvh - var(--safe-top) - 8px)); overflow-y: auto; background: var(--surface); border-radius: 28px 28px 0 0; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; transition: transform 0.2s ease; }
   .sheet > * { flex-shrink: 0; }
-  .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 4px; }
+  .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--t) 45%, transparent); margin: 0 auto 4px; }
   .sheet-hd { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
   .sheet-hd h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
   .icon-btn.round { border-radius: 50%; background: var(--inset); }
@@ -122,9 +123,12 @@
   /* The ring and its sums side by side (issue #184). */
   .exp-side { flex-direction: row; align-items: center; }
   .exp-side .donut, .exp-side .donut svg { width: 140px !important; height: 140px !important; margin: 0; flex: none; }
-  .exp-side .donut-in .big { font-size: 17px; }
+  .exp-side .donut-in .big { font-size: 14.5px; }
   .exp-side .donut-in small { font-size: 10.5px; }
-  .exp-sum { flex: 1; min-width: 0; }
+  .exp-sum { flex: 1; min-width: 0; padding: 10px 11px; }
+  .exp-sum div { gap: 6px; font-size: 12px; }
+  .exp-side .donut-in { max-width: 66%; }
+  .exp-side .donut-in .big { white-space: nowrap; }
   .exp-table td, .exp-table th { padding-left: 6px; padding-right: 6px; }
 
   .tx-filters { gap: 6px; }
@@ -136,7 +140,6 @@
   .tx-main b { font-size: 15px; }
   .tx.acc-tx, .acc-card .tx.acc-tx { grid-template-columns: 40px minmax(0, 1fr) auto; }
 
-  .rep-table-card { overflow-x: auto; }
   /* Icon and title on the first row, then amount and date, then Skip and
      Confirm, each pair in equal halves. The title shares the first row's
      two cells and leaves room for the icon. */
@@ -155,6 +158,9 @@
   .phone-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   /* A card heading with a legend and a picker goes on more lines (issue #174). */
   .card-hd:has(.legend-row) { flex-wrap: wrap; }
+  /* So does one whose hint or link does not fit beside it (issue #269). */
+  .card-hd { flex-wrap: wrap; row-gap: 4px; }
+  .row2.one-on-phone { grid-template-columns: minmax(0, 1fr); }
   .legend-row { flex-wrap: wrap; row-gap: 6px; }
 }
 
@@ -194,7 +200,8 @@
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: start;
     grid-template-areas: 'year gain ret' 'start paid end'; padding: 12px 0; border-bottom: 1px solid var(--line);
   }
-  .inv-table tr.total { border-bottom: 0; }
+  .inv-table tr.total { border-top: 2px solid var(--p); border-bottom: 0; }
+  table.inv-table tr.total td { border: 0; }
   .inv-table td, .inv-table td + td { display: block; padding: 0; border: 0; text-align: left; }
   .inv-table td:nth-child(1) { grid-area: year; font-weight: 600; }
   .inv-table td:nth-child(2) { grid-area: start; }
@@ -222,6 +229,7 @@
   .mer-table th, .mer-table td { padding-left: 8px; padding-right: 8px; }
   .mer-table td.mer-name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .mer-table th:last-child, .mer-table td.chev { display: none; }
+  .mer-table th { white-space: normal; }
 
   /* Categorie: name and the year's net; count and last use stay on desktop
      and in the category's panel. */
@@ -259,8 +267,14 @@
      colour: the header, with the page's ground so it looks the same.
      z-index keeps the period menu that opens from it above the page. */
   .top.mh-top { display: block; padding: calc(12px + var(--safe-top)) 16px 6px; min-height: 0; position: sticky; top: 0; z-index: 20; background: var(--ground); }
+  /* A sheet opened from the header covers the bottom bar and the panels
+     too: inside the header's own layer it lay under them (issue #269). */
+  .top.mh-top:has(.sheet-scrim, .fmenu-scrim) { z-index: 60; }
   .mh-row { display: flex; align-items: center; gap: 10px; height: 44px; }
   .mh-title { flex: 1; min-width: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A subpage has one button more and the name of an account or an event:
+     smaller, on two lines when it needs them (issue #269). */
+  .mh-row.of-sub .mh-title { font-size: 20px; line-height: 1.1; letter-spacing: -0.025em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .mh-acts { display: flex; gap: 8px; flex: none; }
   .mh-ic { width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; background: var(--container); display: grid; place-items: center; color: var(--p); flex: none; cursor: pointer; }
   .mh-ic.primary { background: var(--p); color: var(--on-dark); }
@@ -275,10 +289,30 @@
   .mh-arr { width: 44px; flex: none; border: 0; border-radius: 50%; background: var(--container); color: var(--p); display: grid; place-items: center; cursor: pointer; }
   .mh-arr:disabled { opacity: 0.35; cursor: default; }
   .mh-arr svg { width: 18px; height: 18px; }
-  .mh-period .picker { flex: 1; display: flex; }
+  .mh-period .picker { flex: 1; min-width: 0; display: flex; }
   .mh-period .picker > .btn { flex: 1; justify-content: center; height: 100%; background: var(--p); color: var(--on-dark); border-radius: 999px; font-size: 15px; }
   .mh-period .picker-menu { left: 50%; right: auto; transform: translateX(-50%); }
   .mh-search { margin-top: 10px; }
   .mh-search > * { width: 100%; }
   .mh-search .search { height: 44px; border-radius: 999px; }
+}
+
+/* The narrowest phones (issue #269). */
+@media (max-width: 350px) {
+  .pn-tab { font-size: 9.5px; }
+  .inv-cards .big, .rep-cards .big { font-size: 16px; }
+  .mh-row { gap: 8px; }
+  .mh-row:not(.of-sub) .mh-title { font-size: 22px; }
+  .inv-cards .card { padding: 12px; }
+  .inv-cards .lbl, .inv-cards .small { overflow-wrap: anywhere; }
+  .exp-table .ic { display: none; }
+  .inv-cards .lbl { font-size: 12px; }
+  .mh-period .picker > .btn { min-width: 0; padding-inline: 10px; font-size: 13.5px; }
+  .val-date { white-space: normal; }
+  .btn.solid-danger { white-space: normal; padding-inline: 12px; }
+  .mer-table th:first-child, .mer-table td:first-child { display: none; }
+  .mer-table th, .mer-table td { padding-left: 5px; padding-right: 5px; }
+  .mer-table th { font-size: 10px; letter-spacing: 0; }
+  .mer-table td.mer-name, .mer-table th:nth-child(2) { padding-left: 14px; }
+  .mh-acts { gap: 6px; }
 }

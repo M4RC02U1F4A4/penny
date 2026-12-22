@@ -166,7 +166,7 @@ function PhoneTop({ title, back, subtitle, primary, more, period, search }: Phon
   const [sheet, setSheet] = useState(false)
   return (
     <div className="mh">
-      <div className="mh-row">
+      <div className={`mh-row ${back ? 'of-sub' : ''}`}>
         {back && (
           <button type="button" className="mh-ic" aria-label={ui.actions.back} onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back))}>
             <ChevronLeft />

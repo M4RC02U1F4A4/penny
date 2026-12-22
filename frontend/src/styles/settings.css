@@ -16,7 +16,11 @@
 .set-main { flex: 1; min-width: 0; }
 .set-main b { display: block; font-weight: 500; }
 .set-main small { display: block; font-size: 12px; color: var(--s); }
-.set-row select.btn { padding-right: 8px; }
+.set-row select.btn {
+  -webkit-appearance: none; appearance: none; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+}
 .set-row .av { width: 28px; height: 28px; }
 /* A user or a token on a phone (issue #191): the name and its details
    across the row, the buttons, hint, tag and role on a line below, lined

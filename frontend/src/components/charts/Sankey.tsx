@@ -12,6 +12,12 @@ export interface DrawnNode extends SankeyNode {
 type N = DrawnNode & { x0?: number; x1?: number; y0?: number; y1?: number; sourceLinks?: unknown[]; targetLinks?: unknown[] }
 type L = { source: string | N; target: string | N; value: number; width?: number }
 
+/** A name cut to max characters, but never to a stump. */
+export function cut(name: string, max: number): string {
+  const n = Math.max(8, max)
+  return name.length <= n ? name : `${name.slice(0, n - 1).trimEnd()}…`
+}
+
 /** The vertical room a two-line label needs, in the chart's units (the
  * phone's chart is drawn smaller, so its labels need a little more). */
 const LABEL_ROOM = 32
@@ -121,6 +127,11 @@ function SankeyChart({ nodes, links, width, height, compact }: { nodes: DrawnNod
   // half, left of those in its right half, so the chart uses the whole
   // width and no label runs off an edge.
   const right = (n: N) => (n.x0 ?? 0) < width / 2
+  // A long name stops before the column beside it (issue #269); the whole
+  // one is in the node's title.
+  const xs = [...new Set(graph.nodes.map((n) => n.x0 ?? 0))].sort((a, b) => a - b)
+  const between = Math.min(...xs.slice(1).map((v, i) => v - xs[i]!))
+  const room = Math.floor((between - (compact ? 120 : 44)) / 7.4)
   // The middle of a node's label: the two lines stay inside the chart even
   // for a node at its very top or bottom (issue #127).
   const labelMid = (n: N) => Math.min(Math.max(((n.y0 ?? 0) + (n.y1 ?? 0)) / 2, 16), height - 22)
@@ -169,7 +180,7 @@ function SankeyChart({ nodes, links, width, height, compact }: { nodes: DrawnNod
             <path d={nodePath(x0, y0, x1, y0 + h, !(n.targetLinks?.length ?? 0), !(n.sourceLinks?.length ?? 0), compact ? 6 : 8)} fill={n.color} />
             <rect x={x0 - 6} y={y0 - 4} width={x1 - x0 + 12} height={h + 8} fill="transparent" />
             <text x={x} y={mid - 3} textAnchor={r ? 'start' : 'end'} className="sankey-label">
-              {n.label}
+              {cut(n.label, room)}
             </text>
             <text x={x} y={mid + 14} textAnchor={r ? 'start' : 'end'} className="sankey-value">
               {formatCents(n.value, { currency: true })}

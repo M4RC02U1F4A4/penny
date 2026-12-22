@@ -41,7 +41,7 @@ export function AnalysisView({ from, to, filter }: ViewProps) {
   const largestName = r.largest ? (r.largest.merchant_id ? merchantName(r.largest.merchant_id) : r.largest.description || '—') : '—'
 
   const series = byMonth ? r.months.map((m) => ({ key: m.start, label: shortMonth(m.start).charAt(0).toUpperCase(), title: shortMonth(m.start), value: m.total })) :
-    r.days.map((d, i) => ({ key: d.date, label: [0, 4, 9, 14, 19, 24, 29].includes(i) || i === r.days.length - 1 ? String(i + 1) : '', title: formatDayMonth(d.date), value: d.total }))
+    r.days.map((d, i) => ({ key: d.date, label: ([0, 4, 9, 14, 19, 24, 29].includes(i) && r.days.length - 1 - i > 2) || i === r.days.length - 1 ? String(i + 1) : '', title: formatDayMonth(d.date), value: d.total }))
   const hi = highest(series.map((s) => s.value))
   const top = Math.max(1, ...series.map((s) => s.value))
   const elapsedMonths = r.months.filter((m) => m.start <= today()).length || r.months.length
@@ -112,7 +112,7 @@ export function AnalysisView({ from, to, filter }: ViewProps) {
         <div className="card">
           <div className="card-hd">
             <h2>{ui.analysis.byMerchant}</h2>
-            <span className="muted small">{ui.analysis.firstN(8)}</span>
+            {r.merchants.length > firstMerchants.length && <span className="muted small">{ui.analysis.firstN(firstMerchants.length)}</span>}
           </div>
           <div className="an-merchants">
             {firstMerchants.map((m) => (

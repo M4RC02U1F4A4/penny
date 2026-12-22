@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import { afterEach, describe, expect, it as test } from 'vitest'
 import { formatBP, formatCents, parseEuro } from '../lib/money'
-import { axisK } from '../pages/reports/NetWorthTab'
+import { axisK } from '../components/charts/ticks'
 import { formatDayHeading, formatDayMonth } from '../lib/dates'
 import { describeSchedule } from '../lib/schedule'
 import { toCSV, csvAmount } from '../lib/csv'

@@ -52,3 +52,5 @@
   .spot-range .input { flex: 1 1 0; min-width: 0; }
   .spot-sep { display: none; }
 }
+/* In the list the heading lines up with the days under it. */
+.tx-list > .card-hd.pad { padding: 10px 12px 12px; margin-bottom: 8px; }

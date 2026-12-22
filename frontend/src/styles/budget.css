@@ -10,7 +10,7 @@
 
 /* Four tiles: the period on ink, on track on lilac, above the pace on
    white, over on pink. */
-.card.bud-strip { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 12px; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
+.card.bud-strip { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr; gap: 12px; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
 .bud-strip > div { padding: 12px 15px; border-radius: 18px; background: var(--container); min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .bud-strip > div:nth-child(1) { background: var(--hero); color: var(--hero-p); }
 .bud-strip > div:nth-child(2) { background: var(--lav); color: #15151c; }
@@ -23,7 +23,7 @@
 .bud-strip .v small { font-family: var(--font); font-size: 13px; font-weight: 500; color: var(--hero-s); letter-spacing: 0; }
 .bud-strip .v.small { font-size: 18px; margin-top: 0; white-space: normal; line-height: 1.15; }
 .bud-strip > div:nth-child(3) .v { color: var(--amber); }
-.bud-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: #15151c; display: block; }
+.bud-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: #15151c; display: block; flex: none; }
 .bud-strip .dot.amb { background: var(--amber); }
 .bud-strip .dot.red { background: var(--red); }
 .month-bar { height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; margin-top: 12px; overflow: hidden; }
@@ -103,6 +103,7 @@
 .bud-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .bud-periods .tile { height: auto; padding: 8px 10px; }
 .bud-periods .tile small { display: block; font-size: 11.5px; color: var(--s); margin-top: 1px; }
+.bud-periods .tile[aria-pressed='true'] small { color: color-mix(in srgb, var(--on-dark) 70%, var(--p)); }
 .input.ro { display: flex; align-items: center; gap: 8px; background: var(--inset); color: var(--s); box-shadow: none; }
 .input.ro svg { width: 14px; height: 14px; margin-left: auto; color: var(--t); }
 .bud-hist { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; }
@@ -125,6 +126,11 @@
   .card.bud-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .bud-strip > div:first-child { grid-column: 1 / -1; }
   .bud-strip > div { padding: 12px 14px; border-radius: 18px; }
+  .bud-strip > div { justify-content: space-between; }
+  .bud-strip .l { font-size: 12px; gap: 5px; overflow-wrap: anywhere; }
+  .bud-strip > div:not(:first-child) { padding: 12px 10px; }
+  .bud-mid { flex-wrap: wrap; }
+  .bud-spark { margin-left: auto; }
   .bud-strip .v { font-size: 24px; }
   .bud-strip .v small { font-size: 12px; }
   .bud-hd small { display: none; }
@@ -161,6 +167,7 @@
 
 .ev-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ev-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
+@media (max-width: 1180px) { .ev-page { grid-template-columns: minmax(0, 1fr); } }
 .ev-sum { display: flex; flex-direction: column; gap: 14px; }
 .ev-sum .ev-stack { margin: 0; height: 10px; border-radius: 5px; }
 .ev-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -192,6 +199,9 @@
 
 @media (max-width: 760px) {
   .ev-page { grid-template-columns: minmax(0, 1fr); }
+  .ev-stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+  .ev-stats div { padding: 11px 12px; }
+  .ev-stats b { font-size: 17px; }
   .ev-tx-main { padding-left: 16px; }
   .ev-mdate { display: inline; }
   .ev { padding: 14px 16px; }
@@ -262,4 +272,7 @@
 @media (min-width: 761px) and (max-width: 1180px) {
   .card.bud-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bud-strip > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 350px) {
+  .bud-strip > div:not(:first-child) .dot { display: none; }
 }

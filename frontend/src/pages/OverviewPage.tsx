@@ -237,7 +237,7 @@ function ExpensesCard() {
                   <td>
                     <span className="cell">
                       {g.category ? <Tinted color={color(g)} icon={g.category.icon} /> : <span className="ic dot-ic" style={{ '--c': '#9e9e9e' } as CSSProperties}><i /></span>}
-                      {g.id === 'others' ? name(g) : <Link to={`/movimenti?category=${g.id ?? 'none'}`} onClick={(e) => e.stopPropagation()}>{name(g)}</Link>}
+                      {g.id === 'others' ? <span>{name(g)}</span> : <Link to={`/movimenti?category=${g.id ?? 'none'}`} onClick={(e) => e.stopPropagation()}>{name(g)}</Link>}
                     </span>
                   </td>
                   <td className="num" title={g.refunded > 0 ? ui.overview.spentRefunded(formatCents(g.value + g.refunded), formatCents(g.refunded)) : undefined}>
@@ -313,8 +313,10 @@ function RecurringCard() {
                   {s.kind === 'transfer' ? ui.overview.transfer : acc?.name}
                 </small>
               </div>
-              <span className={`tag ${pending ? 'todo' : ''}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
-              <Money cents={s.amount} sign={s.amount > 0 && s.kind !== 'transfer'} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
+              <span className="row-end">
+                <span className={`tag ${pending ? 'todo' : ''}`}>{pending ? ui.overview.toConfirm : ui.overview.automatic}</span>
+                <Money cents={s.amount} sign={s.amount > 0 && s.kind !== 'transfer'} tone={s.kind === 'transfer' ? 'plain' : 'income'} className="strong" />
+              </span>
             </button>
           )
         })}
@@ -389,7 +391,7 @@ export function LatestCard() {
                   {t.draft && <span className="tag draft">{ui.tx.draft}</span>}
                 </b>
                 <small>
-                  {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised} · {accountName(accounts, t.account_id)}
+                  {tr ? ui.overview.transfer : cat?.name ?? ui.tx.uncategorised} · {t.account_id ? accountName(accounts, t.account_id) : ui.tx.noAccount}
                 </small>
               </div>
               <Money cents={tr ? tr.amount : t.amount} sign={!tr && t.amount > 0} tone={tr ? 'plain' : 'income'} className="strong" />

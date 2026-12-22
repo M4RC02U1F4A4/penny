@@ -8,7 +8,7 @@
 .mer-table tbody tr { cursor: pointer; }
 @media (hover: hover) { .mer-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); } }
 .mer-table tr.selected { background: color-mix(in srgb, var(--blue) 6%, var(--container)); box-shadow: inset 3px 0 0 var(--blue); }
-.mer-name { width: 100%; font-weight: 500; }
+.mer-table .mer-name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .letter { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--inset); color: var(--s); font-size: 12px; font-weight: 600; }
 .chev { width: 32px; color: var(--t); }
 .chev svg { width: 14px; height: 14px; }

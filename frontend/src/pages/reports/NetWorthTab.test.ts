@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { axisK, axisTicks } from './NetWorthTab'
+import { axisK } from '../../components/charts/ticks'
+import { axisTicks } from './NetWorthTab'
 
 describe('axisTicks', () => {
   it('keeps a handful of ticks when net worth is never positive', () => {

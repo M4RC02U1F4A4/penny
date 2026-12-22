@@ -17,7 +17,7 @@ export function CategoryPill({ category, all }: { category: Category; all: Categ
       <span className="dot">
         <Icon name={category.icon} />
       </span>
-      {category.name}
+      <span className="pill-t">{category.name}</span>
     </span>
   )
 }

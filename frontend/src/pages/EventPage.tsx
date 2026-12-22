@@ -131,7 +131,6 @@ export function EventPage() {
       phone={{
         title: e?.name ?? ui.events.title,
         back: '/budget',
-        subtitle: e ? eventWhen(e, now) : undefined,
         more: e ? [{ label: ui.budget.edit, onClick: () => setDialog('edit') }] : [],
         primary: e ? { label: ui.events.add, onClick: () => setDialog('add') } : undefined,
       }}

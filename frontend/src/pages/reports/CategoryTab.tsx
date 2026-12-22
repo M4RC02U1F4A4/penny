@@ -127,15 +127,17 @@ export function CategoryTab({ period, onCSV }: { period: Period; onCSV: (csv: ((
       </tr>
       {list.map((r) => (
         <tr key={r.key} className={r.child ? 'child' : ''}>
-          <td className="cat-cell">
-            {!r.child && <i className="cat-dot" style={{ '--c': r.color } as CSSProperties} />}
-            {r.label}
-            {r.system && (
-              <span className="tag system">
-                <Zap />
-                {ui.categories.automatic}
-              </span>
-            )}
+          <td>
+            <span className="cat-cell">
+              {!r.child && <i className="cat-dot" style={{ '--c': r.color } as CSSProperties} />}
+              {r.label}
+              {r.system && (
+                <span className="tag system" title={ui.categories.automatic}>
+                  <Zap />
+                  {ui.categories.automatic}
+                </span>
+              )}
+            </span>
           </td>
           {cols.map((_, i) => (
             <Fragment key={i}>{cell(r.buckets[i]!, shade && !r.child)}</Fragment>

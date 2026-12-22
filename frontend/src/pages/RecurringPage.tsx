@@ -298,7 +298,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
                 {err('amount') && <span className="field-error">{err('amount')}</span>}
               </div>
             </div>
-            <div className="row2">
+            <div className="row2 one-on-phone">
               <div className="field">
                 <label htmlFor="s-cat">{ui.form.category}</label>
                 <CategoryInput id="s-cat" value={category} onChange={setCategory} categories={categories} />

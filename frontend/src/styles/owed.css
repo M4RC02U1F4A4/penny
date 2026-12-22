@@ -4,10 +4,10 @@
 
 /* In the expense's panel: like the split box. */
 .owed-box { border-radius: var(--r-block); background: var(--surface); overflow: hidden; flex-shrink: 0; }
-.owed-box .input { background: var(--container); }
+.owed-box .input { background-color: var(--container); }
 .owed-row, .owed-done { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
 .owed-box > :first-child { border-top: 0; }
-.owed-person { flex: 1; min-width: 0; }
+.owed-who-in { flex: 1; }
 .owed-amount { width: 96px; flex: none; text-align: right; }
 .owed-row.bad .input { box-shadow: 0 0 0 2px var(--red); }
 .owed-done { font-size: 13px; }
@@ -34,11 +34,11 @@
 .owed-big { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin-top: 4px; }
 .owed-who { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--s); }
 .owed-dots { display: flex; }
-.owed-dots .owed-av + .owed-av { margin-left: -8px; box-shadow: 0 0 0 2px var(--container); }
+.owed-dots .owed-av + .owed-av { margin-left: -5px; box-shadow: 0 0 0 2px var(--container); }
 
 /* The page. */
 .owed-sub { margin: -6px 0 0; font-size: 13px; }
-.owed-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.owed-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
 .owed-person { padding: 16px; }
 .owed-hd { display: flex; align-items: center; gap: 10px; }
 .owed-hd .owed-name { flex: 1; font-size: 16px; }

@@ -50,7 +50,7 @@ export function OwedBox({ total, rows, onChange, closed, people, bad, error }: {
       {rows.map((r, i) => (
         <div key={i} className={`owed-row ${bad.includes(i) ? 'bad' : ''}`}>
           <PersonDot name={r.person} />
-          <input className="input owed-person" aria-label={ui.owed.person} placeholder={ui.owed.person} list="owed-people" value={r.person}
+          <input className="input owed-who-in" aria-label={ui.owed.person} placeholder={ui.owed.person} list="owed-people" value={r.person}
             onChange={(e) => set(i, { person: e.target.value })} />
           <input className="input num owed-amount" inputMode="decimal" aria-label={ui.form.amount} placeholder="0,00" value={r.amount}
             onChange={(e) => set(i, { amount: e.target.value })} />

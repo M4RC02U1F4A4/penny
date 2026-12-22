@@ -43,15 +43,20 @@
 .rep-table .sum-row.up td { color: var(--green); }
 .rep-table tr.strong-first td:first-child, .rep-table tr:not(.child):not(.sec-row) td:first-child { font-weight: 700; }
 .rep-table tr.archived td { color: var(--t); }
-.rep-table .note-row td { white-space: normal; font-size: 11px; }
+.rep-table tr:has(+ .sum-row) td { border-bottom-color: transparent; }
+.rep-scroll { overflow-x: auto; }
+@media (min-width: 761px) and (max-width: 1500px) { .rep-table th:not(:first-child), .rep-table td:not(:first-child, [colspan]) { padding-left: 6px; padding-right: 6px; } .rep-table th:last-child, .rep-table td:last-child:not([colspan]) { padding-right: 16px; } }
+.nw-note { padding: 10px 20px 14px; font-size: 12px; line-height: 1.4; }
 .cat-cell { display: flex; align-items: center; gap: 8px; }
 .cat-dot { --c: #999; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .legend-row { display: flex; gap: 14px; font-size: 12px; color: var(--s); }
 .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-row i { width: 10px; height: 10px; border-radius: 2px; }
 .legend-row i.round { border-radius: 50%; }
-.monthly-chart .axis, .nw-chart .axis { font-size: 11px; fill: var(--t); }
-.nw-table td:first-child { min-width: 200px; }
+/* The months keep their names when the amounts are hidden. */
+.monthly-chart .axis, .nw-chart .axis, .monthly-chart .axis-x, .nw-chart .axis-x { font-size: 11px; fill: var(--t); }
+/* A long account name takes more lines, the figures none. */
+.nw-table td:first-child { min-width: 130px; white-space: normal; }
 /* On the dark ground the flows need a little more ink (frame 24). */
 :root[data-theme='dark'] .sankey-link { stroke-opacity: 0.16; }
 :root[data-theme='dark'] .sankey-link.on { stroke-opacity: 0.55; }
@@ -61,11 +66,38 @@
 }
 /* Per categoria (D3, issue #171): the expense cells of the top categories
    shaded in lilac by size. */
-.rep-table td.heat { background: color-mix(in srgb, var(--lav) calc(var(--k) * 75%), transparent); }
+.rep-table td.heat { background: color-mix(in srgb, var(--lav) calc(var(--k) * 45%), transparent); }
+/* On the dark ground the light lilac would swallow the amount (issue #269). */
+:root[data-theme='dark'] .rep-table td.heat { background: color-mix(in srgb, var(--violet) calc(var(--k) * 28%), transparent); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .rep-table td.heat { background: color-mix(in srgb, var(--violet) calc(var(--k) * 28%), transparent); }
+}
 
 /* A desktop window narrower than 960 px (issue #205): four tiles do not
    fit in a row, two by two they do. */
 @media (min-width: 761px) and (max-width: 960px) {
   .rep-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rep-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .rep-meta { margin-top: -4px; text-align: left; }
+  /* The names stay while the months scroll under them (issue #269).
+     Separate borders: collapsed ones do not move with a sticky cell. */
+  .rep-table { border-collapse: separate; border-spacing: 0; }
+  .rep-table th:first-child, .rep-table td:first-child:not([colspan]) {
+    position: sticky; left: 0; z-index: 1; background: var(--container);
+    width: 124px; min-width: 124px; max-width: 124px; padding-left: 14px; white-space: normal; overflow-wrap: break-word; line-height: 1.3;
+  }
+  .rep-table td[colspan] { padding-left: 14px; }
+  .rep-table tr.child td:first-child { padding-left: 24px; }
+  .rep-table .cat-cell { align-items: baseline; gap: 6px; }
+  .rep-table .cat-dot { transform: translateY(-1px); }
+  .rep-table .tag.system { font-size: 0; gap: 0; padding: 3px 5px; }
+  /* Patrimonio: four columns that fit a phone without scrolling. */
+  .nw-table .ic { display: none; }
+  .nw-table th, .nw-table td { padding-left: 4px; padding-right: 4px; }
+  .nw-table th { font-size: 9.5px; letter-spacing: 0; }
+  .nw-table th:first-child, .nw-table td:first-child:not([colspan]) { width: auto; min-width: 92px; max-width: none; }
+  .nw-table th:last-child, .nw-table td:last-child { padding-right: 11px; }
+  .nw-note { padding: 10px 14px 14px; }
 }

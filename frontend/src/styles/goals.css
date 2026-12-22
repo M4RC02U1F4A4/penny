@@ -19,6 +19,7 @@
 .gl-st > span { display: inline-flex; align-items: center; gap: 5px; color: var(--s); }
 .gl-st > span.up { color: var(--green); }
 .gl-st > span.amb, .gl-name small.amb { color: #c27a12; }
+.gl-st .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .gl-st b { font-weight: 600; white-space: nowrap; }
 .gl-note { margin: 10px 16px 0; }
 
@@ -39,7 +40,7 @@
 /* The pots of an account. */
 .gl-pots { padding: 0 0 12px; overflow: hidden; }
 .gl-pots .card-hd .btn { height: 32px; }
-.gl-split { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; margin: 0 20px 6px; background: var(--inset); }
+.gl-split { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; margin: 14px 20px; background: var(--inset); }
 .gl-split i { display: block; height: 100%; }
 .gl-split i.free { background: color-mix(in srgb, var(--t) 45%, transparent); }
 .gl-pot { display: flex; align-items: center; gap: 10px; padding: 10px 20px 10px 0; border-top: 1px solid var(--line); }
@@ -61,6 +62,6 @@
   .gl-pot { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px; }
   .gl-pot-main { padding: 0; width: 100%; }
   .gl-acts { padding-left: 48px; }
-  .gl-split { margin: 0 16px 6px; }
+  .gl-split { margin: 14px 16px; }
   .ev-icons.gl-icons { grid-template-columns: repeat(5, 1fr); }
 }

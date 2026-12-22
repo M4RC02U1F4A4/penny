@@ -3,15 +3,16 @@
 .cat-table th { white-space: nowrap; text-align: right; font-weight: 500; color: var(--s); padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .cat-table th:nth-child(2) { text-align: left; }
 .cat-table td { padding: 8px 16px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-.cat-table td:nth-child(2) { text-align: left; width: 100%; }
+.cat-table td:nth-child(2) { text-align: left; width: 100%; max-width: 0; overflow: hidden; }
 .cat-table tr:last-child td { border-bottom: 0; }
 .cat-table tbody tr { cursor: pointer; }
 @media (hover: hover) { .cat-table tbody tr:hover { background: color-mix(in srgb, var(--inset) 50%, transparent); } }
 .cat-table tr.selected { background: color-mix(in srgb, var(--blue) 6%, var(--container)); box-shadow: inset 3px 0 0 var(--blue); }
 .grip-cell { width: 28px; padding-right: 0 !important; }
 .grip { width: 14px; height: 14px; color: var(--t); cursor: grab; }
-.cat-name { display: inline-flex; align-items: center; gap: 10px; }
-.cat-name b { font-weight: 500; }
+.cat-name { max-width: 100%; display: inline-flex; align-items: center; gap: 10px; }
+@media (max-width: 960px) { .cat-name .faint { display: none; } }
+.cat-name b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cat-name .faint { font-size: 12px; }
 .elbow { width: 12px; height: 14px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); border-bottom-left-radius: 4px; margin: -8px 0 0 8px; }
 .small-ic { width: 24px; height: 24px; }

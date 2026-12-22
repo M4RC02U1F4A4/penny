@@ -21,12 +21,12 @@
 /* Twelve columns: what was put aside above the line, a month that went
    negative below it, months not reached yet empty. */
 .yr-cols { display: flex; gap: 8px; position: relative; }
-.yr-cols::before { content: ''; position: absolute; left: 0; right: 0; top: 160px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.yr-cols::before { content: ''; position: absolute; left: 0; right: 0; top: var(--up); border-top: 1px solid rgba(255, 255, 255, 0.16); }
 .yr-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.yr-col .pos { height: 160px; display: flex; align-items: flex-end; }
-.yr-col .neg { height: 40px; }
-.yr-col i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(#a99dff, var(--violet)); }
-.yr-col .neg i { background: #ff8b77; border-radius: 3px 3px 6px 6px; max-height: 40px; }
+.yr-col .pos { height: var(--up); display: flex; align-items: flex-end; }
+.yr-col .neg { height: var(--down); }
+.yr-col i { display: block; width: 100%; min-height: 2px; border-radius: 6px 6px 3px 3px; background: linear-gradient(#a99dff, var(--violet)); }
+.yr-col .neg i { background: #ff8b77; border-radius: 3px 3px 6px 6px; }
 .yr-col .m { font-size: 11px; color: var(--hero-s); text-align: center; margin-top: 6px; }
 
 .yr-grid { display: grid; gap: 14px; margin-top: 14px; }
@@ -71,6 +71,6 @@
   .yr-stats { grid-template-columns: minmax(0, 1fr); }
   .yr-grid.two, .yr-grid.three { grid-template-columns: minmax(0, 1fr); }
   .yr-cols { gap: 5px; }
-  .yr-cat { grid-template-columns: 10px minmax(0, 1fr) 84px 52px; }
+  .yr-cat { grid-template-columns: 10px minmax(0, 1fr) 84px 60px; }
   .yr-cat .track { display: none; }
 }

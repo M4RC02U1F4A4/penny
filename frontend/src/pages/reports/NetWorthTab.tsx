@@ -9,7 +9,8 @@ import { ui } from '../../i18n'
 import { csvAmount, toCSV } from '../../lib/csv'
 import { daysBetween, formatLong, shortMonth, today } from '../../lib/dates'
 import { formatBP, formatCents } from '../../lib/money'
-import { niceStep, stepTicks } from '../../components/charts/ticks'
+import { usePhone } from '../../lib/usePhone'
+import { axisK, axisRoom, niceStep, stepTicks } from '../../components/charts/ticks'
 
 /** About four ticks covering lo–hi, the step taken from the range so a
  * net worth that is never positive does not draw one tick per cent
@@ -19,28 +20,19 @@ export function axisTicks(lo: number, hi: number): { step: number; min: number; 
   return { step, ...stepTicks(lo, hi, step) }
 }
 
-/** A tick of the axis in thousands of euro, in the language's style:
- * "0,5k", "−1,25k" in Italian, "0.5k" in English. */
-export function axisK(cents: number): string {
-  if (cents === 0) return '0'
-  // hundredths of a thousand euro: 1.000 cents each
-  const h = Math.round(Math.abs(cents) / 1000)
-  const whole = String(Math.floor(h / 100)).replace(/\B(?=(\d{3})+$)/g, ui.format.group)
-  const frac = String(h % 100).padStart(2, '0').replace(/0+$/, '')
-  return `${cents < 0 ? '−' : ''}${whole}${frac ? ui.format.decimal + frac : ''}k`
-}
-
 /** Net worth over time: cash at the bottom, investments stacked on it, the
- * total as a line (frame 17). */
+ * total as a line (frame 17). On a phone it is drawn at the phone's width,
+ * so its text keeps its size (issue #269). */
 export function NetWorthChart({ points }: { points: Point[] }) {
-  const W = 1000
+  const phone = usePhone()
+  const W = phone ? 330 : 1000
   const H = 230
-  const left = 44
   const bottom = 22
   if (points.length === 0) return null
   const hi = Math.max(1, ...points.map((p) => Math.max(p.value, p.cash)))
   const lo = Math.min(0, ...points.map((p) => Math.min(p.value, p.cash)))
   const { min, max, ticks } = axisTicks(lo, hi)
+  const left = axisRoom(ticks.map(axisK))
   const x = (i: number) => left + (points.length === 1 ? W - left : (i / (points.length - 1)) * (W - left))
   const y = (v: number) => 8 + ((max - v) / (max - min)) * (H - 8 - bottom)
   const cash = area<Point>().x((_, i) => x(i)).y0(y(0)).y1((p) => y(p.cash))(points) ?? ''
@@ -52,6 +44,9 @@ export function NetWorthChart({ points }: { points: Point[] }) {
   // overlap: the axis names the years, at their first point.
   const long = months.length > 13
   const marks = long ? points.filter((p, i) => i === 0 || p.date.slice(0, 4) !== points[i - 1]!.date.slice(0, 4)) : months
+  // As many names as fit side by side.
+  const every = Math.ceil(marks.length / (phone ? 7 : 24))
+  const short = phone && !long && marks.length > 7
   const last = points[points.length - 1]!
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="nw-chart" role="img">
@@ -68,9 +63,9 @@ export function NetWorthChart({ points }: { points: Point[] }) {
       <path d={inv} fill="color-mix(in srgb, #d97706 10%, transparent)" />
       <path d={total} fill="none" stroke="var(--p)" strokeWidth={2} />
       <circle cx={x(points.length - 1)} cy={y(last.value)} r={3.5} fill="var(--p)" />
-      {marks.map((p) => (
-        <text key={p.date} x={x(points.indexOf(p))} y={H - 4} textAnchor="middle" className="axis">
-          {long ? p.date.slice(0, 4) : shortMonth(p.date)}
+      {marks.filter((_, i) => short || i % every === 0).map((p) => (
+        <text key={p.date} x={x(points.indexOf(p))} y={H - 4} textAnchor="middle" className="axis-x">
+          {long ? p.date.slice(0, 4) : short ? shortMonth(p.date).charAt(0).toUpperCase() : shortMonth(p.date)}
         </text>
       ))}
     </svg>
@@ -96,7 +91,8 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
   const start = sum((v) => v.start)
   const end = sum((v) => v.end)
   return (
-    <div className="card rep-table-card">
+    <div className="card rep-table-card nw-card">
+      <div className="rep-scroll">
       <table className="rep-table nw-table">
         <thead>
           <tr>
@@ -111,12 +107,14 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
             const d = v!.end - v!.start
             return (
               <tr key={a.id} className={a.archived ? 'archived' : ''}>
-                <td className="cat-cell">
-                  <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
-                    <Icon name={a.icon} />
+                <td>
+                  <span className="cat-cell">
+                    <span className="ic sq" style={{ '--c': a.color } as CSSProperties}>
+                      <Icon name={a.icon} />
+                    </span>
+                    {a.name}
+                    {a.archived && <span className="tag">{ui.accountPage.archived}</span>}
                   </span>
-                  {a.name}
-                  {a.archived && <span className="tag">{ui.accountPage.archived}</span>}
                 </td>
                 {!todayOnly && <td className={`num ${v!.start < 0 ? 'down' : ''}`}>{a.kind === 'investment' && v!.start === 0 ? '—' : formatCents(v!.start)}</td>}
                 <td className={`num ${v!.end < 0 ? 'down' : ''}`}>{formatCents(v!.end)}</td>
@@ -124,13 +122,6 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
               </tr>
             )
           })}
-          {note && !todayOnly && (
-            <tr className="note-row">
-              <td colSpan={todayOnly ? 2 : 4} className="faint">
-                {note}
-              </td>
-            </tr>
-          )}
           <tr className="sum-row">
             <td>{totalLabel}</td>
             {!todayOnly && <td className={`num ${start < 0 ? 'down' : ''}`}>{formatCents(start)}</td>}
@@ -139,6 +130,8 @@ function AccountsTable({ title, accounts, values, labelStart, labelEnd, totalLab
           </tr>
         </tbody>
       </table>
+      </div>
+      {note && !todayOnly && <p className="muted nw-note">{note}</p>}
     </div>
   )
 }
