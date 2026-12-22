@@ -139,6 +139,7 @@
   .tx-cat, .tx-acc { display: none; }
   .tx-main b { font-size: 15px; }
   .tx.acc-tx, .acc-card .tx.acc-tx { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .to-come { grid-template-columns: 40px minmax(0, 1fr) 16px; padding: 12px 14px; font-size: 14px; }
 
   /* Icon and title on the first row, then amount and date, then Skip and
      Confirm, each pair in equal halves. The title shares the first row's

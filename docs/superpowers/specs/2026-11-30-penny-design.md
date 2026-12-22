@@ -404,6 +404,12 @@ filtered.
   always for "Tutto", there is nothing to compare with and no change is
   shown. An investment account's page keeps, for the current period, the
   note on its last valuation instead of the change.
+- **Movements still to come on an investment** (issue #270): the list on
+  an investment account's page stops at today. Anything dated later,
+  mostly cashbacks that come in on another day, is in one line above it
+  with how many, their sum and the last date; it opens on them, starts
+  closed, and is not there when nothing is to come. Cash accounts list
+  every date.
 - **Investment return** (frame 3), per investment account and per
   calendar year, the current year up to today:
   - net paid in = the amounts transferred into the account minus the

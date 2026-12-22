@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, CircleAlert, ListChecks, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeftRight, ArrowRight, ArchiveRestore, ChevronDown, CircleAlert, Clock, ListChecks, Pencil, Plus, Receipt, Scale, Trash2 } from 'lucide-react'
 import { del } from '../api/client'
-import { useAccounts, useCapitalFlows, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
+import { useAccounts, useAllTransactions, useCapitalFlows, useCategories, useInvestments, useNetWorth, useSeries, useTransactions, useValuations, useWrite, writes } from '../api/queries'
 import type { Account, Category, Transaction } from '../api/types'
 import { CategoryPill, Tinted, categoryColor } from '../components/CategoryPill'
 import { useConfirm } from '../components/Confirm'
@@ -13,7 +13,7 @@ import { LineChart } from '../components/charts/LineChart'
 import { ui } from '../i18n'
 import { accountName } from '../lib/accounts'
 import { movementName } from '../lib/movements'
-import { formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, inText, today } from '../lib/dates'
+import { addDays, formatDayHeading, formatDayMonth, formatDayMonthLong, formatLong, inText, today } from '../lib/dates'
 import { groupDays, withFeesUnderTransfers, type ListRow } from '../lib/days'
 import { formatCents, formatMaybe } from '../lib/money'
 import { AccountDialog } from './AccountPanel'
@@ -187,6 +187,42 @@ function Valuations({ account }: { account: Account }) {
   )
 }
 
+/** The movements of an investment dated after today (issue #270): one line
+ * with how many, their sum and the last day, that opens on the list. */
+function ToCome({ account, accounts, categories, now, onOpen }: {
+  account: Account
+  accounts: Account[]
+  categories: Category[]
+  now: string
+  onOpen: (t: Transaction) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const items = useAllTransactions({ account: account.id, from: addDays(now, 1) }, true)
+  if (!items?.length) return null
+  const lines = withFeesUnderTransfers(items, false)
+  const last = items[0]!.date
+  const by = formatDayMonth(last, Number(now.slice(0, 4)))
+  return (
+    <>
+      <button type="button" className="to-come" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Clock />
+        <span>
+          <b>{ui.accountPage.toCome(lines.filter((l) => !l.nested).length)}</b> · <Money cents={items.reduce((n, t) => n + (t.draft ? 0 : t.amount), 0)} sign tone="income" />{' '}
+          {items[items.length - 1]!.date === last ? ui.accountPage.toComeOn(by) : ui.accountPage.toComeBy(by)}
+        </span>
+        <ChevronDown />
+      </button>
+      {open && (
+        <div className="to-come-list">
+          {lines.map((l) => (
+            <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest onOpen={() => onOpen(l.t)} />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function AccountPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -204,7 +240,9 @@ export function AccountPage() {
   const base = change.base ?? change.at
   const before = useNetWorth({ from: base, to: base }, id, change.base !== null).data?.[0]?.value
   const atEnd = useNetWorth({ from: change.at, to: change.at }, id, change.past).data?.[0]?.value
-  const query = useTransactions({ account: id }, 100)
+  // An investment lists what happened up to today: what is still to come,
+  // mostly late cashbacks, is in its own line (issue #270).
+  const query = useTransactions({ account: id, to: account?.kind === 'investment' ? now : undefined }, 100, !!account)
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data])
   const count = query.data?.pages[0]?.totals.count
   const returns = useInvestments().data?.items.find((r) => r.account_id === id)
@@ -388,6 +426,7 @@ export function AccountPage() {
               <h2>{ui.accountPage.list}</h2>
               <span className="link">{ui.accountPage.investList}</span>
             </div>
+            <ToCome key={account.id} account={account} accounts={accounts} categories={categories} now={now} onOpen={open} />
             {lines.slice(0, 8).map((l) => (
               <LineRow key={l.t.id} line={l} account={account} accounts={accounts} categories={categories} invest onOpen={() => open(l.t)} />
             ))}

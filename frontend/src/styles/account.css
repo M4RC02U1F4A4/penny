@@ -26,6 +26,12 @@
 .card-hd.pad { border-bottom: 1px solid var(--line); }
 .tx.acc-tx { grid-template-columns: 32px minmax(0, 1fr) 160px 110px; }
 .acc-card .tx.acc-tx { grid-template-columns: 32px minmax(0, 1fr) 110px; }
+/* Movements still to come (issue #270): one line that opens on them. */
+.to-come { display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--s); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.to-come b { color: var(--p); font-weight: 600; }
+.to-come svg { width: 16px; height: 16px; justify-self: center; }
+.to-come[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.to-come-list { border-bottom: 1px solid var(--line); background: var(--surface); }
 .val-row { display: grid; grid-template-columns: 1fr 120px 100px 32px; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; text-align: right; }
 .val-date { text-align: left; }
 .val-date small { display: block; color: var(--s); font-size: 12px; }

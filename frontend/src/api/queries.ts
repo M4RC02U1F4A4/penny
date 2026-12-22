@@ -161,20 +161,24 @@ export const useTransactions = (f: TransactionFilter, limit = 50, enabled = true
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   })
 
-/** The money paid into or taken out of an investment account between two
- * days: its transfer legs and capital flows; its other movements are part
- * of the gain. Every page of them (issue #220): null until all are here,
- * so a gain is never shown from part of them. */
-export function useCapitalFlows(account: string, from: string | undefined, to: string | undefined, enabled: boolean): Transaction[] | null {
-  const q = useTransactions({ account, from, to }, 200, enabled)
+/** Every movement of a filter, page after page: null until all are here,
+ * so a sum is never shown from part of them (issue #220). */
+export function useAllTransactions(f: TransactionFilter, enabled: boolean): Transaction[] | null {
+  const q = useTransactions(f, 200, enabled)
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q
   const pages = q.data?.pages.length ?? 0
   useEffect(() => {
     // One that fails waits for the next refresh of the data (issue #248).
     if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, pages])
-  if (!q.data || hasNextPage) return null
-  return q.data.pages.flatMap((p) => p.items).filter((t) => t.transfer_id !== null || t.capital_flow)
+  return !q.data || hasNextPage ? null : q.data.pages.flatMap((p) => p.items)
+}
+
+/** The money paid into or taken out of an investment account between two
+ * days: its transfer legs and capital flows; its other movements are part
+ * of the gain. Null until all are here. */
+export function useCapitalFlows(account: string, from: string | undefined, to: string | undefined, enabled: boolean): Transaction[] | null {
+  return useAllTransactions({ account, from, to }, enabled)?.filter((t) => t.transfer_id !== null || t.capital_flow) ?? null
 }
 
 export const useReviewCount = () =>

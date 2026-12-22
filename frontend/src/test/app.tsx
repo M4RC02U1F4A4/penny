@@ -13,18 +13,19 @@ export interface Sent {
 }
 
 /** Stands for the server: answers by path (an empty list for the others; a
- * function is called at each request, a number is a refusal with that
- * status) after a moment, as a real one, and gives back the writes it
+ * function is called at each request with its query, a number is a refusal
+ * with that status) after a moment, as a real one, and gives back the writes it
  * receives. */
 export function serve(answers: Record<string, unknown>): Sent[] {
   const sent: Sent[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    const path = new URL(url, 'http://x').pathname.replace('/api/v1', '')
+    const { pathname, searchParams } = new URL(url, 'http://x')
+    const path = pathname.replace('/api/v1', '')
     const method = init?.method ?? 'GET'
     if (method !== 'GET') sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null })
     await new Promise((r) => setTimeout(r, 10))
     const held = answers[`${method} ${path}`] ?? answers[path]
-    const answer = typeof held === 'function' ? await (held as () => unknown)() : held
+    const answer = typeof held === 'function' ? await (held as (q: URLSearchParams) => unknown)(searchParams) : held
     if (typeof answer === 'number') return new Response(JSON.stringify({ code: answer === 404 ? 'not_found' : 'internal' }), { status: answer })
     return new Response(JSON.stringify(answer ?? { items: [], next_cursor: null, totals: { count: 0, income: 0, expenses: 0 } }), { status: 200 })
   })
