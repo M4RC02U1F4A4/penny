@@ -43,6 +43,10 @@ export function YearsPicker({ value, onChange, className = '' }: { value: YearsC
 
 /** The height of a column as tall as the largest year, in px. */
 const CHART_H = 230
+/** Under LOW px the expenses are centred in their part of the column, under
+ * LEAST they have no room (issue #274). */
+const LOW = 34
+const LEAST = 14
 
 function Hero({ y, hidden, onYear }: { y: YearsReview; hidden: boolean; onYear: (year: number) => void }) {
   const t = ui.reports.years
@@ -112,12 +116,13 @@ function Hero({ y, hidden, onYear }: { y: YearsReview; hidden: boolean; onYear: 
         <div className={`ys-cols ${n > 7 ? 'many' : ''} ${n > 10 ? 'dense' : ''}`} style={{ '--n': n } as CSSProperties}>
           {y.years.map((c) => {
             const { expenses, put_aside, put_aside_bp } = c.summary
+            const spent = px(put_aside < 0 ? c.summary.income : expenses)
             const share = put_aside_bp === null ? '—' : formatBP(n > 7 ? Math.round(put_aside_bp / 100) * 100 : put_aside_bp, { whole: true })
             return (
               <button type="button" key={c.year} className="ys-col" title={t.openYear(String(c.year))} aria-label={`${t.openYear(String(c.year))}: ${t.legendPut} ${share}`} onClick={() => onYear(c.year)}>
                 <b className={put_aside < 0 ? 'neg' : ''}>{share}</b>
                 {put_aside !== 0 && <i className={put_aside > 0 ? 'put' : 'over'} style={{ height: Math.max(2, px(Math.abs(put_aside))) }} />}
-                <i className="exp" style={{ height: px(put_aside < 0 ? c.summary.income : expenses) }}>{n <= 7 && <span className="num">{plain(expenses)}</span>}</i>
+                <i className={`exp ${spent < LOW ? 'low' : ''}`} style={{ height: spent }}>{n <= 7 && spent >= LEAST && <span className="num">{plain(expenses)}</span>}</i>
                 <span className="y">
                   {n > 10 ? `’${String(c.year).slice(2)}` : c.year}
                   <small className="num">{formatCents(put_aside, { sign: true, cents: 'none' })}</small>

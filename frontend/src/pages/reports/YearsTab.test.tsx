@@ -62,3 +62,24 @@ it('a cell opens the movements of its category and year, a year opens Anno', asy
   await userEvent.click(within(table).getByRole('button', { name: String(now - 3) }))
   expect(screen.getByRole('tab', { name: 'Anno' }).getAttribute('aria-selected')).toBe('true')
 })
+
+it('centres the expenses in a low column and leaves them out where they do not fit (issue #274)', async () => {
+  serve({
+    '/accounts': { items: [{ ...conto, opening_date: `${now - 7}-01-01` }] },
+    '/categories': { items: [] },
+    '/reports/years': (q: URLSearchParams) => {
+      const y = review(Number(q.get('from')), Number(q.get('to')))
+      ;[2000000, 200000, 100000].forEach((expenses, i) => {
+        y.years[i]!.summary = { ...y.years[i]!.summary, income: 3000000, expenses, put_aside: 3000000 - expenses }
+      })
+      return y
+    },
+  })
+  const { container } = render(<ReportsPage />, { wrapper: ({ children }) => <Around at="/resoconti?tab=years">{children}</Around> })
+  await screen.findByRole('table')
+  // Of 230px: 153, 15 and 8.
+  const [high, low, least] = container.querySelectorAll('.ys-col i.exp')
+  expect([high!.textContent, high!.classList.contains('low')]).toEqual(['20.000', false])
+  expect([low!.textContent, low!.classList.contains('low')]).toEqual(['2.000', true])
+  expect(least!.textContent).toBe('')
+})
