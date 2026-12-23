@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/M4RC02U1F4A4/penny/backend/internal/civil"
 	"github.com/M4RC02U1F4A4/penny/backend/internal/limits"
@@ -197,24 +198,55 @@ func (s Series) dated(o Occurrence) Occurrence {
 	return o
 }
 
-// decorate fills NextDue and Pending. NextDue is the day the next due date
-// not stored yet posts on: a shifted date may come before the nominal date
-// of the last stored one, so the walk starts two days earlier and skips
-// what is stored.
+// handledUpTo is the nominal date up to which every due date counts as
+// handled: the last stored one. Not when that one comes after the last
+// resume or reschedule: it may have been posted early, before the series
+// was rescheduled (issue #273), and new due dates may fall before it. From
+// that day on only what is stored is handled.
+func (s Series) handledUpTo() *civil.Date {
+	if s.lastStored != nil && s.PostsFrom != nil && *s.lastStored > *s.PostsFrom {
+		return nil
+	}
+	return s.lastStored
+}
+
+// nextDue is the first due date from today on not stored yet, nil when there
+// is none or the series is stopped. A shifted date may come before the
+// nominal date of the last stored one, so the walk starts two days earlier
+// and skips what is handled.
+func nextDue(ctx context.Context, q querier, userID string, s Series, today civil.Date) (*schedule.Due, error) {
+	if !s.Running() {
+		return nil, nil
+	}
+	after := today.AddDays(-1)
+	upTo := s.handledUpTo()
+	if upTo != nil {
+		after = max(after, upTo.AddDays(-3))
+	}
+	dates, err := queryAll(ctx, q, func(row scanner) (civil.Date, error) {
+		var d civil.Date
+		err := row.Scan(&d)
+		return d, err
+	}, `SELECT due_date FROM occurrences WHERE user_id = $1 AND series_id = $2 AND due_date >= $3`, userID, s.ID, after.AddDays(-2))
+	if err != nil {
+		return nil, err
+	}
+	sch := s.Schedule()
+	next := schedule.NextDue(sch, after)
+	for next != nil && (upTo != nil && next.Nominal <= *upTo || slices.Contains(dates, next.Nominal)) {
+		next = schedule.NextDue(sch, next.Date)
+	}
+	return next, nil
+}
+
+// decorate fills NextDue, the day the next due date posts on, and Pending.
 func decorate(ctx context.Context, q querier, userID string, s *Series, today civil.Date) error {
-	if s.Running() {
-		sch := s.Schedule()
-		after := today.AddDays(-1)
-		if s.lastStored != nil {
-			after = max(after, s.lastStored.AddDays(-3))
-		}
-		next := schedule.NextDue(sch, after)
-		for next != nil && s.lastStored != nil && next.Nominal <= *s.lastStored {
-			next = schedule.NextDue(sch, next.Date)
-		}
-		if next != nil {
-			s.NextDue = &next.Date
-		}
+	next, err := nextDue(ctx, q, userID, *s, today)
+	if err != nil {
+		return err
+	}
+	if next != nil {
+		s.NextDue = &next.Date
 	}
 	rows, err := q.QueryContext(ctx, `SELECT `+occurrenceColumns+` FROM occurrences
 		WHERE user_id = $1 AND series_id = $2 AND state = $3 ORDER BY due_date`, userID, s.ID, OccurrencePending)
@@ -485,10 +517,10 @@ func markPosted(ctx context.Context, tx *sql.Tx, id string, txID, trID *string) 
 const maxCatchUpDays = 400
 
 // runSeries stores the due dates of one series that post from the later of
-// its creation and its last resume or reschedule up to today, and whose
-// nominal date is after its last stored one (the schedule bounds nominal
-// dates by start and end itself). A series that is paused or touches an
-// archived account stores nothing.
+// its creation and its last resume or reschedule up to today, and that are
+// not handled yet (the schedule bounds nominal dates by start and end
+// itself). A series that is paused or touches an archived account stores
+// nothing.
 func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, today civil.Date) (posted, pending int, err error) {
 	sr, err := getSeries(ctx, tx, userID, id)
 	if err != nil || !sr.Running() {
@@ -498,8 +530,9 @@ func (s *Store) runSeries(ctx context.Context, tx *sql.Tx, userID, id string, to
 	if sr.PostsFrom != nil {
 		from = max(from, *sr.PostsFrom)
 	}
+	upTo := sr.handledUpTo()
 	for _, due := range schedule.Dues(sr.Schedule(), from, today) {
-		if sr.lastStored != nil && due.Nominal <= *sr.lastStored {
+		if upTo != nil && due.Nominal <= *upTo {
 			continue
 		}
 		stored, err := s.occur(ctx, tx, userID, sr, due, sr.AutoPost, Override{})
@@ -605,9 +638,10 @@ func errHandled() error {
 
 // PostByHand posts a due date of the series that was never stored (one
 // from before the series existed, or a missed one), given by its nominal
-// date, on the day it shifts to. One that posts after today is refused: the
-// run starts after the last stored date, so a future one would make it skip
-// the dates before it.
+// date, on the day it shifts to. Of those that post after today only the
+// next one is accepted, when the payment arrived early (issue #273): the
+// override says on which day, not after today. One further on would make the
+// run skip the dates before it.
 func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civil.Date, o Override, today civil.Date) (Occurrence, error) {
 	var out Occurrence
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -621,7 +655,9 @@ func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civ
 		}
 		d := schedule.Due{Nominal: due, Date: sch.Shifted(due)}
 		if d.Date > today {
-			return invalid("due_date", "due_date_in_future", "a due date after today is posted by the server when it comes")
+			if err := s.checkEarly(ctx, tx, userID, sr, d, o, today); err != nil {
+				return err
+			}
 		}
 		stored, err := s.occur(ctx, tx, userID, sr, d, true, o)
 		if err != nil {
@@ -636,6 +672,39 @@ func (s *Store) PostByHand(ctx context.Context, userID, seriesID string, due civ
 		return err
 	})
 	return out, err
+}
+
+// checkEarly allows a due date after today to be posted now: not stored yet,
+// the next one of a running series, with the day it arrived on. What is due
+// up to today is stored first, or it would be lost behind it.
+func (s *Store) checkEarly(ctx context.Context, tx *sql.Tx, userID string, sr Series, d schedule.Due, o Override, today civil.Date) error {
+	refused := invalid("due_date", "due_date_in_future", "a due date after today is posted by the server when it comes; only the next one can be posted before, with the date it arrived on")
+	if o.Date == nil || *o.Date > today {
+		return refused
+	}
+	var stored bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM occurrences WHERE user_id = $1 AND series_id = $2 AND due_date = $3)`,
+		userID, sr.ID, d.Nominal).Scan(&stored); err != nil {
+		return err
+	}
+	if stored {
+		return errHandled()
+	}
+	if _, _, err := s.runSeries(ctx, tx, userID, sr.ID, today); err != nil {
+		return err
+	}
+	sr, err := getSeries(ctx, tx, userID, sr.ID)
+	if err != nil {
+		return err
+	}
+	next, err := nextDue(ctx, tx, userID, sr, today)
+	if err != nil {
+		return err
+	}
+	if next == nil || next.Nominal != d.Nominal {
+		return refused
+	}
+	return nil
 }
 
 func getOccurrence(ctx context.Context, q querier, userID, id string) (Occurrence, error) {

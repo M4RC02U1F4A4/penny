@@ -1,5 +1,5 @@
 import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeftRight, Check, History, Minus, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, Check, History, Minus, Plus, Trash2 } from 'lucide-react'
 import { ApiError, del, post, toApiError } from '../api/client'
 import { useAccounts, useCategories, useMerchants, useOccurrences, useSeries, useWrite, writes } from '../api/queries'
 import type { Account, Category, Occurrence, Series } from '../api/types'
@@ -91,6 +91,65 @@ function ConfirmRow({ o, s, accounts, categories }: { o: Occurrence; s: Series; 
         <Check />
         {ui.recurring.confirm}
       </button>
+    </div>
+  )
+}
+
+/** The next due date, posted before its day when the payment arrived early
+ * (issue #273). */
+function NextDue({ s }: { s: Series }) {
+  const now = today()
+  const next = (useOccurrences(s.id).data ?? []).find((o) => o.state === 'upcoming' && o.date === s.next_due)
+  if (!next || next.date <= now) return null
+  return <NextDueRow key={next.due_date} o={next} s={s} />
+}
+
+function NextDueRow({ o, s }: { o: Occurrence; s: Series }) {
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState(formatCents(Math.abs(s.amount)))
+  const [date, setDate] = useState(today())
+  const [error, setError] = useState<string | null>(null)
+  const save = useWrite(async () => {
+    const cents = parseEuro(amount)
+    if (cents === null || cents === 0 || !date) throw new ApiError(422, 'validation_failed', '')
+    // The sign is the series', as on a confirmed one (issue #253).
+    return post(`/recurring/${s.id}/occurrences`, { due_date: o.due_date, date, amount: s.amount < 0 ? -Math.abs(cents) : Math.abs(cents) })
+  })
+  const submit = () => {
+    setError(null)
+    save.mutate(undefined, { onError: (e) => setError(errorText(e)) })
+  }
+  return (
+    <div className="field">
+      <span className="label">{ui.recurring.nextDue}</span>
+      <div className="rc-past">
+        <div className="rc-past-row">
+          <CalendarClock className="faint" />
+          <span>{formatShortDay(o.date)}</span>
+          <span className="rc-past-end">
+            <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? ui.actions.cancel : ui.recurring.arrived}
+            </button>
+          </span>
+        </div>
+        {open && (
+          // Enter posts the due date, it does not save the series around it.
+          <div className="rc-early" onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
+            e.preventDefault()
+            if (!save.isPending) submit()
+          }}>
+            <small className="muted">{ui.recurring.arrivedHelp}</small>
+            <input className="input num" inputMode="decimal" aria-label={ui.form.amount} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <DateField aria-label={ui.form.date} value={date} onChange={setDate} />
+            <button type="button" className="btn dark" disabled={save.isPending} onClick={submit}>
+              <Check />
+              {ui.recurring.post}
+            </button>
+            {error && <span className="field-error">{error}</span>}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -377,6 +436,7 @@ export function SeriesPanel({ id, onClose }: { id: string | null; onClose: () =>
             <small className="muted">{autoPost ? ui.recurring.autoOn : ui.recurring.autoOff}</small>
           </span>
         </label>
+        {s && <NextDue s={s} />}
         {s && <PastList s={s} />}
       </Panel>
     </form>

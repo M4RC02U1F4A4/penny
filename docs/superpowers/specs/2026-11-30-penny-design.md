@@ -330,6 +330,9 @@ can only point at its owner's account, category and merchant.
     confirms it, possibly changing amount or date, or skips it.
 - Due dates before the series was created are never posted automatically;
   they can be posted by hand from the series page.
+- A payment that arrives early (issue #273): the next due date, and only
+  that one, can be posted by hand before its day, on the day it arrived. It
+  counts as handled and the following ones keep their dates.
 - Pausing a series stops new occurrences; editing it changes only future
   ones; deleting it keeps everything it already posted. Resuming it, or
   moving the end of one that was over (issue #243), posts nothing for the

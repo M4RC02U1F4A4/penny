@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ui } from '../i18n'
+import { today } from '../lib/dates'
 import { Around, conto, serve } from '../test/app'
 import { RecurringPage } from './RecurringPage'
 
@@ -69,6 +70,31 @@ describe('RecurringPage', () => {
     expect(past.textContent).not.toContain('500,00')
     // The other one's movement was deleted: posted, without an amount.
     expect(within(past).getAllByText(new RegExp(ui.recurring.posted))).toHaveLength(2)
+  })
+
+  it('posts the next due date on the day it arrived early (issue #273)', async () => {
+    const soon = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10)
+    const sent = serve({ '/accounts': { items: [conto] }, '/recurring': { items: [{ ...rent, next_due: soon }] },
+      '/recurring/s1/occurrences': { items: [{ ...waiting, id: null, due_date: soon, date: soon, state: 'upcoming' }] } })
+    page()
+    await userEvent.click(await screen.findByText('Affitto'))
+    await userEvent.click(await screen.findByRole('button', { name: ui.recurring.arrived }))
+    const field = screen.getByLabelText<HTMLInputElement>(ui.form.amount)
+    expect(field.value).toContain('500')
+    await userEvent.clear(field)
+    // Enter posts it, and does not save the series.
+    await userEvent.type(field, '510{Enter}')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ path: '/recurring/s1/occurrences', body: { due_date: soon, date: today(), amount: -51000 } })
+  })
+
+  it('offers no early posting on a paused series (issue #273)', async () => {
+    serve({ '/accounts': { items: [conto] }, '/recurring': { items: [{ ...rent, active: false, next_due: null }] },
+      '/recurring/s1/occurrences': { items: [waiting, { ...waiting, id: null, due_date: '2099-12-30', date: '2099-12-30', state: 'upcoming' }] } })
+    page()
+    await userEvent.click(await screen.findByText('Affitto'))
+    await screen.findByText(ui.recurring.past)
+    expect(screen.queryByRole('button', { name: ui.recurring.arrived })).toBeNull()
   })
 
   it('takes the sign of a new series from its kind, an expense at first (issue #253)', async () => {

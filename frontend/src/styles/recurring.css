@@ -35,6 +35,10 @@
 .rc-past-row > svg { width: 14px; height: 14px; flex: none; }
 .rc-past-row small { font-size: 11px; }
 .rc-past-end { margin-left: auto; }
+/* The next due date posted before its day (issue #273). */
+.rc-early { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 10px; }
+.rc-early small, .rc-early .field-error, .rc-early .btn { grid-column: 1 / -1; }
+.rc-early .btn { justify-content: center; }
 .small-text { font-size: 12px; font-weight: 500; }
 .rc-del { display: flex; align-items: center; gap: 10px; }
 .rc-del small { font-size: 11px; }

@@ -3470,8 +3470,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Post by hand a due date that was never stored (for example one before the series existed)
-         * @description `due_date` is the nominal due date, as occurrences list it; the movement is dated on the day it shifts to (`date`). A due date that posts after today is refused with `due_date_in_future`; the server posts it when it comes.
+         * Post by hand a due date that was never stored (one before the series existed, or the next one when it arrives early)
+         * @description `due_date` is the nominal due date, as occurrences list it; the movement is dated on the day it shifts to (`date`). The next due date of a running series can be posted before its day, when the payment arrives early: give `date`, the day it arrived, not after today; it does not post again. Any other due date after today is refused with `due_date_in_future`; the server posts it when it comes.
          */
         post: {
             parameters: {
