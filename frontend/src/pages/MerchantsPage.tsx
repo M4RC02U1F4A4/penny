@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, Merge, Plus, Store } from 'lucide-react'
+import { ChevronRight, Merge, Plus, Store, Trash2 } from 'lucide-react'
 import { patch, post } from '../api/client'
-import { useAccounts, useCategories, useMerchants, useTransactions, useWrite } from '../api/queries'
+import { useAccounts, useCategories, useMerchants, useSeries, useTransactions, useWrite, writes } from '../api/queries'
 import type { Merchant } from '../api/types'
 import { LoadError } from '../components/LoadError'
 import { Money } from '../components/Money'
@@ -27,6 +27,9 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
   const fail = (e: unknown) => setError(errorText(e))
   const save = useWrite(() => (m ? patch(`/merchants/${m.id}`, { name: name.trim() }) : post('/merchants', { name: name.trim() })))
   const merge = useWrite(() => post(`/merchants/${m!.id}/merge`, { into }))
+  const remove = useWrite(writes.deleteMerchant)
+  // Undefined until they arrive: the confirmation must not leave them out.
+  const series = useSeries().data?.filter((s) => s.merchant_id === id).length
   const ask = useConfirm()
   const target = all.find((x) => x.id === into)
   const year = Number(today().slice(0, 4))
@@ -50,12 +53,18 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
         footer={
           <>
             {m ? (
-              <button type="button" className="btn" disabled={!into || merge.isPending} onClick={async () =>
-                (await ask({ title: ui.confirm.merge(m.name, target?.name ?? ''), body: ui.confirm.mergeBody(m.name), action: ui.merchants.merge, icon: 'merge' })) &&
-                merge.mutate(undefined, { onSuccess: onClose, onError: fail })
-              }>
-                <Merge />
-                {ui.merchants.merge}
+              <button
+                type="button"
+                className="btn danger"
+                disabled={series === undefined || remove.isPending}
+                onClick={async () => {
+                  const used = m.transaction_count + series! > 0
+                  const ok = await ask({ title: ui.confirm.merchant(m.name), body: used ? ui.confirm.merchantUsed(m.transaction_count, series!, m.name) : undefined })
+                  if (ok) remove.mutate(m.id, { onSuccess: onClose, onError: fail })
+                }}
+              >
+                <Trash2 />
+                {ui.actions.delete}
               </button>
             ) : (
               <span />
@@ -109,7 +118,18 @@ function MerchantPanel({ id, onClose }: { id: string | null; onClose: () => void
                   ))}
               </select>
             </div>
-            {target && <div className="note-box">{ui.merchants.mergeNote(m.transaction_count, m.name, target.name)}</div>}
+            {target && (
+              <>
+                <div className="note-box">{ui.merchants.mergeNote(m.transaction_count, m.name, target.name)}</div>
+                <button type="button" className="btn mer-merge" disabled={merge.isPending} onClick={async () =>
+                  (await ask({ title: ui.confirm.merge(m.name, target.name), body: ui.confirm.mergeBody(m.name), action: ui.merchants.merge, icon: 'merge' })) &&
+                  merge.mutate(undefined, { onSuccess: onClose, onError: fail })
+                }>
+                  <Merge />
+                  {ui.merchants.merge}
+                </button>
+              </>
+            )}
           </>
         )}
       </Panel>

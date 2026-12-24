@@ -150,6 +150,30 @@ func (s *Store) MergeMerchant(ctx context.Context, userID, id, into string) (Mer
 	return s.GetMerchant(ctx, userID, into)
 }
 
+// DeleteMerchant deletes a merchant. What used it stays without one; where
+// there is no description the merchant's name takes its place, because it
+// was all that told what the movement is (issue #275).
+func (s *Store) DeleteMerchant(ctx context.Context, userID, id string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		var name string
+		err := tx.QueryRowContext(ctx, `SELECT name FROM merchants WHERE id = $1 AND user_id = $2`, id, userID).Scan(&name)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		for _, table := range []string{"transactions", "series", "splits"} {
+			if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET merchant_id = NULL,
+				description = CASE WHEN description = '' THEN $1 ELSE description END WHERE user_id = $2 AND merchant_id = $3`, name, userID, id); err != nil {
+				return err
+			}
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM merchants WHERE id = $1 AND user_id = $2`, id, userID)
+		return err
+	})
+}
+
 // resolveMerchant returns the id of the user's merchant with this name,
 // creating it when missing.
 func (s *Store) resolveMerchant(ctx context.Context, tx *sql.Tx, userID, name string) (string, error) {

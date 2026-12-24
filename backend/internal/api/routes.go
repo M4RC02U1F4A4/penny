@@ -60,6 +60,7 @@ func (a *api) registerRoutes() {
 	a.handle(get, "/merchants", Data, a.listMerchants)
 	a.handle(post, "/merchants", Data, a.createMerchant)
 	a.handle(patch, "/merchants/{id}", Data, a.patchMerchant)
+	a.handle(delete, "/merchants/{id}", Data, a.deleteMerchant)
 	a.handle(post, "/merchants/{id}/merge", Data, a.mergeMerchant)
 
 	a.handle(get, "/transactions", Data, a.listTransactions)

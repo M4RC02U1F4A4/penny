@@ -69,6 +69,7 @@ var crossUserCases = map[string]struct {
 	"PATCH /categories/{id}":           {"category", map[string]any{"name": "Preso"}},
 	"POST /categories/{id}/delete":     {"category", map[string]any{"move_to": nil}},
 	"PATCH /merchants/{id}":            {"merchant", map[string]any{"name": "Preso"}},
+	"DELETE /merchants/{id}":           {"merchant", nil},
 	"POST /merchants/{id}/merge":       {"merchant", map[string]any{"into": "self"}},
 	"GET /transactions/{id}":           {"transaction", nil},
 	"PATCH /transactions/{id}":         {"transaction", map[string]any{"amount": -1}},

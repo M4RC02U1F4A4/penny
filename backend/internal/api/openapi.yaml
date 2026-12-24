@@ -768,6 +768,14 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [merchants]
+      summary: Delete a merchant; its transactions, splits and series stay without one, and those with no description take its name as theirs
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Problem" }
   /merchants/{id}/merge:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:

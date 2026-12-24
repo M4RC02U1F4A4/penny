@@ -202,6 +202,11 @@ export const fr: Dict = {
     category: (name: string) => `Supprimer la catégorie « ${name} » ?`,
     categoryMoves: (to: string) => `Ses opérations passent dans « ${to} ».`,
     categoryBudgets: (n: number) => (n === 1 ? 'Son budget est supprimé aussi.' : `Ses ${n} budgets sont supprimés aussi.`),
+    merchant: (name: string) => `Supprimer le commerçant « ${name} » ?`,
+    merchantUsed: (movements: number, series: number, name: string) => {
+      const parts = [movements > 0 && (movements === 1 ? '1 opération' : `${movements} opérations`), series > 0 && (series === 1 ? '1 récurrence' : `${series} récurrences`)].filter(Boolean)
+      return `${parts.join(' et ')} ${movements + series === 1 ? 'reste' : 'restent'}, sans commerçant. Là où la description manque, « ${name} » la remplace.`
+    },
     account: (name: string) => `Supprimer le compte « ${name} » ?`,
     accountBody: 'Seul un compte sans opérations ni valeurs se supprime ; un compte qui a un historique s’archive.',
     valuation: (day: string) => `Supprimer la valeur du ${day} ?`,

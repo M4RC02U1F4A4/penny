@@ -211,6 +211,62 @@ func TestMergeMerchantMovesSeries(t *testing.T) {
 	}
 }
 
+// DELETE /merchants/{id} takes the merchant off what used it and leaves the
+// rest as it was. What had no description, and so was shown by the
+// merchant's name, keeps that name as its description (issue #275).
+func TestDeleteMerchant(t *testing.T) {
+	ts := newTestServer(t)
+	alice := ts.register("alice")
+	acc := alice.account("Conto corrente", "cash", "current", 0)
+	cat := alice.category("Ristoranti", "")
+	forno := alice.merchant("Pizzeria Il Forno")
+	other := alice.merchant("Supermercato")
+	unnamed := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-20", "amount": -3000, "merchant_id": forno.ID, "category_id": cat.ID})
+	named := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-21", "amount": -2000, "merchant_id": forno.ID, "description": "Cena"})
+	kept := alice.transaction(map[string]any{"account_id": acc.ID, "date": "2026-11-22", "amount": -1000, "merchant_id": other.ID})
+	var split store.Split
+	alice.must(http.MethodPost, "/splits", map[string]any{"account_id": acc.ID, "date": "2026-11-23", "merchant_id": forno.ID,
+		"parts": []map[string]any{{"amount": -500, "category_id": cat.ID}, {"amount": -700}}}, http.StatusCreated, &split)
+	var series store.Series
+	alice.must(http.MethodPost, "/recurring", map[string]any{"kind": "transaction", "account_id": acc.ID, "amount": -4000, "merchant_id": forno.ID,
+		"every_n": 1, "unit": "month", "anchor_date": "2027-06-05", "start_date": "2027-06-05"}, http.StatusCreated, &series)
+
+	alice.must(http.MethodDelete, "/merchants/"+forno.ID, nil, http.StatusNoContent, nil)
+
+	for _, w := range []struct {
+		id, description string
+		amount          int64
+		category        *string
+		merchant        *string
+	}{
+		{unnamed.ID, "Pizzeria Il Forno", -3000, &cat.ID, nil},
+		{named.ID, "Cena", -2000, nil, nil},
+		{kept.ID, "", -1000, nil, &other.ID},
+	} {
+		var got store.Transaction
+		alice.must(http.MethodGet, "/transactions/"+w.id, nil, http.StatusOK, &got)
+		if got.Description != w.description || got.Amount != w.amount || !equalID(got.CategoryID, w.category) || !equalID(got.MerchantID, w.merchant) {
+			t.Errorf("want %+v, got %+v", w, got)
+		}
+	}
+	alice.must(http.MethodGet, "/splits/"+split.ID, nil, http.StatusOK, &split)
+	if split.MerchantID != nil || split.Description != "Pizzeria Il Forno" || len(split.Parts) != 2 {
+		t.Errorf("split: %+v", split)
+	}
+	if n := ts.count(`SELECT COUNT(*) FROM transactions WHERE split_id = $1 AND merchant_id IS NULL AND description = 'Pizzeria Il Forno'`, split.ID); n != 2 {
+		t.Errorf("%d parts of the split follow it", n)
+	}
+	alice.must(http.MethodGet, "/recurring/"+series.ID, nil, http.StatusOK, &series)
+	if series.MerchantID != nil || series.Description != "Pizzeria Il Forno" {
+		t.Errorf("series: %+v", series)
+	}
+	alice.wantProblem(http.MethodDelete, "/merchants/"+forno.ID, nil, http.StatusNotFound, codeNotFound)
+	// Its name is free again.
+	alice.merchant("Pizzeria Il Forno")
+}
+
+func equalID(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
+
 // GET /merchants lists the caller's merchants by name, with their use, and
 // never another user's.
 func TestListMerchantsIsPerUser(t *testing.T) {

@@ -205,6 +205,11 @@ export const it = {
     category: (name: string) => `Eliminare la categoria «${name}»?`,
     categoryMoves: (to: string) => `I suoi movimenti passano a «${to}».`,
     categoryBudgets: (n: number) => (n === 1 ? 'Si elimina anche il suo budget.' : `Si eliminano anche i suoi ${n} budget.`),
+    merchant: (name: string) => `Eliminare l’esercente «${name}»?`,
+    merchantUsed: (movements: number, series: number, name: string) => {
+      const parts = [movements > 0 && (movements === 1 ? '1 movimento' : `${movements} movimenti`), series > 0 && (series === 1 ? '1 ricorrenza' : `${series} ricorrenze`)].filter(Boolean)
+      return `${movements + series === 1 ? 'Resta' : 'Restano'} ${parts.join(' e ')}, senza esercente. Dove manca la descrizione ci va «${name}».`
+    },
     account: (name: string) => `Eliminare il conto «${name}»?`,
     accountBody: 'Si elimina solo un conto senza movimenti né valori; uno con la sua storia si archivia.',
     valuation: (day: string) => `Eliminare il valore del ${day}?`,

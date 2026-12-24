@@ -203,6 +203,11 @@ export const en: Dict = {
     category: (name: string) => `Delete the category “${name}”?`,
     categoryMoves: (to: string) => `Its transactions move to “${to}”.`,
     categoryBudgets: (n: number) => (n === 1 ? 'Its budget is deleted too.' : `Its ${n} budgets are deleted too.`),
+    merchant: (name: string) => `Delete the merchant “${name}”?`,
+    merchantUsed: (movements: number, series: number, name: string) => {
+      const parts = [movements > 0 && (movements === 1 ? '1 transaction' : `${movements} transactions`), series > 0 && (series === 1 ? '1 recurring payment' : `${series} recurring payments`)].filter(Boolean)
+      return `${parts.join(' and ')} ${movements + series === 1 ? 'stays' : 'stay'}, without a merchant. Where there is no description, “${name}” takes its place.`
+    },
     account: (name: string) => `Delete the account “${name}”?`,
     accountBody: 'Only an account with no transactions or values can be deleted; one with a history gets archived.',
     valuation: (day: string) => `Delete the value of ${day}?`,

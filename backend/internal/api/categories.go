@@ -153,6 +153,14 @@ func (a *api) patchMerchant(w http.ResponseWriter, r *http.Request, c *Caller) e
 	return nil
 }
 
+func (a *api) deleteMerchant(w http.ResponseWriter, r *http.Request, c *Caller) error {
+	if err := a.store.DeleteMerchant(r.Context(), c.UserID(), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 type mergeBody struct {
 	Into string `json:"into"`
 }

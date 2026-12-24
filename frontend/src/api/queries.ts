@@ -352,6 +352,7 @@ export const writes = {
   createCategory: (body: CategoryInput) => post<Category>('/categories', body),
   updateCategory: ({ id, ...body }: WithId<CategoryInput>) => patch<Category>(`/categories/${id}`, body),
   deleteCategory: ({ id, move_to }: { id: string; move_to: string | null }) => post<void>(`/categories/${id}/delete`, { move_to }),
+  deleteMerchant: (id: string) => del(`/merchants/${id}`),
   createSeries: (body: SeriesInput) => post<Series>('/recurring', body),
   updateSeries: ({ id, ...body }: WithId<SeriesInput>) => patch<Series>(`/recurring/${id}`, body),
   createBudget: (body: BudgetInput) => post<Budget>('/budgets', body),

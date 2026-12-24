@@ -197,6 +197,11 @@ export const de: Dict = {
     category: (name: string) => `Kategorie „${name}“ löschen?`,
     categoryMoves: (to: string) => `Ihre Buchungen kommen in „${to}“.`,
     categoryBudgets: (n: number) => (n === 1 ? 'Ihr Budget wird ebenfalls gelöscht.' : `Ihre ${n} Budgets werden ebenfalls gelöscht.`),
+    merchant: (name: string) => `Händler „${name}“ löschen?`,
+    merchantUsed: (movements: number, series: number, name: string) => {
+      const parts = [movements > 0 && (movements === 1 ? '1 Buchung' : `${movements} Buchungen`), series > 0 && (series === 1 ? '1 wiederkehrende Zahlung' : `${series} wiederkehrende Zahlungen`)].filter(Boolean)
+      return `${parts.join(' und ')} ${movements + series === 1 ? 'bleibt' : 'bleiben'} ohne Händler erhalten. Wo die Beschreibung fehlt, steht dann „${name}“.`
+    },
     account: (name: string) => `Konto „${name}“ löschen?`,
     accountBody: 'Gelöscht wird nur ein Konto ohne Buchungen und Werte; eines mit Verlauf wird archiviert.',
     valuation: (day: string) => `Wert vom ${day} löschen?`,

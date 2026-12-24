@@ -303,7 +303,9 @@ can only point at its owner's account, category and merchant.
   has it imports it as an ordinary category.
 - **Merchant**: name, unique per user. Created on the fly when a
   transaction names one that does not exist. Merging two merchants moves
-  the transactions.
+  the transactions. Deleting one (issue #275) leaves its transactions,
+  splits and series without a merchant; those with no description take the
+  merchant's name as theirs, or nothing would tell what they are.
 
 ### Recurring series
 
@@ -464,7 +466,7 @@ Resources (the exact shapes are the builder's, following the model above):
 | Transactions | `GET/POST /transactions`, `GET/PATCH/DELETE /transactions/{id}`, `POST /transactions/batch` |
 | Transfers | `GET/POST /transfers`, `GET/PATCH/DELETE /transfers/{id}` |
 | Categories | `GET/POST /categories`, `PATCH /categories/{id}`, `POST /categories/{id}/delete` (with the target) |
-| Merchants | `GET/POST /merchants`, `PATCH /merchants/{id}`, `POST /merchants/{id}/merge` |
+| Merchants | `GET/POST /merchants`, `PATCH/DELETE /merchants/{id}`, `POST /merchants/{id}/merge` |
 | Recurring | `GET/POST /recurring`, `GET/PATCH/DELETE /recurring/{id}`, `GET /recurring/{id}/occurrences`, `POST /occurrences/{id}/confirm`, `POST /occurrences/{id}/skip` |
 | Reports | `GET /reports/summary`, `/reports/categories`, `/reports/cashflow`, `/reports/net-worth`, `/reports/investments` |
 | Data | `GET /export`, `POST /import` |
