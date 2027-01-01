@@ -489,7 +489,8 @@ Pages, all in the one sidebar (frames 1–6):
 
 - **Panoramica**: net worth with its trend, the month's income and
   expenses net of refunds, amount put aside, expenses by category, next
-  occurrences, latest transactions.
+  occurrences, latest transactions. The current month or year counts up
+  to today: a movement with a later date counts from its day (issue #279).
 - **Movimenti**: grouped by day with filters; a transfer is one row
   (`Conto corrente → Portafoglio titoli`); editing opens a side panel. The
   sidebar shows how many transactions need review. A switch shows the

@@ -1,14 +1,22 @@
-import type { PeriodValue } from '../components/period'
+import { periodRange, type PeriodValue } from '../components/period'
 import { addMonths, endOfMonth } from './dates'
+
+/** The dates the overview counts for a period (issue #279): the current one
+ * only up to today, so a movement with a later date, as a late cashback,
+ * counts from its day. Any other period is whole. */
+export function rangeToToday(p: PeriodValue, today: string): { from: string; to: string } {
+  const { from, to } = periodRange(p)
+  return { from, to: from <= today && today < to ? today : to }
+}
 
 /** The six months the overview's small charts show (issue #184): those
  * ending with the period's month, or for a year with its last month, never
- * past the current month. */
+ * past today. */
 export function lastSixMonths(p: PeriodValue, today: string): { from: string; to: string } {
   const current = today.slice(0, 7)
   let last = p.kind === 'month' ? p.value : `${p.value}-12`
   if (last > current) last = current
-  return { from: addMonths(`${last}-01`, -5), to: endOfMonth(`${last}-01`) }
+  return { from: addMonths(`${last}-01`, -5), to: last === current ? today : endOfMonth(`${last}-01`) }
 }
 
 /** The net worth split into cash-like accounts and investments, from each

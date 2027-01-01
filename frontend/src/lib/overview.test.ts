@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastSixMonths, splitNetWorth, sparkPoints } from './overview'
+import { lastSixMonths, rangeToToday, splitNetWorth, sparkPoints } from './overview'
 
 describe('lastSixMonths', () => {
   it('ends with the month of the period', () => {
@@ -9,7 +9,21 @@ describe('lastSixMonths', () => {
     expect(lastSixMonths({ kind: 'year', value: '2025' }, '2026-12-02')).toEqual({ from: '2025-07-01', to: '2025-12-31' })
   })
   it('stops at the current month in the current year', () => {
-    expect(lastSixMonths({ kind: 'year', value: '2026' }, '2026-03-10')).toEqual({ from: '2025-10-01', to: '2026-03-31' })
+    expect(lastSixMonths({ kind: 'year', value: '2026' }, '2026-03-10')).toEqual({ from: '2025-10-01', to: '2026-03-10' })
+  })
+})
+
+describe('rangeToToday (issue #279)', () => {
+  it('ends the current month and year today', () => {
+    expect(rangeToToday({ kind: 'month', value: '2026-03' }, '2026-03-01')).toEqual({ from: '2026-03-01', to: '2026-03-01' })
+    expect(rangeToToday({ kind: 'year', value: '2026' }, '2026-03-10')).toEqual({ from: '2026-01-01', to: '2026-03-10' })
+  })
+  it('keeps a past period whole', () => {
+    expect(rangeToToday({ kind: 'month', value: '2026-02' }, '2026-03-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(rangeToToday({ kind: 'year', value: '2025' }, '2026-03-10')).toEqual({ from: '2025-01-01', to: '2025-12-31' })
+  })
+  it('keeps a period that has not started whole', () => {
+    expect(rangeToToday({ kind: 'month', value: '2026-04' }, '2026-03-10')).toEqual({ from: '2026-04-01', to: '2026-04-30' })
   })
 })
 

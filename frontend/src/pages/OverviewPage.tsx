@@ -16,7 +16,7 @@ import { OverviewOwedCard } from './owed/OwedPage'
 import { SeriesPanel } from './RecurringPage'
 import { LineChart } from '../components/charts/LineChart'
 import { SparkBars, SparkLine } from '../components/charts/Spark'
-import { lastSixMonths, splitNetWorth } from '../lib/overview'
+import { lastSixMonths, rangeToToday, splitNetWorth } from '../lib/overview'
 import { groupDays, withFeesUnderTransfers } from '../lib/days'
 import { foldLateCashbacks } from '../lib/cashback'
 import { ui } from '../i18n'
@@ -125,7 +125,7 @@ function changeText(c: number | null): string {
 function MonthCard() {
   const { period } = usePeriod()
   const before = previousPeriod(period)
-  const q = useSummary(periodRange(period))
+  const q = useSummary(rangeToToday(period, today()))
   const prev = useSummary(periodRange(before)).data
   const s = q.data
   // The last six months, for the tiles' small charts (issue #184).
@@ -182,7 +182,7 @@ function MonthCard() {
 function ExpensesCard() {
   const { period } = usePeriod()
   const before = previousPeriod(period)
-  const report = useCategoryReport(periodRange(period))
+  const report = useCategoryReport(rangeToToday(period, today()))
   const prevReport = useCategoryReport(periodRange(before))
   const categories = useCategories().data ?? []
   const { groups, total, count } = expenseGroups(report.data ?? [], prevReport.data ?? [], categories)
